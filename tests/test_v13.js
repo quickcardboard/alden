@@ -1591,6 +1591,36 @@ test('v17: Go-to-Date jumps on continuous timeline with quiet + icons and no "+ 
   assert.strictEqual(run('state.jumpedDateKey'), null);
 });
 
+// ---------- H. v17.1 Production Cleanup & Native Android Mode Tests ----------
+test('v17.1: leftover testing/demo UI strings removed from production HTML', () => {
+  assert.ok(!html.includes('Test Alert'), 'Test Alert button should be removed');
+  assert.ok(!html.includes('Reset Demo'), 'Reset Demo button should be removed');
+  assert.ok(!html.includes('Reset sandbox to sample entries'), 'sandbox reset wording should be removed');
+  assert.ok(!html.includes('System keyboard area'), 'simulated keyboard label should be removed');
+  assert.ok(!html.includes('triggerMorningTodoReminder()"'), 'reminder Preview button should be removed');
+  assert.ok(html.includes('id="playground-controls"'), 'playground controls wrapper ID missing');
+  assert.ok(html.includes('Clear Data'), 'Clear Data button missing');
+});
+
+test('v17.1: clearAllLocalData empties entries and supports Undo toast restore', () => {
+  run('db = defaultData();');
+  const origLen = run('db.entries.length');
+  assert.ok(origLen > 0);
+  run('clearAllLocalData();');
+  assert.strictEqual(run('db.entries.length'), 0, 'entries should be cleared');
+  assert.ok(getEl('toast').classList.contains('is-shown'), 'Undo toast should appear');
+  run('triggerToastUndo();');
+  assert.strictEqual(run('db.entries.length'), origLen, 'Undo should restore all cleared entries');
+});
+
+test('v17.1: native Capacitor Android CSS and isNativeApp() helper exist', () => {
+  assert.strictEqual(run('typeof isNativeApp'), 'function');
+  assert.strictEqual(run('isNativeApp()'), false, 'mock browser environment should return false');
+  assert.ok(html.includes('body.is-native-app'), 'missing body.is-native-app CSS');
+  assert.ok(html.includes('body.is-native-app #playground-controls'), 'native mode should hide playground controls');
+  assert.ok(html.includes('body.is-native-app #pane-home'), 'native mode should hide simulated home screen');
+});
+
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
 if (failures.length) {
   console.log('\nFAILURES:');

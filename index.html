@@ -732,6 +732,27 @@
       border-color: var(--ql-accent);
       background: var(--ql-accent-soft);
     }
+    body.is-native-app { background: var(--background) !important; }
+    body.is-native-app #ql-root {
+      max-width: none;
+      min-height: 100dvh;
+      padding: max(8px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+    }
+    body.is-native-app #playground-controls,
+    body.is-native-app #pane-home,
+    body.is-native-app #notes-fs-kbd-btn,
+    body.is-native-app #notes-fs-kbd-spacer { display: none !important; }
+    body.is-native-app #pane-app {
+      grid-column: 1 / -1 !important;
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      padding: 0 !important;
+    }
+    body.is-native-app .feed-scroll { max-height: calc(100dvh - 190px) !important; }
+
     .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
   </style>
@@ -746,7 +767,7 @@
         <span class="font-semibold text-sm tracking-tight">Alden</span>
       </div>
 
-      <div class="flex items-center gap-1.5 text-xs">
+      <div id="playground-controls" class="flex items-center gap-1.5 text-xs">
         <div class="inline-flex md:hidden rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-0.5">
           <button id="mobile-view-home" onclick="setMobilePane('home')" class="px-2.5 py-1 rounded-md font-medium transition">Widget</button>
           <button id="mobile-view-app" onclick="setMobilePane('app')" class="px-2.5 py-1 rounded-md font-medium transition">App</button>
@@ -758,11 +779,6 @@
           <button onclick="setWidgetSize(3)" data-wsize="3" class="wsize-btn px-1.5 py-0.5 rounded font-mono transition">4×3</button>
           <button onclick="setWidgetSize(4)" data-wsize="4" class="wsize-btn px-1.5 py-0.5 rounded font-mono transition">4×4</button>
         </div>
-
-        <button onclick="triggerNextFutureNotification()" class="tap-feel inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] font-medium">
-          <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-          <span>Test Alert</span>
-        </button>
       </div>
     </div>
 
@@ -1336,7 +1352,6 @@
                   </label>
                   <div class="flex items-center gap-1.5">
                     <button type="button" id="setting-morning-time-btn" onpointerdown="onSettingsMorningTimeDown(event)" title="Hold &amp; drag to scroll from 9:00 AM · Release to set" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
-                    <button type="button" onclick="triggerMorningTodoReminder()" class="tap-feel px-2 py-0.5 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Preview</button>
                   </div>
                 </div>
               </div>
@@ -1446,8 +1461,8 @@
               </div>
 
               <div class="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between">
-                <span class="text-[var(--muted-foreground)]">Reset sandbox to sample entries</span>
-                <button onclick="resetDemoData()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--error)] hover:bg-[var(--secondary)]">Reset Demo</button>
+                <span class="text-[var(--muted-foreground)]">Clear all local entries on this device</span>
+                <button type="button" onclick="clearAllLocalData()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--error)] hover:bg-[var(--secondary)]">Clear Data</button>
               </div>
             </div>
           </details>
@@ -1696,9 +1711,7 @@
     </div>
 
     <!-- Simulated / Visual-Viewport System Keyboard Area (collapses to 0 when keyboard is hidden) -->
-    <div id="notes-fs-kbd-spacer" class="is-shown shrink-0 flex items-center justify-center border-t border-[var(--card-border)] select-none">
-      <span class="font-mono text-[11px] text-[var(--muted-foreground)] opacity-60">System keyboard area · tap "Hide Keyboard" above for full screen</span>
-    </div>
+    <div id="notes-fs-kbd-spacer" class="is-shown shrink-0 flex items-center justify-center border-t border-[var(--card-border)] select-none"></div>
   </div>
 
   <!-- BIOMETRIC LOCK SCREEN -->
@@ -2141,6 +2154,10 @@
       markup: { mode: null, target: null, tool: 'red', strokes: [], drawing: false, cropStart: null, cropRect: null, origSrc: null, imgObj: null }
     };
 
+    function isNativeApp() {
+      return !!(typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    }
+
     function loadDB() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -2154,6 +2171,7 @@
           return parsed;
         }
       } catch (e) {}
+      if (isNativeApp()) return { settings: defaultData().settings, entries: [] };
       return defaultData();
     }
 
@@ -5424,14 +5442,27 @@
             if (target === 'widget') document.getElementById('widget-voice-transcript').textContent = combined || 'Listening...';
             else { document.getElementById(`${target}-input`).value = combined; updateComposerLive(target); }
           };
-          rec.onerror = () => { if (!finalTranscript) runSimulatedDictation(target); };
+          rec.onerror = () => {
+            if (!finalTranscript) {
+              if (isNativeApp()) { stopVoiceCapture(true); showToast('Voice dictation unavailable'); }
+              else runSimulatedDictation(target);
+            }
+          };
           rec.onend = () => {
             if (state.isRecording && finalTranscript.trim()) finishVoiceCapture(target, finalTranscript.trim());
-            else if (state.isRecording && !state.simTimer) runSimulatedDictation(target);
+            else if (state.isRecording && !state.simTimer) {
+              if (isNativeApp()) stopVoiceCapture(true);
+              else runSimulatedDictation(target);
+            }
           };
           state.recognition = rec; rec.start();
           return;
         } catch (e) {}
+      }
+      if (isNativeApp()) {
+        stopVoiceCapture(true);
+        showToast('Voice dictation is not available on this device');
+        return;
       }
       runSimulatedDictation(target);
     }
@@ -6798,6 +6829,20 @@
       navigator.clipboard?.writeText(txt).then(() => showToast('Copied')).catch(() => showToast('Select text to copy'));
     }
 
+    function clearAllLocalData() {
+      const prevEntries = db.entries.slice();
+      if (!prevEntries.length) { showToast('No entries to clear'); return; }
+      db.entries = [];
+      saveDB();
+      dismissNotification();
+      renderAll();
+      showToast('All entries cleared', () => {
+        db.entries = prevEntries;
+        saveDB();
+        renderAll();
+      });
+    }
+
     function resetDemoData() {
       const keep = { ...db.settings };
       db = defaultData(); db.settings = keep;
@@ -7870,6 +7915,10 @@
     setInterval(updateClock, 30000);
 
     // Boot
+    if (isNativeApp()) {
+      document.body.classList.add('is-native-app');
+      state.mobilePane = 'app';
+    }
     applyColorMode(db.settings.colorMode || 'system');
     if (window.matchMedia) {
       try {
@@ -7888,7 +7937,8 @@
     renderTimeQuickJumps();
     renderGCalSettingsUI();
     setAppTab('timeline');
-    renderPaneVisibility();
+    if (isNativeApp()) setMobilePane('app');
+    else renderPaneVisibility();
     renderAll();
     setTimeout(moveAppUnderline, 60);
   </script>
