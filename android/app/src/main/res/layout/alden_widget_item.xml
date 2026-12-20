@@ -11,10 +11,23 @@
     android:paddingBottom="5dp">
 
     <TextView
-        android:id="@+id/widget_item_glyph"
-        android:layout_width="wrap_content"
+        android:id="@+id/widget_item_time"
+        android:layout_width="56dp"
         android:layout_height="wrap_content"
         android:layout_marginEnd="6dp"
+        android:ellipsize="none"
+        android:fontFamily="monospace"
+        android:gravity="end|center_vertical"
+        android:singleLine="true"
+        android:textColor="@color/widget_muted"
+        android:textSize="10.5sp" />
+
+    <TextView
+        android:id="@+id/widget_item_glyph"
+        android:layout_width="14dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="6dp"
+        android:gravity="center"
         android:text="●"
         android:textColor="@color/widget_accent"
         android:textSize="12sp" />
@@ -29,13 +42,14 @@
         android:textColor="@color/widget_fg"
         android:textSize="13sp" />
 
-    <TextView
-        android:id="@+id/widget_item_time"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+    <ImageView
+        android:id="@+id/widget_item_photo"
+        android:layout_width="14dp"
+        android:layout_height="14dp"
         android:layout_marginStart="6dp"
-        android:fontFamily="monospace"
-        android:textColor="@color/widget_muted"
-        android:textSize="11sp" />
+        android:contentDescription="Has photo"
+        android:scaleType="fitCenter"
+        android:src="@drawable/ic_alden_widget_cam"
+        android:visibility="gone" />
 
 </LinearLayout>

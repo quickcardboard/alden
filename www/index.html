@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Alden — Minimal Personal Organizer</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="./tailwindcss.min.js"></script>
   <style>
     * { box-sizing: border-box; }
 
@@ -996,7 +996,7 @@
               <!-- Text Input -->
               <div class="ql-hl-wrap bg-[var(--background)]">
                 <div id="overlay-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
-                <textarea id="overlay-input" rows="3" onscroll="syncComposerScroll('overlay')" onkeydown="handleComposerKeydown(event, 'overlay')" oninput="updateComposerLive('overlay')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+                <textarea id="overlay-input" rows="3" onscroll="syncComposerScroll('overlay')" onkeydown="handleComposerKeydown(event, 'overlay')" oninput="updateComposerLive('overlay')" placeholder="Capture a log, note, or to-do..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
               </div>
               <div id="overlay-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
@@ -1026,10 +1026,6 @@
                   <button type="button" onclick="closeOverlay()" class="tap-feel px-2.5 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
                   <button type="button" onclick="saveComposerEntry('overlay')" class="tap-feel px-4 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
                 </div>
-              </div>
-              <div class="text-xs text-[var(--muted-foreground)] opacity-70 flex justify-between">
-                <span>Tap <strong>Now</strong>: Time</span>
-                <span>Hold <strong>Now</strong>: 2D Cal (-1m · +5m)</span>
               </div>
             </div>
             <div class="flex-1 min-h-[48px]" onclick="closeOverlay()"></div>
@@ -1103,7 +1099,7 @@
 
           <div class="ql-hl-wrap bg-[var(--card)]">
             <div id="inline-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
-            <textarea id="inline-input" rows="2" onscroll="syncComposerScroll('inline')" onkeydown="handleComposerKeydown(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+            <textarea id="inline-input" rows="2" onscroll="syncComposerScroll('inline')" onkeydown="handleComposerKeydown(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Capture a log, note, or to-do..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
           </div>
           <div id="inline-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
@@ -2219,6 +2215,14 @@
           parsed.settings.gcal = Object.assign(defSettings.gcal, parsed.settings.gcal || {});
           parsed.settings.dayHours = Object.assign(defSettings.dayHours, parsed.settings.dayHours || {});
           if (!Array.isArray(parsed.settings.autoTagRules)) parsed.settings.autoTagRules = defSettings.autoTagRules.slice();
+          if (Array.isArray(parsed.entries)) {
+            parsed.entries.forEach(e => {
+              if (e && e.type !== 'todo' && e.isDated === false) {
+                e.isDated = true;
+                if (e.hasTime === false) e.hasTime = true;
+              }
+            });
+          }
           return parsed;
         }
       } catch (e) {}
@@ -2236,6 +2240,9 @@
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
         if (!plugin || typeof plugin.syncWidgetData !== 'function' || !db || !Array.isArray(db.entries)) return;
         const themeObj = THEMES.find(t => t.id === (db.settings && db.settings.themeId)) || THEMES[0];
+        const accentHex = (db.settings && db.settings.themeId === 'custom' && db.settings.customAccent)
+          ? db.settings.customAccent
+          : (themeObj.accent || '#4d7c6f');
         const pal = (db.settings && db.settings.themeId === 'custom' && db.settings.customAccent && typeof derivePaletteFromHex === 'function')
           ? derivePaletteFromHex(db.settings.customAccent)
           : themeObj.palette;
@@ -2260,12 +2267,12 @@
             return dk === todayKey || dk === yestKey;
           })
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-        const merged = futureTodos.concat(undated, recent).slice(0, 30).map(e => {
+        const mapWidgetItem = e => {
           const isFut = !!e.isFuture;
           const isOverdue = !isFut && !e.archived && e.type === 'todo' && e.isDated !== false && toLocalDateKey(e.timestamp) < todayKey;
           const timeTxt = isFut
             ? formatShortMonthDay(e.timestamp)
-            : (isOverdue ? '' : (e.isDated === false ? '' : (e.hasTime === false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp))));
+            : (isOverdue ? '' : (e.type === 'todo' && e.isDated === false ? '' : (e.hasTime === false && e.isDated !== false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp))));
           const color = e.type === 'todo' && e.archived ? pal.done : (e.type === 'notes' ? pal.notes : (e.type === 'todo' ? pal.todo : pal.log));
           return {
             id: String(e.id || ''),
@@ -2274,10 +2281,25 @@
             time: String(timeTxt || ''),
             archived: !!e.archived,
             isFuture: isFut,
-            color: color || '#4d7c6f'
+            hasPhoto: !!e.photo,
+            color: color || accentHex
           };
+        };
+        const merged = [];
+        futureTodos.forEach(e => merged.push(mapWidgetItem(e)));
+        if (futureTodos.length && (undated.length || recent.length)) {
+          merged.push({ isDivider: true, type: 'divider' });
+        }
+        undated.forEach(e => merged.push(mapWidgetItem(e)));
+        if (undated.length && recent.length) {
+          merged.push({ isDivider: true, type: 'divider' });
+        }
+        recent.forEach(e => merged.push(mapWidgetItem(e)));
+        plugin.syncWidgetData({
+          entries: JSON.stringify(merged.slice(0, 34)),
+          futureCount: futureTodos.length,
+          accent: String(accentHex)
         });
-        plugin.syncWidgetData({ entries: JSON.stringify(merged), futureCount: futureTodos.length });
       } catch (e) {}
     }
 
@@ -2289,6 +2311,31 @@
           plugin.finishOverlay();
         }
       } catch (e) {}
+    }
+
+    function handleNativeOverlayBack() {
+      const markupModal = document.getElementById('photo-markup-modal');
+      if (markupModal && markupModal.classList.contains('is-open')) {
+        if (typeof closePhotoMarkup === 'function') closePhotoMarkup();
+        return;
+      }
+      const openPop = ['floating-cal-2d', 'floating-time-pop', 'floating-repeat-pop', 'settings-time-drum-pop']
+        .some(id => document.getElementById(id)?.classList.contains('is-open'));
+      if (openPop) {
+        if (typeof closeAllFloatingPopovers === 'function') closeAllFloatingPopovers();
+        return;
+      }
+      const notesModal = document.getElementById('notes-fullscreen-modal');
+      if (notesModal && notesModal.classList.contains('is-open')) {
+        if (typeof closeFullscreenNoteEditor === 'function') closeFullscreenNoteEditor();
+        return;
+      }
+      const ov = document.getElementById('capture-overlay');
+      if (ov && ov.classList.contains('is-open')) {
+        if (typeof closeOverlay === 'function') closeOverlay();
+        return;
+      }
+      finishNativeOverlayIfNeeded();
     }
 
     function handleWidgetLaunchAction(detail) {
@@ -2307,13 +2354,13 @@
         }
         if (action === 'camera') {
           const camMode = detail.mode === 'auto' ? 'log' : (['log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'log');
-          openOverlay(camMode);
+          openOverlay(camMode, { skipKbd: true });
           setTimeout(() => { if (typeof openPhotoPicker === 'function') openPhotoPicker(camMode === 'notes' ? 'notesfs' : 'overlay'); }, 150);
           return;
         }
         if (action === 'voice') {
           const vMode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
-          openOverlay(vMode);
+          openOverlay(vMode, { skipKbd: true });
           setTimeout(() => { if (typeof startVoiceCapture === 'function') startVoiceCapture(vMode === 'notes' ? 'notesfs' : 'overlay'); }, 150);
           return;
         }
@@ -5209,7 +5256,7 @@
     }
 
     // --- OVERLAY & INLINE COMPOSERS ---
-    function openOverlay(mode = 'auto') {
+    function openOverlay(mode = 'auto', { skipKbd = false } = {}) {
       closeModeMenus(); closeAllFloatingPopovers();
       if (mode === 'notes') { openFullscreenNoteEditor(null); return; }
       state.overlayEditId = null;
@@ -5219,7 +5266,16 @@
       setMobilePane('home');
       document.getElementById('capture-overlay').classList.add('is-open');
       updateComposerLive('overlay');
-      setTimeout(() => { const inp = document.getElementById('overlay-input'); if (inp) { inp.focus(); ensureEditBoxVisible(inp); } }, 80);
+      setTimeout(() => {
+        const inp = document.getElementById('overlay-input');
+        if (inp) {
+          inp.focus();
+          ensureEditBoxVisible(inp);
+          if (state.isOverlayOnly && !skipKbd) {
+            try { window.Capacitor?.Plugins?.AldenWidget?.showKeyboard?.(); } catch (e) {}
+          }
+        }
+      }, 80);
     }
 
     function openOverlayForEdit(id) {
@@ -5263,6 +5319,9 @@
         const len = inp.value.length;
         if (typeof inp.setSelectionRange === 'function') inp.setSelectionRange(len, len);
         ensureEditBoxVisible(inp);
+        if (state.isOverlayOnly) {
+          try { window.Capacitor?.Plugins?.AldenWidget?.showKeyboard?.(); } catch (e) {}
+        }
       }, 80);
     }
 
@@ -5545,15 +5604,18 @@
         if (toAppend.length) finalText = `${finalText} ${toAppend.join(' ')}`;
       }
 
+      const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
+      const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
+
       if (scope === 'overlay' && state.overlayEditId) {
         const item = db.entries.find(e => e.id === state.overlayEditId);
         if (item) {
           item.type = parsed.type;
           item.text = finalText;
           item.timestamp = parsed.timestamp;
-          item.hasTime = parsed.hasTime;
+          item.hasTime = entryHasTime;
           item.isFuture = parsed.isFuture;
-          item.isDated = !!parsed.dateDetected;
+          item.isDated = entryIsDated;
           item.notify = parsed.isFuture ? !!item.notify : false;
           item.repeat = parsed.repeat;
           item.repeatDays = parsed.repeatDays;
@@ -5580,9 +5642,9 @@
         type: parsed.type,
         text: finalText,
         timestamp: parsed.timestamp,
-        hasTime: parsed.hasTime,
+        hasTime: entryHasTime,
         isFuture: parsed.isFuture,
-        isDated: !!parsed.dateDetected,
+        isDated: entryIsDated,
         notify: parsed.isFuture && !!db.settings.defaultNotify,
         repeat: parsed.repeat,
         repeatDays: parsed.repeatDays,
@@ -5727,10 +5789,12 @@
       stopVoiceCapture(true);
       if (target === 'widget' && transcript) {
         const parsed = parseEntry(transcript, makeComposerState(state.activeWidgetTab));
+        const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
+        const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
         const entry = {
           id: 'id_' + Date.now(), type: parsed.type,
           text: (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected) ? parsed.cleanText : transcript,
-          timestamp: parsed.timestamp, hasTime: parsed.hasTime, isFuture: parsed.isFuture, notify: parsed.isFuture,
+          timestamp: parsed.timestamp, hasTime: entryHasTime, isDated: entryIsDated, isFuture: parsed.isFuture, notify: parsed.isFuture && !!db.settings.defaultNotify,
           repeat: parsed.repeat, repeatDays: parsed.repeatDays, repeatMonthDays: parsed.repeatMonthDays,
           repeatInterval: parsed.repeatInterval, repeatByDay: parsed.repeatByDay, repeatCount: parsed.repeatCount,
           repeatUntil: parsed.repeatUntil,
@@ -6506,12 +6570,15 @@
         if (toAppend.length) finalText = `${finalText} ${toAppend.join(' ')}`;
       }
 
+      const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
+      const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
+
       item.type = parsed.type;
       item.text = finalText;
       item.timestamp = parsed.timestamp;
-      item.hasTime = parsed.hasTime;
+      item.hasTime = entryHasTime;
       item.isFuture = parsed.isFuture;
-      item.isDated = !!parsed.dateDetected;
+      item.isDated = entryIsDated;
       item.repeat = parsed.repeat;
       item.repeatDays = parsed.repeatDays;
       item.repeatMonthDays = parsed.repeatMonthDays;
@@ -8232,6 +8299,7 @@
     renderAll();
     if (isNativeApp()) {
       window.addEventListener('alden-widget-launch', e => handleWidgetLaunchAction(e.detail));
+      window.addEventListener('alden-overlay-back', handleNativeOverlayBack);
       syncNativeWidget();
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;

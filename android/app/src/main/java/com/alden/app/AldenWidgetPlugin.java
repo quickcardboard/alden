@@ -12,6 +12,8 @@ import android.os.Bundle;
 import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
 import android.util.Base64;
+import android.view.inputmethod.InputMethodManager;
+import android.webkit.WebView;
 
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
@@ -49,12 +51,14 @@ public class AldenWidgetPlugin extends Plugin {
     public void syncWidgetData(PluginCall call) {
         String entriesJson = call.getString("entries", "[]");
         int futureCount = call.getInt("futureCount", 0);
+        String accent = call.getString("accent", "#4D7C6F");
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences(
                 AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit()
                 .putString(AldenWidgetProvider.KEY_ENTRIES, entriesJson)
                 .putInt(AldenWidgetProvider.KEY_FUTURE_COUNT, Math.max(0, futureCount))
+                .putString(AldenWidgetProvider.KEY_ACCENT, accent)
                 .apply();
         AldenWidgetProvider.refreshAllWidgets(ctx);
         call.resolve();
@@ -72,6 +76,24 @@ public class AldenWidgetPlugin extends Plugin {
         pendingEntryId = "";
         pendingOverlayOnly = false;
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void showKeyboard(PluginCall call) {
+        Activity act = getActivity();
+        if (act != null && getBridge() != null && getBridge().getWebView() != null) {
+            act.runOnUiThread(() -> {
+                WebView wv = getBridge().getWebView();
+                wv.requestFocus();
+                wv.post(() -> {
+                    InputMethodManager imm = (InputMethodManager) act.getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) {
+                        imm.showSoftInput(wv, InputMethodManager.SHOW_IMPLICIT);
+                    }
+                });
+            });
+        }
+        call.resolve();
     }
 
     @PluginMethod

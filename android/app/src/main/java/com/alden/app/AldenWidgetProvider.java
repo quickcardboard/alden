@@ -19,6 +19,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_ENTRIES = "entries_json";
     public static final String KEY_MODE = "widget_mode";
     public static final String KEY_FUTURE_COUNT = "future_count";
+    public static final String KEY_ACCENT = "widget_accent";
     public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
     public static final String ACTION_NOOP = "com.alden.app.ACTION_NOOP";
 
@@ -108,9 +109,18 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     static void updateWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String mode = prefs.getString(KEY_MODE, "auto");
+        String accentStr = prefs.getString(KEY_ACCENT, "#4D7C6F");
+        int accentColor = android.graphics.Color.parseColor("#4D7C6F");
+        try {
+            accentColor = android.graphics.Color.parseColor(accentStr);
+        } catch (Exception ignored) {
+        }
 
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.alden_widget);
         views.setTextViewText(R.id.widget_mode_pill, modeLabel(mode));
+        views.setTextColor(R.id.widget_mode_pill, accentColor);
+        views.setInt(R.id.widget_open_app, "setColorFilter", accentColor);
+        views.setInt(R.id.widget_mic_btn, "setColorFilter", accentColor);
         views.setTextViewText(R.id.widget_input_trigger, modePlaceholder(mode));
 
         Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
@@ -144,10 +154,12 @@ public class AldenWidgetProvider extends AppWidgetProvider {
                 R.id.widget_mic_btn,
                 makeActivityPendingIntent(context, QuickCaptureActivity.class, 104, "voice", mode));
 
-        // Empty list area explicitly does nothing (prevents launchers from falling back to opening MainActivity)
+        // Blank areas explicitly do nothing (prevents launchers from falling back to opening MainActivity)
         Intent noopIntent = new Intent(context, AldenWidgetProvider.class);
         noopIntent.setAction(ACTION_NOOP);
         PendingIntent noopPi = PendingIntent.getBroadcast(context, 106, noopIntent, immFlags);
+        views.setOnClickPendingIntent(R.id.widget_root, noopPi);
+        views.setOnClickPendingIntent(R.id.widget_list_container, noopPi);
         views.setOnClickPendingIntent(R.id.widget_empty, noopPi);
 
         // Scrollable RemoteViewsService list adapter
@@ -169,7 +181,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
 
         int futureCount = prefs.getInt(KEY_FUTURE_COUNT, 0);
         if (("auto".equals(mode) || "todo".equals(mode)) && futureCount > 0) {
-            views.setScrollPosition(R.id.widget_list, futureCount);
+            views.setScrollPosition(R.id.widget_list, futureCount + 1);
         }
 
         mgr.updateAppWidget(appWidgetId, views);

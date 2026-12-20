@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "test": "node tests/test_v13.js",
-    "web:sync": "cp index.html www/index.html && cp assets/alden-icon.png www/alden-icon.png",
+    "web:sync": "cp index.html www/index.html && sed -i 's|https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js|./tailwindcss.min.js|g' www/index.html && cp assets/alden-icon.png www/alden-icon.png && cp assets/tailwindcss.min.js www/tailwindcss.min.js",
     "cap:sync": "npm run web:sync && npx cap sync android",
     "build:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug"
   },

@@ -1789,9 +1789,146 @@ test('v17.4: syncNativeWidget sends futureCount and Android widget scrolls past 
   const plugin = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
   assert.ok(plugin.includes('KEY_FUTURE_COUNT'), 'AldenWidgetPlugin should persist KEY_FUTURE_COUNT');
   const provider = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java'), 'utf8');
-  assert.ok(provider.includes('setScrollPosition(R.id.widget_list, futureCount)'), 'AldenWidgetProvider should scroll past future items');
+  assert.ok(provider.includes('setScrollPosition(R.id.widget_list, futureCount + 1)'), 'AldenWidgetProvider should scroll past future items and divider');
   const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
   assert.ok(svc.includes('isFuture'), 'AldenWidgetService should style future items');
+});
+
+// ---------- I. v17.5 Screenshot Bug Fixes & Native Widget Parity Tests ----------
+test('v17.5: Logs and photos without explicit date always keep isDated:true, hasTime:true, and widget timestamps', () => {
+  run("db = defaultData(); db.entries = []; state.composers.overlay = makeComposerState('auto');");
+  getEl('overlay-input').value = 'hello testing testing';
+  run("saveComposerEntry('overlay');");
+  const logEntry = run('db.entries[0]');
+  assert.strictEqual(logEntry.type, 'log');
+  assert.strictEqual(logEntry.isDated, true, 'Log without explicit date must be isDated:true');
+  assert.strictEqual(logEntry.hasTime, true, 'Log without explicit date must be hasTime:true');
+
+  run("state.composers.overlay = makeComposerState('log'); state.composers.overlay.photo = 'data:image/jpeg;base64,AAA';");
+  getEl('overlay-input').value = '';
+  run("saveComposerEntry('overlay');");
+  const photoEntry = run('db.entries[0]');
+  assert.strictEqual(photoEntry.text, 'Captured photo');
+  assert.strictEqual(photoEntry.isDated, true, 'Photo log must be isDated:true');
+  assert.strictEqual(photoEntry.hasTime, true, 'Photo log must be hasTime:true');
+
+  // Undated To-Do MUST remain isDated:false
+  run("state.composers.overlay = makeComposerState('todo');");
+  getEl('overlay-input').value = 'buy milk';
+  run("saveComposerEntry('overlay');");
+  const todoEntry = run('db.entries[0]');
+  assert.strictEqual(todoEntry.type, 'todo');
+  assert.strictEqual(todoEntry.isDated, false, 'Undated To-Do must stay isDated:false');
+
+  // Inline edit keeps Log timestamp intact
+  run(`state.editingEntryId = ${JSON.stringify(logEntry.id)}; state.composers.rowedit = makeComposerState('log');`);
+  getEl('rowedit-input').value = 'hello edited';
+  run(`saveInlineEdit(${JSON.stringify(logEntry.id)});`);
+  const edited = run(`db.entries.find(e => e.id === ${JSON.stringify(logEntry.id)})`);
+  assert.strictEqual(edited.isDated, true);
+  assert.strictEqual(edited.hasTime, true);
+
+  // Voice capture from widget keeps Log timestamp intact
+  run("state.activeWidgetTab = 'log'; finishVoiceCapture('widget', 'drank water');");
+  const voiceLog = run('db.entries[0]');
+  assert.strictEqual(voiceLog.isDated, true);
+  assert.strictEqual(voiceLog.hasTime, true);
+
+  // Verify syncNativeWidget includes non-empty time, hasPhoto, dividers, and accent
+  let payload = null;
+  mockWindow.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: { AldenWidget: { syncWidgetData: p => { payload = p; } } }
+  };
+  try {
+    run("db.entries.push({ id:'fut1', type:'todo', text:'Future task', timestamp: new Date(Date.now()+86400000*2).toISOString(), hasTime:false, isFuture:true, isDated:true, archived:false }); syncNativeWidget();");
+    assert.ok(payload, 'syncWidgetData should be called');
+    assert.ok(payload.accent && payload.accent.startsWith('#'), 'expected hex accent in payload: ' + payload.accent);
+    const items = JSON.parse(payload.entries);
+    const editedW = items.find(x => x.id === logEntry.id);
+    const photoW = items.find(x => x.id === photoEntry.id);
+    const todoW = items.find(x => x.id === todoEntry.id);
+    assert.ok(editedW && editedW.time && editedW.time.length > 0, 'Log must have non-empty timestamp in widget');
+    assert.ok(photoW && photoW.time && photoW.time.length > 0, 'Photo log must have non-empty timestamp in widget');
+    assert.strictEqual(photoW.hasPhoto, true, 'Photo log must flag hasPhoto:true');
+    assert.strictEqual(todoW.time, '', 'Undated To-Do should have empty timestamp');
+    assert.ok(items.some(x => x.isDivider === true && x.type === 'divider'), 'Expected section divider items');
+  } finally {
+    delete mockWindow.Capacitor;
+  }
+});
+
+test('v17.5: loadDB() auto-repairs legacy Logs/Notes with isDated:false', () => {
+  const prev = mockWindow.localStorage.getItem('alden_mvp_v15');
+  try {
+    const legacy = {
+      settings: run('defaultData().settings'),
+      entries: [
+        { id: 'leg1', type: 'log', text: 'old log', timestamp: new Date().toISOString(), isDated: false, hasTime: false, isFuture: false },
+        { id: 'leg2', type: 'notes', text: 'old note', timestamp: new Date().toISOString(), isDated: false, hasTime: false, isFuture: false },
+        { id: 'leg3', type: 'todo', text: 'undated todo', timestamp: new Date().toISOString(), isDated: false, hasTime: false, isFuture: false }
+      ]
+    };
+    mockWindow.localStorage.setItem('alden_mvp_v15', JSON.stringify(legacy));
+    const loaded = run('loadDB()');
+    assert.strictEqual(loaded.entries[0].isDated, true);
+    assert.strictEqual(loaded.entries[0].hasTime, true);
+    assert.strictEqual(loaded.entries[1].isDated, true);
+    assert.strictEqual(loaded.entries[1].hasTime, true);
+    assert.strictEqual(loaded.entries[2].isDated, false, 'Undated todo must remain undated');
+  } finally {
+    if (prev === null || prev === undefined) mockWindow.localStorage.removeItem('alden_mvp_v15');
+    else mockWindow.localStorage.setItem('alden_mvp_v15', prev);
+  }
+});
+
+test('v17.5: Android widget item puts timestamp LEFT of dot icon and supports dividers & photo icon', () => {
+  const root = path.join(__dirname, '..');
+  const itemXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget_item.xml'), 'utf8');
+  const timeIdx = itemXml.indexOf('widget_item_time');
+  const glyphIdx = itemXml.indexOf('widget_item_glyph');
+  const textIdx = itemXml.indexOf('widget_item_text');
+  const photoIdx = itemXml.indexOf('widget_item_photo');
+  assert.ok(timeIdx !== -1 && glyphIdx !== -1 && textIdx !== -1, 'missing required widget item view IDs');
+  assert.ok(timeIdx < glyphIdx && glyphIdx < textIdx, 'timestamp MUST be to the LEFT of dot icon and text');
+  assert.ok(photoIdx > textIdx, 'widget_item_photo should appear after text');
+
+  const divXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget_divider.xml'), 'utf8');
+  assert.ok(divXml.includes('widget_divider'), 'divider layout should use @color/widget_divider');
+
+  const widgetXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget.xml'), 'utf8');
+  assert.ok(widgetXml.includes('android:id="@+id/widget_root"'), 'widget root ID required for ACTION_NOOP');
+
+  const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
+  assert.ok(svc.includes('return 2;'), 'AldenWidgetService getViewTypeCount must return 2');
+  assert.ok(svc.includes('isDivider') && svc.includes('alden_widget_divider'), 'AldenWidgetService must render dividers');
+  assert.ok(svc.includes('hasPhoto') && svc.includes('widget_item_photo'), 'AldenWidgetService must toggle photo icon');
+
+  const provider = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java'), 'utf8');
+  assert.ok(provider.includes('KEY_ACCENT'), 'AldenWidgetProvider must read KEY_ACCENT');
+  assert.ok(provider.includes('R.id.widget_root, noopPi') && provider.includes('R.id.widget_list_container, noopPi'), 'blank areas must attach ACTION_NOOP');
+});
+
+test('v17.5: QuickCaptureActivity keeps transparent blur theme, handles Back button, and plugin exposes showKeyboard', () => {
+  const root = path.join(__dirname, '..');
+  const qc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/QuickCaptureActivity.java'), 'utf8');
+  assert.ok(qc.includes('public void setTheme(int resid)'), 'must override setTheme to prevent BridgeActivity clobbering transparency');
+  assert.ok(qc.includes('FLAG_BLUR_BEHIND') && qc.includes('setBackgroundBlurRadius'), 'must configure Android 12+ blur-behind');
+  assert.ok(qc.includes('alden-overlay-back'), 'must dispatch hardware Back button to WebView');
+
+  const plugin = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
+  assert.ok(plugin.includes('public void showKeyboard(PluginCall call)'), 'plugin must expose showKeyboard');
+  assert.ok(plugin.includes('KEY_ACCENT'), 'plugin must persist KEY_ACCENT');
+});
+
+test('v17.5: offline Tailwind bundled for Android and prototype overlay hints removed', () => {
+  const root = path.join(__dirname, '..');
+  assert.ok(fs.existsSync(path.join(root, 'www/tailwindcss.min.js')), 'www/tailwindcss.min.js must exist');
+  const wwwHtml = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
+  assert.ok(wwwHtml.includes('./tailwindcss.min.js'), 'www/index.html must reference local ./tailwindcss.min.js');
+  assert.ok(!wwwHtml.includes('https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js'), 'www/index.html must not depend on remote Tailwind CDN');
+  assert.ok(!html.includes("Try 'Pay bills"), 'prototype placeholder must be removed');
+  assert.ok(!html.includes('Hold <strong>Now</strong>: 2D Cal'), 'prototype overlay hint row must be removed');
 });
 
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
