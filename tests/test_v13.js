@@ -1086,7 +1086,7 @@ test('v15: overdue todos have NO stamp text in widget, show short date (never Ye
   run('db = defaultData();');
   const m1 = run("db.entries.find(e => e.id === 'm1')"); // yesterday overdue
   const wRow = run('renderRailRow(' + JSON.stringify(m1) + ', 0, 1, { compact: true, isFuture: false })');
-  const stampMatch = wRow.match(/<span[^>]*leading-5 truncate[^>]*>([^<]*)<\/span>/);
+  const stampMatch = wRow.match(/<span[^>]*leading-5 whitespace-nowrap[^>]*>([^<]*)<\/span>/);
   assert.ok(stampMatch && stampMatch[1] === '', 'widget overdue row must have empty stamp, got ' + (stampMatch && stampMatch[1]));
 
   const aRow = run('renderRailRow(' + JSON.stringify(m1) + ', 0, 1, { compact: false, isFuture: false })');
@@ -1722,6 +1722,76 @@ test('v17.3: overlayOnly launch opens #capture-overlay and closeOverlay finishes
   } finally {
     delete mockWindow.Capacitor;
   }
+});
+
+// ---------- K. v17.4 Timestamp Truncation Fix & Widget Future To-Dos Tests ----------
+test('v17.4: compact and full renderRailRow use auto-scaling timestamp columns with whitespace-nowrap', () => {
+  assert.ok(!html.includes('grid-cols-[36px_16px_1fr]'), 'fixed 36px compact column should be replaced');
+  assert.ok(!html.includes('grid-cols-[54px_16px_1fr]'), 'fixed 54px timeline column should be replaced');
+  assert.ok(html.includes('grid-cols-[minmax(3.8rem,auto)_16px_1fr]'), 'compact row should use minmax(3.8rem,auto)');
+  assert.ok(html.includes('grid-cols-[minmax(4.2rem,auto)_16px_1fr]'), 'timeline row should use minmax(4.2rem,auto)');
+  run('db = defaultData();');
+  const log = run("db.entries.find(e => e.type === 'log')");
+  const compactHtml = run('renderRailRow(' + JSON.stringify(log) + ', 0, 1, { compact: true })');
+  assert.ok(compactHtml.includes('whitespace-nowrap'), 'compact stamp should use whitespace-nowrap');
+  assert.ok(!compactHtml.match(/font-mono[^>]*truncate/), 'compact stamp must not truncate');
+});
+
+test('v17.4: widgetFutureCount setting and scroll-up future to-dos in renderWidgetTimeline()', () => {
+  const d = run('defaultData()');
+  assert.strictEqual(d.settings.widgetFutureCount, 3);
+  assert.ok(html.includes('id="setting-widget-future-val"'), 'missing widget upcoming stepper UI');
+
+  run("db = defaultData(); stepPinnedTodos('widgetFuture', 1);");
+  assert.strictEqual(run('db.settings.widgetFutureCount'), 4);
+  run("stepPinnedTodos('widgetFuture', 20);");
+  assert.strictEqual(run('db.settings.widgetFutureCount'), 10, 'should clamp max at 10');
+  run("stepPinnedTodos('widgetFuture', -20);");
+  assert.strictEqual(run('db.settings.widgetFutureCount'), 0, 'should clamp min at 0');
+
+  // With widgetFutureCount = 0, future group hidden
+  run("db.settings.widgetRows = 3; state.activeWidgetTab = 'auto'; renderWidgetTimeline();");
+  assert.ok(!getEl('widget-timeline-list').innerHTML.includes('data-widget-future-group="1"'), 'future group should hide when count=0');
+
+  // With widgetFutureCount = 3 on auto tab, future group + TODAY anchor render above today items
+  run("db.settings.widgetFutureCount = 3; renderWidgetTimeline();");
+  const wHtml = getEl('widget-timeline-list').innerHTML;
+  assert.ok(wHtml.includes('data-widget-future-group="1"'), 'missing future group in widget');
+  assert.ok(wHtml.includes('id="widget-today-anchor"'), 'missing TODAY anchor in widget');
+  assert.ok(wHtml.indexOf('data-widget-future-group="1"') < wHtml.indexOf('id="widget-today-anchor"'), 'future group should sit above TODAY anchor');
+
+  // Log tab hides future group
+  run("state.activeWidgetTab = 'log'; renderWidgetTimeline();");
+  assert.ok(!getEl('widget-timeline-list').innerHTML.includes('data-widget-future-group="1"'), 'future group should not show on log tab');
+});
+
+test('v17.4: syncNativeWidget sends futureCount and Android widget scrolls past future items', () => {
+  let payload = null;
+  mockWindow.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      AldenWidget: {
+        syncWidgetData: (p) => { payload = p; },
+      }
+    }
+  };
+  try {
+    run('db = defaultData(); db.settings.widgetFutureCount = 2; syncNativeWidget();');
+    assert.ok(payload, 'syncWidgetData should be called');
+    assert.strictEqual(payload.futureCount, 2, 'expected futureCount=2, got ' + payload.futureCount);
+    const items = JSON.parse(payload.entries);
+    assert.strictEqual(items.filter(x => x.isFuture).length, 2, 'expected 2 future items in payload');
+    assert.ok(items[0].isFuture && items[1].isFuture, 'future items should be prepended first for scroll-up');
+  } finally {
+    delete mockWindow.Capacitor;
+  }
+  const root = path.join(__dirname, '..');
+  const plugin = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
+  assert.ok(plugin.includes('KEY_FUTURE_COUNT'), 'AldenWidgetPlugin should persist KEY_FUTURE_COUNT');
+  const provider = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java'), 'utf8');
+  assert.ok(provider.includes('setScrollPosition(R.id.widget_list, futureCount)'), 'AldenWidgetProvider should scroll past future items');
+  const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
+  assert.ok(svc.includes('isFuture'), 'AldenWidgetService should style future items');
 });
 
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);

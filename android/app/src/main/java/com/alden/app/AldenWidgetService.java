@@ -76,10 +76,11 @@ public class AldenWidgetService extends RemoteViewsService {
             String text = obj.optString("text", "");
             String time = obj.optString("time", "");
             boolean archived = obj.optBoolean("archived", false);
+            boolean isFuture = obj.optBoolean("isFuture", false);
             String colorStr = obj.optString("color", "#4D7C6F");
 
             RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.alden_widget_item);
-            String glyph = "todo".equals(type) ? (archived ? "✓" : "□") : "●";
+            String glyph = isFuture ? "◇" : ("todo".equals(type) ? (archived ? "✓" : "□") : "●");
             rv.setTextViewText(R.id.widget_item_glyph, glyph);
             try {
                 rv.setTextColor(R.id.widget_item_glyph, Color.parseColor(colorStr));

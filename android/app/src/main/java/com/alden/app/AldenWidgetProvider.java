@@ -18,6 +18,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String PREFS_NAME = "alden_widget_prefs";
     public static final String KEY_ENTRIES = "entries_json";
     public static final String KEY_MODE = "widget_mode";
+    public static final String KEY_FUTURE_COUNT = "future_count";
     public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
     public static final String ACTION_NOOP = "com.alden.app.ACTION_NOOP";
 
@@ -165,6 +166,11 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         }
         PendingIntent templatePi = PendingIntent.getActivity(context, 105, templateIntent, tplFlags);
         views.setPendingIntentTemplate(R.id.widget_list, templatePi);
+
+        int futureCount = prefs.getInt(KEY_FUTURE_COUNT, 0);
+        if (("auto".equals(mode) || "todo".equals(mode)) && futureCount > 0) {
+            views.setScrollPosition(R.id.widget_list, futureCount);
+        }
 
         mgr.updateAppWidget(appWidgetId, views);
     }

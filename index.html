@@ -1284,6 +1284,14 @@
                       <button type="button" id="setting-widget-undated-inc" onclick="stepPinnedTodos('widget', 1)" aria-label="Increase widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
                     </div>
                   </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] sm:col-span-2">
+                    <span class="text-[var(--muted-foreground)]">Widget upcoming to-dos <span class="opacity-70">(scroll up)</span></span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-widget-future-dec" onclick="stepPinnedTodos('widgetFuture', -1)" aria-label="Decrease widget upcoming to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-widget-future-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
+                      <button type="button" id="setting-widget-future-inc" onclick="stepPinnedTodos('widgetFuture', 1)" aria-label="Increase widget upcoming to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
                 </div>
                 <div class="pt-0.5 space-y-0.5">
                   <label class="inline-flex items-center gap-2 cursor-pointer select-none">
@@ -2039,6 +2047,7 @@
           widgetRows: 3,
           timelineUndatedCount: 3,
           widgetUndatedCount: 3,
+          widgetFutureCount: 3,
           defaultNotify: true,
           morningTodoReminder: false,
           morningTodoTime: '08:00',
@@ -2232,6 +2241,12 @@
           : themeObj.palette;
         const todayKey = toLocalDateKey(new Date());
         const yestKey = toLocalDateKey(new Date(Date.now() - 86400000));
+        const futureLimit = Math.max(0, Math.min(10, (db.settings && db.settings.widgetFutureCount != null) ? db.settings.widgetFutureCount : 3));
+        const futureTodos = db.entries
+          .filter(e => e.type === 'todo' && !e.archived && e.isFuture)
+          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+          .slice(0, futureLimit)
+          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         const undatedLimit = Math.max(0, (db.settings && db.settings.widgetUndatedCount != null) ? db.settings.widgetUndatedCount : 3);
         const undated = db.entries
           .filter(e => e.type === 'todo' && !e.archived && !e.isFuture && e.isDated === false)
@@ -2245,9 +2260,12 @@
             return dk === todayKey || dk === yestKey;
           })
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-        const merged = undated.concat(recent).slice(0, 25).map(e => {
-          const isOverdue = !e.archived && e.type === 'todo' && e.isDated !== false && toLocalDateKey(e.timestamp) < todayKey;
-          const timeTxt = isOverdue ? '' : (e.isDated === false ? '' : (e.hasTime === false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp)));
+        const merged = futureTodos.concat(undated, recent).slice(0, 30).map(e => {
+          const isFut = !!e.isFuture;
+          const isOverdue = !isFut && !e.archived && e.type === 'todo' && e.isDated !== false && toLocalDateKey(e.timestamp) < todayKey;
+          const timeTxt = isFut
+            ? formatShortMonthDay(e.timestamp)
+            : (isOverdue ? '' : (e.isDated === false ? '' : (e.hasTime === false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp))));
           const color = e.type === 'todo' && e.archived ? pal.done : (e.type === 'notes' ? pal.notes : (e.type === 'todo' ? pal.todo : pal.log));
           return {
             id: String(e.id || ''),
@@ -2255,10 +2273,11 @@
             text: String((e.text || '').split('\n')[0]).slice(0, 120),
             time: String(timeTxt || ''),
             archived: !!e.archived,
+            isFuture: isFut,
             color: color || '#4d7c6f'
           };
         });
-        plugin.syncWidgetData({ entries: JSON.stringify(merged) });
+        plugin.syncWidgetData({ entries: JSON.stringify(merged), futureCount: futureTodos.length });
       } catch (e) {}
     }
 
@@ -2515,6 +2534,9 @@
       } else if (target === 'widget') {
         const cur = db.settings.widgetUndatedCount ?? 3;
         db.settings.widgetUndatedCount = Math.max(0, Math.min(6, cur + delta));
+      } else if (target === 'widgetFuture') {
+        const cur = db.settings.widgetFutureCount ?? 3;
+        db.settings.widgetFutureCount = Math.max(0, Math.min(10, cur + delta));
       }
       saveDB();
       renderExportStats();
@@ -6998,14 +7020,19 @@
       if (g('setting-strip-title')) g('setting-strip-title').checked = !!db.settings.stripTitle;
       const tlCount = db.settings.timelineUndatedCount ?? 3;
       const wgCount = db.settings.widgetUndatedCount ?? 3;
+      const wfCount = db.settings.widgetFutureCount ?? 3;
       if (g('setting-timeline-undated-val')) g('setting-timeline-undated-val').textContent = String(tlCount);
       if (g('setting-widget-undated-val')) g('setting-widget-undated-val').textContent = String(wgCount);
+      if (g('setting-widget-future-val')) g('setting-widget-future-val').textContent = String(wfCount);
       const tlDec = g('setting-timeline-undated-dec'), tlInc = g('setting-timeline-undated-inc');
       const wgDec = g('setting-widget-undated-dec'), wgInc = g('setting-widget-undated-inc');
+      const wfDec = g('setting-widget-future-dec'), wfInc = g('setting-widget-future-inc');
       if (tlDec) { tlDec.disabled = tlCount <= 0; tlDec.style.opacity = tlCount <= 0 ? '0.35' : '1'; }
       if (tlInc) { tlInc.disabled = tlCount >= 10; tlInc.style.opacity = tlCount >= 10 ? '0.35' : '1'; }
       if (wgDec) { wgDec.disabled = wgCount <= 0; wgDec.style.opacity = wgCount <= 0 ? '0.35' : '1'; }
       if (wgInc) { wgInc.disabled = wgCount >= 6; wgInc.style.opacity = wgCount >= 6 ? '0.35' : '1'; }
+      if (wfDec) { wfDec.disabled = wfCount <= 0; wfDec.style.opacity = wfCount <= 0 ? '0.35' : '1'; }
+      if (wfInc) { wfInc.disabled = wfCount >= 10; wfInc.style.opacity = wfCount >= 10 ? '0.35' : '1'; }
       if (g('setting-default-notify')) g('setting-default-notify').checked = db.settings.defaultNotify !== false;
       if (g('setting-morning-reminder')) g('setting-morning-reminder').checked = !!db.settings.morningTodoReminder;
       if (g('setting-morning-time-label')) g('setting-morning-time-label').textContent = formatHHMM(db.settings.morningTodoTime || '08:00');
@@ -7155,10 +7182,12 @@
 
       if (compact) {
         const firstLine = (e.text || '').split('\n')[0];
-        const stamp = (e.isDated === false || overdue) ? '' : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp));
+        const stamp = isFuture
+          ? formatShortMonthDay(e.timestamp)
+          : ((e.isDated === false || overdue) ? '' : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp)));
         return `
-          <div ${canComplete ? `data-todo-id="${e.id}"` : ''} class="todo-row relative grid grid-cols-[36px_16px_1fr] gap-x-2.5 items-center py-1.5 text-xs ${overdue ? 'overdue-row px-1' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
-            <span class="font-mono ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} text-right leading-5 truncate" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${stamp}</span>
+          <div ${canComplete ? `data-todo-id="${e.id}"` : ''} class="todo-row relative grid grid-cols-[minmax(3.8rem,auto)_16px_1fr] gap-x-2.5 items-center py-1.5 text-xs ${overdue ? 'overdue-row px-1' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+            <span class="font-mono ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} text-right leading-5 whitespace-nowrap" style="${overdue ? 'color: var(--ql-overdue);' : (isFuture ? 'color: var(--ql-col-todo);' : '')}">${stamp}</span>
             <div class="relative h-full flex items-center justify-center">
               ${connectTop ? `<span class="absolute top-[-6px] bottom-1/2 left-1/2 -translate-x-1/2" style="${railTopStyle}"></span>` : ''}
               ${connectBottom ? `<span class="absolute top-1/2 bottom-[-6px] left-1/2 -translate-x-1/2" style="${railBotStyle}"></span>` : ''}
@@ -7197,16 +7226,16 @@
         : ((isFuture || overdue) ? formatShortMonthDay(e.timestamp) : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp)));
 
       return `
-        <div data-swipe-id="${e.id}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${e.id}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${e.id}')"` : ''} class="todo-row group grid grid-cols-[54px_16px_1fr] gap-x-3 px-1.5 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+        <div data-swipe-id="${e.id}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${e.id}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${e.id}')"` : ''} class="todo-row group grid grid-cols-[minmax(4.2rem,auto)_16px_1fr] gap-x-3 px-1.5 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
           <!-- Column 1: Timestamp (Clickable in accent color ONLY when synced to Google Calendar) -->
           <div class="text-right">
             ${leftStampText ? (hasGCal
-              ? `<button onclick="event.stopPropagation(); openInGoogleCalendar('${e.id}')" title="Open in Google Calendar" class="h-5 leading-5 font-mono text-xs hover:underline font-medium cursor-pointer block w-full text-right" style="color: var(--ql-accent);">${leftStampText}</button>`
-              : `<span class="h-5 leading-5 font-mono text-xs ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} block w-full text-right" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${leftStampText}</span>`)
+              ? `<button onclick="event.stopPropagation(); openInGoogleCalendar('${e.id}')" title="Open in Google Calendar" class="h-5 leading-5 font-mono text-xs hover:underline font-medium cursor-pointer block w-full text-right whitespace-nowrap" style="color: var(--ql-accent);">${leftStampText}</button>`
+              : `<span class="h-5 leading-5 font-mono text-xs ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} block w-full text-right whitespace-nowrap" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${leftStampText}</span>`)
               : `<span class="h-5 leading-5 font-mono text-[10px] text-[var(--muted-foreground)] opacity-55 block w-full text-right">—</span>`}
             ${isFuture && hasEntryTime ? (hasGCal
-              ? `<div onclick="event.stopPropagation(); openInGoogleCalendar('${e.id}')" title="Open in Google Calendar" class="font-mono text-xs leading-4 cursor-pointer hover:underline" style="color: var(--ql-accent); opacity: 0.9;">${formatShortTime(e.timestamp)}</div>`
-              : `<div class="font-mono text-xs text-[var(--muted-foreground)] opacity-70 leading-4">${formatShortTime(e.timestamp)}</div>`) : ''}
+              ? `<div onclick="event.stopPropagation(); openInGoogleCalendar('${e.id}')" title="Open in Google Calendar" class="font-mono text-xs leading-4 cursor-pointer hover:underline whitespace-nowrap" style="color: var(--ql-accent); opacity: 0.9;">${formatShortTime(e.timestamp)}</div>`
+              : `<div class="font-mono text-xs text-[var(--muted-foreground)] opacity-70 leading-4 whitespace-nowrap">${formatShortTime(e.timestamp)}</div>`) : ''}
           </div>
 
           <!-- Column 2: Continuous Rail + Icon -->
@@ -7265,6 +7294,18 @@
       const yDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
       const yesterdayKey = toLocalDateKey(yDate);
 
+      let futureTodos = [];
+      if (mode === 'auto' || mode === 'todo') {
+        const futureLimit = Math.max(0, Math.min(10, db.settings.widgetFutureCount ?? 3));
+        if (futureLimit > 0) {
+          futureTodos = db.entries
+            .filter(e => e.type === 'todo' && e.isFuture && !e.archived)
+            .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+            .slice(0, futureLimit)
+            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        }
+      }
+
       let undatedTodos = [];
       let undatedIds = new Set();
       if (mode === 'auto' || mode === 'todo') {
@@ -7293,12 +7334,18 @@
         })
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
-      if (!undatedTodos.length && !rolledMissed.length && !datedItems.length) {
+      if (!futureTodos.length && !undatedTodos.length && !rolledMissed.length && !datedItems.length) {
         list.innerHTML = `<div class="py-3 text-center text-xs text-[var(--muted-foreground)]">No ${MODE_LABELS[mode].toLowerCase()} entries for today or yesterday.</div>`;
         return;
       }
 
       let html = '';
+      if (futureTodos.length) {
+        html += `<div data-widget-future-group="1" class="future-zone py-0.5 mb-1">` + futureTodos.map((e, i) =>
+          renderRailRow(e, i, futureTodos.length, { compact: true, isFuture: true, connectTop: i > 0, connectBottom: true })
+        ).join('') + `</div>`;
+        html += `<div id="widget-today-anchor" class="flex items-center gap-1.5 py-1 text-[10px] font-mono font-semibold select-none"><span style="color: var(--ql-accent);">TODAY</span><span class="flex-1 h-[1.5px] rounded-full" style="background: var(--ql-accent-border);"></span></div>`;
+      }
       if (undatedTodos.length) {
         html += undatedTodos.map((e, i) =>
           renderRailRow(e, i, undatedTodos.length, { compact: true, isFuture: false, connectTop: false, connectBottom: false })
@@ -7327,6 +7374,13 @@
       }
 
       list.innerHTML = html;
+      if (futureTodos.length) {
+        requestAnimationFrame(() => {
+          const vp = document.getElementById('widget-list-viewport');
+          const anchor = document.getElementById('widget-today-anchor');
+          if (vp && anchor) vp.scrollTop = Math.max(0, anchor.offsetTop);
+        });
+      }
     }
 
     // --- FULL-SCREEN SCROLLABLE CALENDAR (Go to Date + Daily Entry Summaries) ---

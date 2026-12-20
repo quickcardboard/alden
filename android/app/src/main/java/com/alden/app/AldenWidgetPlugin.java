@@ -48,10 +48,14 @@ public class AldenWidgetPlugin extends Plugin {
     @PluginMethod
     public void syncWidgetData(PluginCall call) {
         String entriesJson = call.getString("entries", "[]");
+        int futureCount = call.getInt("futureCount", 0);
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences(
                 AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().putString(AldenWidgetProvider.KEY_ENTRIES, entriesJson).apply();
+        prefs.edit()
+                .putString(AldenWidgetProvider.KEY_ENTRIES, entriesJson)
+                .putInt(AldenWidgetProvider.KEY_FUTURE_COUNT, Math.max(0, futureCount))
+                .apply();
         AldenWidgetProvider.refreshAllWidgets(ctx);
         call.resolve();
     }
