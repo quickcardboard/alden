@@ -487,6 +487,71 @@
       box-shadow: inset 0 0 0 1px var(--ql-accent);
     }
 
+    .ql-action-pill {
+      height: 28px;
+      padding: 0 11px;
+      font-size: 12px;
+      line-height: 1;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .settings-acc {
+      border: 1px solid var(--card-border);
+      background: color-mix(in srgb, var(--background) 55%, var(--card));
+      overflow: hidden;
+      transition: border-color 0.18s ease;
+    }
+    .settings-acc[open] { border-color: var(--ql-accent-border); }
+    .settings-acc > summary {
+      list-style: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      user-select: none;
+    }
+    .settings-acc > summary::-webkit-details-marker { display: none; }
+    .settings-acc-chev { transition: transform 0.2s var(--ease-out); color: var(--muted-foreground); }
+    .settings-acc[open] .settings-acc-chev { transform: rotate(90deg); color: var(--ql-accent); }
+    .settings-acc-body {
+      padding: 10px 12px 12px;
+      border-top: 1px solid var(--card-border);
+    }
+
+    #autotag-rules-modal {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(16px) scale(0.985);
+      transition: opacity 0.18s ease, transform 0.25s var(--spring);
+    }
+    #autotag-rules-modal.is-open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+
+    .date-add-btn {
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      color: var(--muted-foreground);
+      opacity: 0.65;
+      transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+    .date-add-btn:hover { opacity: 1; color: var(--ql-accent); background: var(--ql-accent-soft); }
+
+    @keyframes day-jump-flash {
+      0% { background: color-mix(in srgb, var(--ql-accent) 18%, transparent); }
+      100% { background: transparent; }
+    }
+    .day-jump-flash { animation: day-jump-flash 1.1s ease-out; border-radius: 8px; }
+
     .swatch-btn { transition: transform 0.2s var(--spring), box-shadow 0.2s ease; }
     .swatch-btn:hover { transform: scale(1.14); }
     .swatch-btn.is-active { box-shadow: 0 0 0 2px var(--background), 0 0 0 3.5px var(--ql-accent); transform: scale(1.08); }
@@ -876,6 +941,7 @@
                 <div id="overlay-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
                 <textarea id="overlay-input" rows="3" onscroll="syncComposerScroll('overlay')" onkeydown="handleComposerKeydown(event, 'overlay')" oninput="updateComposerLive('overlay')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
               </div>
+              <div id="overlay-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
               <!-- Photo Preview -->
               <div id="overlay-photo-preview" class="hidden flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-xs view-enter">
@@ -926,7 +992,7 @@
             <button onclick="setAppTab('notes')" data-atab="notes" class="pb-2.5 font-medium transition">Notes</button>
             <button onclick="setAppTab('todos')" data-atab="todos" class="pb-2.5 font-medium transition">To-Do <span id="tab-todo-count" class="font-mono opacity-65"></span></button>
           </div>
-          <button id="app-new-btn" onclick="toggleInlineComposer()" class="tap-feel mb-2 shrink-0 px-2.5 py-1 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ New</button>
+          <button id="app-new-btn" onclick="toggleInlineComposer()" class="tap-feel mb-2 shrink-0 ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ New</button>
         </div>
 
         <!-- INLINE +NEW COMPOSER -->
@@ -982,6 +1048,7 @@
             <div id="inline-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
             <textarea id="inline-input" rows="2" onscroll="syncComposerScroll('inline')" onkeydown="handleComposerKeydown(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
           </div>
+          <div id="inline-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
           <div id="inline-photo-preview" class="hidden flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs view-enter">
             <div class="flex items-center gap-2 min-w-0">
@@ -1012,7 +1079,7 @@
         <div id="app-view-rail" class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="scroll-today-pill" onclick="scrollToToday()" class="hidden tap-feel inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+              <button id="scroll-today-pill" onclick="scrollToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
                 <span>Today</span>
               </button>
               <button id="active-hashtag-pill" onclick="setHashtagFilter(null)" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
@@ -1039,7 +1106,7 @@
         <div id="app-view-todos" class="hidden space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden tap-feel inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+              <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
                 <span>Today</span>
               </button>
               <button id="todo-date-pill" onclick="clearDateFilter()" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
@@ -1077,12 +1144,18 @@
         </div>
 
         <!-- LOCAL DATA & SETTINGS VIEW -->
-        <div id="app-view-export" class="hidden space-y-3 text-xs">
-          <!-- Appearance & Theme -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-medium text-sm">Appearance</span>
-              <div class="flex items-center gap-1.5">
+        <div id="app-view-export" class="hidden space-y-2 text-xs">
+          <!-- GROUP 1: APPEARANCE (open by default) -->
+          <details class="settings-acc ql-card-radius" data-settings-group="appearance" open>
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Appearance</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Theme, mode &amp; text size</div>
+              </div>
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <div id="color-mode-controls" class="inline-flex items-center rounded-lg border border-[var(--card-border)] bg-[var(--background)] p-0.5 text-[11px]">
                   <button type="button" data-cmode="system" onclick="setColorMode('system')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Auto</button>
                   <button type="button" data-cmode="light" onclick="setColorMode('light')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Light</button>
@@ -1090,241 +1163,294 @@
                 </div>
                 <button type="button" onclick="toggleCornerFeel()" id="feel-toggle-btn" class="tap-feel px-2.5 py-0.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Corners: Soft</button>
               </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2" id="theme-swatches"></div>
+                  <label class="relative w-5 h-5 rounded-full border border-[var(--card-border)] cursor-pointer overflow-hidden flex items-center justify-center hover:scale-110 transition" title="Custom accent color">
+                    <input id="custom-color-input" type="color" value="#4d7c6f" oninput="applyCustomAccent(this.value)" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+                    <svg class="w-3 h-3 text-[var(--muted-foreground)] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                  </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-log-soft); color: var(--ql-col-log);">● Log</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-notes-soft); color: var(--ql-col-notes);">● Notes</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-todo-soft); color: var(--ql-col-todo);">□ To-Do</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓ Done</span>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[var(--muted-foreground)] font-medium">Text size</span>
+                  <div id="font-scale-controls" class="inline-flex items-center gap-1">
+                    <button type="button" data-fscale="sm" onclick="setFontScale('sm')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Small</button>
+                    <button type="button" data-fscale="md" onclick="setFontScale('md')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Default</button>
+                    <button type="button" data-fscale="lg" onclick="setFontScale('lg')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Large</button>
+                    <button type="button" data-fscale="xl" onclick="setFontScale('xl')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">XL</button>
+                  </div>
+                </div>
+                <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2.5">
+                  <span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">9:30 AM</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-log);"></span>
+                  <span class="text-sm truncate">Morning coffee and 20-minute walk <span class="hashtag-chip">#health</span></span>
+                </div>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <div class="flex items-center gap-2" id="theme-swatches"></div>
-                <label class="relative w-5 h-5 rounded-full border border-[var(--card-border)] cursor-pointer overflow-hidden flex items-center justify-center hover:scale-110 transition" title="Custom accent color">
-                  <input id="custom-color-input" type="color" value="#4d7c6f" oninput="applyCustomAccent(this.value)" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
-                  <svg class="w-3 h-3 text-[var(--muted-foreground)] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+          </details>
+
+          <!-- GROUP 2: BEHAVIOR & PARSING -->
+          <details class="settings-acc ql-card-radius" data-settings-group="behavior">
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Behavior &amp; Parsing</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Timeline, clock, stripping &amp; auto-tags</div>
+              </div>
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-3">
+              <!-- Timeline & Widget Pinned Non-Dated To-Dos -->
+              <div class="space-y-2">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Timeline &amp; Widget</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Timeline pinned to-dos</span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-timeline-undated-dec" onclick="stepPinnedTodos('timeline', -1)" aria-label="Decrease timeline pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-timeline-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
+                      <button type="button" id="setting-timeline-undated-inc" onclick="stepPinnedTodos('timeline', 1)" aria-label="Increase timeline pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Widget pinned to-dos</span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-widget-undated-dec" onclick="stepPinnedTodos('widget', -1)" aria-label="Decrease widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-widget-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
+                      <button type="button" id="setting-widget-undated-inc" onclick="stepPinnedTodos('widget', 1)" aria-label="Increase widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="pt-0.5 space-y-0.5">
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input id="setting-gestures-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                    <span>Enable swipe gestures</span>
+                  </label>
+                  <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Swipe → right on a to-do to complete &amp; archive · Swipe ← left on any entry to delete.</p>
+                </div>
+                <div class="pt-0.5 space-y-0.5">
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input id="setting-autoroll-missed" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                    <span>Auto-roll missed to-dos to today</span>
+                  </label>
+                  <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Brings overdue dated to-dos up under Today with a soft overdue highlight.</p>
+                </div>
+                <label class="inline-flex items-center gap-2 pt-0.5 cursor-pointer select-none">
+                  <input id="setting-haptics-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Haptic feedback on drums, calendar &amp; check-offs</span>
                 </label>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-log-soft); color: var(--ql-col-log);">● Log</span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-notes-soft); color: var(--ql-col-notes);">● Notes</span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-todo-soft); color: var(--ql-col-todo);">□ To-Do</span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓ Done</span>
-              </div>
-            </div>
-            <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-[var(--muted-foreground)] font-medium">Text size</span>
-                <div id="font-scale-controls" class="inline-flex items-center gap-1">
-                  <button type="button" data-fscale="sm" onclick="setFontScale('sm')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Small</button>
-                  <button type="button" data-fscale="md" onclick="setFontScale('md')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Default</button>
-                  <button type="button" data-fscale="lg" onclick="setFontScale('lg')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Large</button>
-                  <button type="button" data-fscale="xl" onclick="setFontScale('xl')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">XL</button>
-                </div>
-              </div>
-              <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2.5">
-                <span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">9:30 AM</span>
-                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-log);"></span>
-                <span class="text-sm truncate">Morning coffee and 20-minute walk <span class="hashtag-chip">#health</span></span>
-              </div>
-            </div>
-          </div>
 
-          <!-- Timeline & Widget Pinned Non-Dated To-Dos -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
-            <span class="font-medium text-sm block">Timeline &amp; Widget</span>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
-                <span class="text-[var(--muted-foreground)]">Timeline pinned to-dos</span>
-                <div class="inline-flex items-center gap-1 select-none">
-                  <button type="button" id="setting-timeline-undated-dec" onclick="stepPinnedTodos('timeline', -1)" aria-label="Decrease timeline pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
-                  <span id="setting-timeline-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
-                  <button type="button" id="setting-timeline-undated-inc" onclick="stepPinnedTodos('timeline', 1)" aria-label="Increase timeline pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+              <!-- Date & Time Preferences + Custom Day-Part Anchor Hours -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Date &amp; Time</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Clock format</span>
+                    <div id="time-format-controls" class="inline-flex items-center gap-1">
+                      <button type="button" data-tfmt="12h" onclick="setTimeFormat('12h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">12h</button>
+                      <button type="button" data-tfmt="24h" onclick="setTimeFormat('24h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">24h</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Week starts</span>
+                    <div id="week-start-controls" class="inline-flex items-center gap-1">
+                      <button type="button" data-wstart="0" onclick="setWeekStart(0)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Sun</button>
+                      <button type="button" data-wstart="1" onclick="setWeekStart(1)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Mon</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="space-y-1">
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for NL phrases &amp; time picker presets · hold &amp; drag)</span>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" id="setting-hour-morning-btn" onpointerdown="onSettingsDayHourDown(event, 'morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                      <span class="text-[10px] text-[var(--muted-foreground)]">Morning</span>
+                      <span id="setting-hour-morning-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">9:00 AM</span>
+                    </button>
+                    <button type="button" id="setting-hour-afternoon-btn" onpointerdown="onSettingsDayHourDown(event, 'afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                      <span class="text-[10px] text-[var(--muted-foreground)]">Afternoon</span>
+                      <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">3:00 PM</span>
+                    </button>
+                    <button type="button" id="setting-hour-evening-btn" onpointerdown="onSettingsDayHourDown(event, 'evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                      <span class="text-[10px] text-[var(--muted-foreground)]">Evening</span>
+                      <span id="setting-hour-evening-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">6:00 PM</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
-                <span class="text-[var(--muted-foreground)]">Widget pinned to-dos</span>
-                <div class="inline-flex items-center gap-1 select-none">
-                  <button type="button" id="setting-widget-undated-dec" onclick="stepPinnedTodos('widget', -1)" aria-label="Decrease widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
-                  <span id="setting-widget-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
-                  <button type="button" id="setting-widget-undated-inc" onclick="stepPinnedTodos('widget', 1)" aria-label="Increase widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
-                </div>
-              </div>
-            </div>
-            <div class="pt-1 space-y-0.5">
-              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                <input id="setting-gestures-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-                <span>Enable swipe gestures</span>
-              </label>
-              <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Swipe → right on a to-do to complete &amp; archive · Swipe ← left on any entry to delete.</p>
-            </div>
-            <div class="pt-1 space-y-0.5">
-              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                <input id="setting-autoroll-missed" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-                <span>Auto-roll missed to-dos to today</span>
-              </label>
-              <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Brings overdue dated to-dos up under Today with a soft overdue highlight.</p>
-            </div>
-            <label class="inline-flex items-center gap-2 pt-1 cursor-pointer select-none">
-              <input id="setting-haptics-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-              <span>Haptic feedback on drums, calendar &amp; check-offs</span>
-            </label>
-          </div>
 
-          <!-- Date & Time Preferences + Custom Day-Part Anchor Hours -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
-            <span class="font-medium text-sm block">Date &amp; Time</span>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
-                <span class="text-[var(--muted-foreground)]">Clock format</span>
-                <div id="time-format-controls" class="inline-flex items-center gap-1">
-                  <button type="button" data-tfmt="12h" onclick="setTimeFormat('12h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">12h</button>
-                  <button type="button" data-tfmt="24h" onclick="setTimeFormat('24h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">24h</button>
-                </div>
+              <!-- Title Stripping -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-1.5">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Title Stripping</span>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-strip-title" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Strip parsed dates, times &amp; repeat phrases from saved title</span>
+                </label>
+                <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Parsed tokens are underlined in your accent color while typing, and struck through when stripping is on.</p>
               </div>
-              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
-                <span class="text-[var(--muted-foreground)]">Week starts</span>
-                <div id="week-start-controls" class="inline-flex items-center gap-1">
-                  <button type="button" data-wstart="0" onclick="setWeekStart(0)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Sun</button>
-                  <button type="button" data-wstart="1" onclick="setWeekStart(1)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Mon</button>
-                </div>
-              </div>
-            </div>
-            <div class="space-y-1">
-              <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for NL phrases &amp; time picker presets · hold &amp; drag)</span>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button type="button" id="setting-hour-morning-btn" onpointerdown="onSettingsDayHourDown(event, 'morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
-                  <span class="text-[10px] text-[var(--muted-foreground)]">Morning</span>
-                  <span id="setting-hour-morning-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">9:00 AM</span>
-                </button>
-                <button type="button" id="setting-hour-afternoon-btn" onpointerdown="onSettingsDayHourDown(event, 'afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
-                  <span class="text-[10px] text-[var(--muted-foreground)]">Afternoon</span>
-                  <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">3:00 PM</span>
-                </button>
-                <button type="button" id="setting-hour-evening-btn" onpointerdown="onSettingsDayHourDown(event, 'evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
-                  <span class="text-[10px] text-[var(--muted-foreground)]">Evening</span>
-                  <span id="setting-hour-evening-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">6:00 PM</span>
+
+              <!-- Auto-Tag Rules (1-line drill-down) -->
+              <div class="pt-2.5 border-t border-[var(--card-border)]">
+                <button type="button" id="open-autotag-rules-btn" onclick="openAutoTagRulesModal()" class="tap-feel w-full flex items-center justify-between gap-2 px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] hover:border-[var(--ql-accent-border)] text-left transition">
+                  <div class="min-w-0">
+                    <span class="font-medium text-[var(--foreground)]">Auto-Tag Rules</span>
+                    <span class="text-[11px] text-[var(--muted-foreground)] block truncate">Assign #hashtags from keywords automatically</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="settings-autotag-count" class="px-2 py-0.5 rounded-full text-[10px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent);">2 active</span>
+                    <span class="text-sm text-[var(--muted-foreground)] leading-none">›</span>
+                  </div>
                 </button>
               </div>
             </div>
-          </div>
+          </details>
 
-          <!-- Notifications & Morning Reminder -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
-            <span class="font-medium text-sm block">Notifications</span>
-            <label class="flex items-center gap-2 cursor-pointer select-none">
-              <input id="setting-default-notify" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-              <span>Default notifications ON for new scheduled to-dos</span>
-            </label>
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-                <input id="setting-morning-reminder" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-                <span>Morning reminder for non-dated to-dos</span>
-              </label>
-              <div class="flex items-center gap-1.5">
-                <button type="button" id="setting-morning-time-btn" onpointerdown="onSettingsMorningTimeDown(event)" title="Hold &amp; drag to scroll from 9:00 AM · Release to set" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
-                <button type="button" onclick="triggerMorningTodoReminder()" class="tap-feel px-2 py-0.5 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Preview</button>
+          <!-- GROUP 3: REMINDERS & SYNC -->
+          <details class="settings-acc ql-card-radius" data-settings-group="sync">
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Reminders &amp; Sync</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Alerts &amp; Google Calendar</div>
+              </div>
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-3">
+              <!-- Notifications & Morning Reminder -->
+              <div class="space-y-2">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Notifications</span>
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-default-notify" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Default notifications ON for new scheduled to-dos</span>
+                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input id="setting-morning-reminder" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                    <span>Morning reminder for non-dated to-dos</span>
+                  </label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="setting-morning-time-btn" onpointerdown="onSettingsMorningTimeDown(event)" title="Hold &amp; drag to scroll from 9:00 AM · Release to set" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
+                    <button type="button" onclick="triggerMorningTodoReminder()" class="tap-feel px-2 py-0.5 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Preview</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Google Calendar Sync Settings -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Google Calendar Sync</span>
+                  <span id="gcal-status-badge" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--secondary)] text-[var(--muted-foreground)]">Off</span>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-gcal-connected" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Connect Google Calendar (device calendar API / zero Alden server)</span>
+                </label>
+                <div id="gcal-options-panel" class="hidden pl-5 space-y-2 pt-1 view-enter">
+                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input id="setting-gcal-todos" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                    <span>Sync Future To-Dos</span>
+                  </label>
+                  <p class="text-[11px] text-[var(--muted-foreground)]">Archived to-dos are kept on Google Calendar (never deleted). Archiving a future to-do today moves its date to today.</p>
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                      <label for="setting-gcal-hashtags" class="text-[var(--muted-foreground)]">Only sync entries with these hashtags (optional)</label>
+                      <button type="button" onclick="openAutoTagRulesModal()" class="text-[11px] font-medium hover:underline shrink-0" style="color: var(--ql-accent);">Auto-tag rules ›</button>
+                    </div>
+                    <input id="setting-gcal-hashtags" type="text" oninput="saveSettings()" placeholder="#cal, #bills, #work  (blank = all selected)" class="w-full ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] px-2.5 py-1.5 text-xs font-mono focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
+          </details>
 
-          <!-- Title Stripping -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-1.5">
-            <span class="font-medium text-sm block">Title Stripping</span>
-            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-              <input id="setting-strip-title" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-              <span>Strip parsed dates, times &amp; repeat phrases from saved title</span>
-            </label>
-            <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Parsed tokens are underlined in your accent color while typing, and struck through when stripping is on.</p>
-          </div>
-
-          <!-- Security / Biometric Unlock -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="font-medium text-sm">Security</span>
-              <button type="button" id="lock-now-btn" onclick="lockApp()" class="hidden tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Lock now</button>
-            </div>
-            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-              <input id="setting-biometric-lock" type="checkbox" onchange="onBiometricToggleChange(this)" style="accent-color: var(--ql-accent);" />
-              <span>Biometric / device unlock on open &amp; resume</span>
-            </label>
-            <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Uses Face ID, fingerprint, or device screen lock when supported.</p>
-          </div>
-
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-medium text-sm">Local-Only Storage</span>
-              <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background: var(--ql-accent-soft);">Offline · No Account</span>
-            </div>
-            <p class="text-[var(--muted-foreground)]">All entries stay strictly on your device. Future to-dos can optionally open in Google Calendar via a zero-account link.</p>
-            <p id="storage-stats" class="font-mono text-[var(--muted-foreground)]"></p>
-          </div>
-
-          <!-- Local Markdown Folder Sync ("Back up now") -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <span class="font-medium text-sm block">Local Markdown Backup</span>
-                <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
+          <!-- GROUP 4: PRIVACY & DATA -->
+          <details class="settings-acc ql-card-radius" data-settings-group="privacy">
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Privacy &amp; Data</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Biometrics, backup &amp; export</div>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="restoreFromBackup()" class="tap-feel px-3 py-1.5 ql-pill-radius text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)]">Restore backup</button>
-                <button type="button" onclick="backupToLocalMarkdownFolder()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
-                <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-3">
+              <!-- Security / Biometric Unlock -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Security</span>
+                  <button type="button" id="lock-now-btn" onclick="lockApp()" class="hidden tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Lock now</button>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-biometric-lock" type="checkbox" onchange="onBiometricToggleChange(this)" style="accent-color: var(--ql-accent);" />
+                  <span>Biometric / device unlock on open &amp; resume</span>
+                </label>
+                <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Uses Face ID, fingerprint, or device screen lock when supported.</p>
               </div>
-            </div>
-          </div>
 
-          <!-- Google Calendar Sync Settings -->
-          <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="font-medium text-sm">Google Calendar Sync</span>
-              <span id="gcal-status-badge" class="px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--muted-foreground)]">Off</span>
-            </div>
-            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-              <input id="setting-gcal-connected" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-              <span>Connect Google Calendar (device calendar API / zero Alden server)</span>
-            </label>
-            <div id="gcal-options-panel" class="hidden pl-5 space-y-2 pt-1 view-enter">
-              <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                <input id="setting-gcal-todos" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-                <span>Sync Future To-Dos</span>
-              </label>
-              <p class="text-[11px] text-[var(--muted-foreground)]">Archived to-dos are kept on Google Calendar (never deleted). Archiving a future to-do today moves its date to today.</p>
-              <div class="space-y-1">
-                <label for="setting-gcal-hashtags" class="text-[var(--muted-foreground)] block">Only sync entries with these hashtags (optional, comma-separated)</label>
-                <input id="setting-gcal-hashtags" type="text" oninput="saveSettings()" placeholder="#cal, #bills, #work  (blank = all selected)" class="w-full ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] px-2.5 py-1.5 text-xs font-mono focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Local-Only Storage</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium" style="background: var(--ql-accent-soft);">Offline · No Account</span>
+                </div>
+                <p class="text-[var(--muted-foreground)]">All entries stay strictly on your device. Future to-dos can optionally open in Google Calendar via a zero-account link.</p>
+                <p id="storage-stats" class="font-mono text-[var(--muted-foreground)]"></p>
               </div>
-            </div>
-          </div>
 
-          <div class="space-y-2">
-            <div class="font-medium text-sm">Export</div>
-            <div class="grid grid-cols-3 gap-2">
-              <button onclick="exportData('md')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
-                <div class="font-semibold">Markdown</div>
-                <div class="text-[var(--muted-foreground)]">.md</div>
-              </button>
-              <button onclick="exportData('json')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
-                <div class="font-semibold">JSON</div>
-                <div class="text-[var(--muted-foreground)]">.json</div>
-              </button>
-              <button onclick="exportData('csv')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
-                <div class="font-semibold">CSV</div>
-                <div class="text-[var(--muted-foreground)]">.csv</div>
-              </button>
-            </div>
-          </div>
+              <!-- Local Markdown Folder Sync ("Back up now") -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Local Markdown Backup</span>
+                    <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="restoreFromBackup()" class="tap-feel px-3 py-1.5 ql-pill-radius text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)]">Restore backup</button>
+                    <button type="button" onclick="backupToLocalMarkdownFolder()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
+                    <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
+                  </div>
+                </div>
+              </div>
 
-          <div id="export-preview-box" class="hidden space-y-1.5 view-enter">
-            <div class="flex items-center justify-between">
-              <span id="export-preview-title" class="font-medium">Preview</span>
-              <div class="flex gap-2">
-                <button onclick="copyExportText()" class="hover:underline" style="color: var(--ql-accent);">Copy</button>
-                <button onclick="document.getElementById('export-preview-box').classList.add('hidden')" class="text-[var(--muted-foreground)]">Hide</button>
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <div class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Export</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button onclick="exportData('md')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
+                    <div class="font-semibold">Markdown</div>
+                    <div class="text-[var(--muted-foreground)]">.md</div>
+                  </button>
+                  <button onclick="exportData('json')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
+                    <div class="font-semibold">JSON</div>
+                    <div class="text-[var(--muted-foreground)]">.json</div>
+                  </button>
+                  <button onclick="exportData('csv')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
+                    <div class="font-semibold">CSV</div>
+                    <div class="text-[var(--muted-foreground)]">.csv</div>
+                  </button>
+                </div>
+              </div>
+
+              <div id="export-preview-box" class="hidden space-y-1.5 view-enter">
+                <div class="flex items-center justify-between">
+                  <span id="export-preview-title" class="font-medium">Preview</span>
+                  <div class="flex gap-2">
+                    <button onclick="copyExportText()" class="hover:underline" style="color: var(--ql-accent);">Copy</button>
+                    <button onclick="document.getElementById('export-preview-box').classList.add('hidden')" class="text-[var(--muted-foreground)]">Hide</button>
+                  </div>
+                </div>
+                <pre id="export-preview-content" class="p-2.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] font-mono text-xs overflow-x-auto max-h-40 whitespace-pre-wrap"></pre>
+              </div>
+
+              <div class="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">Reset sandbox to sample entries</span>
+                <button onclick="resetDemoData()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--error)] hover:bg-[var(--secondary)]">Reset Demo</button>
               </div>
             </div>
-            <pre id="export-preview-content" class="p-2.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] font-mono text-xs overflow-x-auto max-h-40 whitespace-pre-wrap"></pre>
-          </div>
-
-          <div class="pt-2 border-t border-[var(--card-border)] flex items-center justify-between">
-            <span class="text-[var(--muted-foreground)]">Reset sandbox to sample entries</span>
-            <button onclick="resetDemoData()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] text-[var(--error)] hover:bg-[var(--secondary)]">Reset Demo</button>
-          </div>
+          </details>
         </div>
 
         <!-- Unified Bottom App Bar: Settings Cog (left) · Hint (center) · Go to Date (right) -->
@@ -1332,7 +1458,7 @@
           <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="tap-feel inline-flex items-center justify-center w-8 h-8 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="tap-feel ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
+          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="tap-feel ml-auto ql-action-pill ql-pill-radius" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>Go to date</span>
           </button>
@@ -1641,6 +1767,39 @@
     </div>
   </div>
 
+  <!-- AUTO-TAG RULES MODAL (coherent slide-up sheet) -->
+  <div id="autotag-rules-modal" class="fixed inset-0 z-[65] flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+    <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
+      <div class="min-w-0">
+        <div class="text-sm font-semibold tracking-tight">Auto-Tag Rules</div>
+        <div class="text-[11px] text-[var(--muted-foreground)] truncate">Auto-add #hashtags when keywords match</div>
+      </div>
+      <button type="button" onclick="closeAutoTagRulesModal()" class="tap-feel ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Done</button>
+    </div>
+
+    <div class="flex-1 min-h-0 overflow-y-auto p-4 max-w-xl w-full mx-auto space-y-3 text-xs">
+      <!-- Compact + Add Rule Card -->
+      <div class="p-3 ql-card-radius border border-[var(--card-border)] bg-[var(--card)] space-y-2">
+        <div class="font-medium text-[var(--muted-foreground)]">Add rule</div>
+        <input id="autotag-kw-input" type="text" onkeydown="if(event.key==='Enter') addAutoTagRule()" placeholder="Keywords: visa, rent, hydro, electric" class="w-full ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] px-2.5 py-1.5 text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+        <div class="flex flex-wrap items-center gap-1.5">
+          <input id="autotag-tag-input" type="text" onkeydown="if(event.key==='Enter') addAutoTagRule()" placeholder="#bills" class="flex-1 min-w-[100px] ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] px-2.5 py-1.5 text-xs font-mono focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+          <select id="autotag-scope-select" aria-label="Rule scope" class="ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] px-2 py-1.5 text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'">
+            <option value="all">All types</option>
+            <option value="todo">To-Do only</option>
+            <option value="log">Log only</option>
+            <option value="notes">Notes only</option>
+          </select>
+          <button type="button" onclick="addAutoTagRule()" class="tap-feel ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Add</button>
+        </div>
+      </div>
+
+      <!-- Rules List -->
+      <div id="autotag-rules-list" class="space-y-1.5"></div>
+      <p class="text-[11px] text-[var(--muted-foreground)] px-1">Rules marked <span class="font-medium" style="color: var(--ql-accent);">Cal</span> match your Google Calendar hashtag filter and auto-sync matching future to-dos. You can dismiss any suggested tag with ✕ while typing.</p>
+    </div>
+  </div>
+
   <!-- Toast (supports interactive Undo action) -->
   <div id="toast" class="fixed bottom-3 left-1/2 z-[80] flex items-center gap-2.5 px-3.5 py-2 ql-pill-radius text-xs font-medium shadow-lg" style="background: var(--foreground); color: var(--background);">
     <span id="toast-msg"></span>
@@ -1839,7 +1998,11 @@
           weekStart: 0,
           dayHours: { morning: '09:00', afternoon: '15:00', evening: '18:00' },
           lastBackupAt: null,
-          gcal: { connected: true, syncFutureTodos: true, hashtagFilter: '' }
+          gcal: { connected: true, syncFutureTodos: true, hashtagFilter: '' },
+          autoTagRules: [
+            { id: 'atr_bills', keywords: 'visa, rent, utility, electric, hydro', tag: '#bills', scope: 'all', enabled: true },
+            { id: 'atr_health', keywords: 'dentist, doctor, clinic, physio, gym', tag: '#health', scope: 'all', enabled: true }
+          ]
         },
         entries: [
           // --- FUTURE (Strictly To-Dos only!) ---
@@ -1913,7 +2076,8 @@
         repeatUntil: null,
         repeatExcludeDays: [],
         durationMinutes: null,
-        photo: null
+        photo: null,
+        dismissedAutoTags: []
       };
     }
 
@@ -1937,6 +2101,7 @@
       settingsDrumSlot: 'morningTodo',
       hashtagFilter: null,
       activeDateFilter: null,
+      jumpedDateKey: null,
       gotoCalYear: new Date().getFullYear(),
       gotoCalMonth: new Date().getMonth(),
       photoTarget: 'overlay',
@@ -1985,6 +2150,7 @@
           parsed.settings = Object.assign(defSettings, parsed.settings || {});
           parsed.settings.gcal = Object.assign(defSettings.gcal, parsed.settings.gcal || {});
           parsed.settings.dayHours = Object.assign(defSettings.dayHours, parsed.settings.dayHours || {});
+          if (!Array.isArray(parsed.settings.autoTagRules)) parsed.settings.autoTagRules = defSettings.autoTagRules.slice();
           return parsed;
         }
       } catch (e) {}
@@ -1993,6 +2159,164 @@
 
     function saveDB() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+    }
+
+    function normalizeHashtag(raw) {
+      const cleaned = String(raw || '').trim().replace(/\s+/g, '').replace(/[^a-zA-Z0-9_#-]/g, '').toLowerCase();
+      if (!cleaned || cleaned === '#') return '';
+      return cleaned.startsWith('#') ? cleaned : `#${cleaned}`;
+    }
+
+    function getGCalFilterTagSet() {
+      const g = (typeof db !== 'undefined' && db.settings && db.settings.gcal) || {};
+      const raw = (g.hashtagFilter || '').trim();
+      if (!raw) return new Set();
+      return new Set(raw.split(/[\s,]+/).map(normalizeHashtag).filter(Boolean));
+    }
+
+    function matchAutoTagRules(text, resolvedType = 'todo') {
+      const rules = (typeof db !== 'undefined' && db.settings && Array.isArray(db.settings.autoTagRules))
+        ? db.settings.autoTagRules : [];
+      const src = String(text || '');
+      if (!src.trim() || !rules.length) return [];
+      const out = [];
+      const seen = new Set();
+      const lower = src.toLowerCase();
+      for (const r of rules) {
+        if (!r || r.enabled === false) continue;
+        if (r.scope && r.scope !== 'all' && r.scope !== resolvedType) continue;
+        const tag = normalizeHashtag(r.tag);
+        if (!tag || seen.has(tag)) continue;
+        const escapedTag = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (new RegExp(`(?:^|\\s)${escapedTag}(?:\\b|$)`, 'i').test(lower)) continue;
+        const kws = String(r.keywords || '').split(',').map(k => k.trim()).filter(Boolean);
+        const hit = kws.some(kw => {
+          const esc = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return new RegExp(`(?:^|[^a-z0-9_])${esc}(?:$|[^a-z0-9_])`, 'i').test(lower);
+        });
+        if (hit) {
+          seen.add(tag);
+          out.push(tag);
+        }
+      }
+      return out;
+    }
+
+    function syncAutoTagCountUI() {
+      const badge = document.getElementById('settings-autotag-count');
+      if (!badge) return;
+      const rules = Array.isArray(db.settings.autoTagRules) ? db.settings.autoTagRules : [];
+      const activeCount = rules.filter(r => r && r.enabled !== false).length;
+      badge.textContent = `${activeCount} active`;
+    }
+
+    function openAutoTagRulesModal() {
+      const modal = document.getElementById('autotag-rules-modal');
+      if (!modal) return;
+      renderAutoTagRules();
+      modal.classList.add('is-open');
+    }
+
+    function closeAutoTagRulesModal() {
+      const modal = document.getElementById('autotag-rules-modal');
+      if (modal) modal.classList.remove('is-open');
+      syncAutoTagCountUI();
+      ['overlay', 'inline', 'rowedit'].forEach(sc => {
+        if (document.getElementById(`${sc}-input`)) updateComposerLive(sc);
+      });
+    }
+
+    function renderAutoTagRules() {
+      const list = document.getElementById('autotag-rules-list');
+      if (!list) return;
+      const rules = Array.isArray(db.settings.autoTagRules) ? db.settings.autoTagRules : [];
+      const calSet = getGCalFilterTagSet();
+      syncAutoTagCountUI();
+      if (!rules.length) {
+        list.innerHTML = `<div class="py-6 text-center text-[var(--muted-foreground)] border border-dashed border-[var(--card-border)] ql-card-radius">No auto-tag rules yet. Add keywords above to tag entries automatically.</div>`;
+        return;
+      }
+      const scopeLabels = { todo: 'To-Do', log: 'Log', notes: 'Notes' };
+      list.innerHTML = rules.map(r => {
+        const tag = normalizeHashtag(r.tag);
+        const onCal = calSet.has(tag);
+        const on = r.enabled !== false;
+        return `
+          <div class="flex items-start justify-between gap-2 p-2.5 ql-card-radius border border-[var(--card-border)] bg-[var(--card)] ${on ? '' : 'opacity-60'}">
+            <label class="flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
+              <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleAutoTagRule('${r.id}')" class="mt-0.5 shrink-0" style="accent-color: var(--ql-accent);" />
+              <div class="min-w-0 space-y-0.5">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="hashtag-chip font-mono text-[11px] font-medium">${escapeHTML(tag)}</span>
+                  ${r.scope && r.scope !== 'all' ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] border border-[var(--card-border)] text-[var(--muted-foreground)]">${scopeLabels[r.scope] || r.scope}</span>` : ''}
+                  ${onCal ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent);">Cal</span>` : ''}
+                </div>
+                <div class="text-[11px] text-[var(--muted-foreground)] break-words">${escapeHTML(r.keywords || '')}</div>
+              </div>
+            </label>
+            <button type="button" onclick="deleteAutoTagRule('${r.id}')" title="Delete rule" aria-label="Delete rule" class="tap-feel shrink-0 p-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addAutoTagRule() {
+      const kwEl = document.getElementById('autotag-kw-input');
+      const tagEl = document.getElementById('autotag-tag-input');
+      const scEl = document.getElementById('autotag-scope-select');
+      const keywords = kwEl ? kwEl.value.split(',').map(k => k.trim()).filter(Boolean).join(', ') : '';
+      const tag = normalizeHashtag(tagEl ? tagEl.value : '');
+      const scope = (scEl && ['all', 'todo', 'log', 'notes'].includes(scEl.value)) ? scEl.value : 'all';
+      if (!keywords || !tag) { showToast('Enter keywords and a #tag'); return; }
+      if (!Array.isArray(db.settings.autoTagRules)) db.settings.autoTagRules = [];
+      db.settings.autoTagRules.unshift({
+        id: 'atr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        keywords,
+        tag,
+        scope,
+        enabled: true
+      });
+      if (kwEl) kwEl.value = '';
+      if (tagEl) tagEl.value = '';
+      if (scEl) scEl.value = 'all';
+      saveDB();
+      renderAutoTagRules();
+      ['overlay', 'inline', 'rowedit'].forEach(sc => {
+        if (document.getElementById(`${sc}-input`)) updateComposerLive(sc);
+      });
+      triggerHaptic('light');
+      showToast(`Added rule → ${tag}`);
+    }
+
+    function toggleAutoTagRule(id) {
+      const r = (db.settings.autoTagRules || []).find(x => x.id === id);
+      if (!r) return;
+      r.enabled = r.enabled === false;
+      saveDB();
+      renderAutoTagRules();
+      ['overlay', 'inline', 'rowedit'].forEach(sc => {
+        if (document.getElementById(`${sc}-input`)) updateComposerLive(sc);
+      });
+    }
+
+    function deleteAutoTagRule(id) {
+      if (!Array.isArray(db.settings.autoTagRules)) return;
+      db.settings.autoTagRules = db.settings.autoTagRules.filter(x => x.id !== id);
+      saveDB();
+      renderAutoTagRules();
+      ['overlay', 'inline', 'rowedit'].forEach(sc => {
+        if (document.getElementById(`${sc}-input`)) updateComposerLive(sc);
+      });
+    }
+
+    function dismissComposerAutoTag(scope, tag) {
+      const c = state.composers[scope];
+      if (!c) return;
+      if (!Array.isArray(c.dismissedAutoTags)) c.dismissedAutoTags = [];
+      if (!c.dismissedAutoTags.includes(tag)) c.dismissedAutoTags.push(tag);
+      updateComposerLive(scope);
     }
 
     function isGCalSynced(entry) {
@@ -2049,6 +2373,8 @@
       };
       saveDB();
       renderGCalSettingsUI();
+      syncAutoTagCountUI();
+      if (document.getElementById('autotag-rules-modal')?.classList.contains('is-open')) renderAutoTagRules();
       renderWidgetTimeline();
       renderRailFeed();
       renderTodos();
@@ -4849,6 +5175,23 @@
       const parsed = parseEntry(text, c);
       renderComposerHighlights(scope, text, parsed);
 
+      const autoBar = document.getElementById(`${scope}-autotag-bar`);
+      if (autoBar) {
+        const dismissed = Array.isArray(c.dismissedAutoTags) ? c.dismissedAutoTags : [];
+        const matched = matchAutoTagRules(text, parsed.type).filter(t => !dismissed.includes(t));
+        if (matched.length) {
+          const calSet = getGCalFilterTagSet();
+          autoBar.innerHTML = matched.map(tag => {
+            const onCal = calSet.has(tag);
+            return `<button type="button" onclick="dismissComposerAutoTag('${scope}', '${tag}')" title="Tap to skip ${tag} for this entry" class="tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);"><span>${escapeHTML(tag)}${onCal ? ' · Cal' : ''}</span><span class="opacity-70">×</span></button>`;
+          }).join('');
+          autoBar.classList.remove('hidden');
+        } else {
+          autoBar.innerHTML = '';
+          autoBar.classList.add('hidden');
+        }
+      }
+
       const mLbl = document.getElementById(`${scope}-mode-label`);
       if (mLbl) mLbl.textContent = c.mode === 'auto' ? `Auto · ${MODE_LABELS[parsed.type]}` : MODE_LABELS[parsed.type];
       const mDot = document.getElementById(`${scope}-mode-dot`);
@@ -4958,9 +5301,19 @@
       if (!rawText && !c.photo) { showToast('Write, dictate, or snap a photo first'); return; }
 
       const parsed = parseEntry(rawText || 'Captured photo', c);
-      const finalText = (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected)
+      let finalText = (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected)
         ? parsed.cleanText
         : (rawText || 'Captured photo');
+      if (rawText) {
+        const dismissed = Array.isArray(c.dismissedAutoTags) ? c.dismissedAutoTags : [];
+        const autoTags = matchAutoTagRules(rawText, parsed.type).filter(t => !dismissed.includes(t));
+        const lowerFinal = finalText.toLowerCase();
+        const toAppend = autoTags.filter(t => {
+          const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return !new RegExp(`(?:^|\\s)${esc}(?:\\b|$)`, 'i').test(lowerFinal);
+        });
+        if (toAppend.length) finalText = `${finalText} ${toAppend.join(' ')}`;
+      }
 
       if (scope === 'overlay' && state.overlayEditId) {
         const item = db.entries.find(e => e.id === state.overlayEditId);
@@ -5760,6 +6113,7 @@
             <div id="rowedit-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
             <textarea id="rowedit-input" rows="3" onscroll="syncComposerScroll('rowedit')" oninput="autoGrowTextarea(this); updateComposerLive('rowedit')" onkeydown="handleRowEditKeydown(event, '${e.id}')" class="ql-hl-textarea ql-pill-radius border resize-none focus:outline-none theme-smooth" style="border-color: var(--ql-accent); min-height: 72px;">${escapeHTML(e.text)}</textarea>
           </div>
+          <div id="rowedit-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
           <div id="rowedit-photo-preview" class="${hasPhoto ? '' : 'hidden'} flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs">
             <div class="flex items-center gap-2 min-w-0">
@@ -5856,9 +6210,19 @@
       if (!rawText && !c.photo) { showToast('Entry text cannot be empty'); inp.focus(); return; }
 
       const parsed = parseEntry(rawText || 'Captured photo', c);
-      const finalText = (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected)
+      let finalText = (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected)
         ? parsed.cleanText
         : (rawText || 'Captured photo');
+      if (rawText) {
+        const dismissed = Array.isArray(c.dismissedAutoTags) ? c.dismissedAutoTags : [];
+        const autoTags = matchAutoTagRules(rawText, parsed.type).filter(t => !dismissed.includes(t));
+        const lowerFinal = finalText.toLowerCase();
+        const toAppend = autoTags.filter(t => {
+          const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return !new RegExp(`(?:^|\\s)${esc}(?:\\b|$)`, 'i').test(lowerFinal);
+        });
+        if (toAppend.length) finalText = `${finalText} ${toAppend.join(' ')}`;
+      }
 
       item.type = parsed.type;
       item.text = finalText;
@@ -6029,8 +6393,9 @@
     }
 
     function scrollToToday() {
-      if (state.activeDateFilter) {
+      if (state.activeDateFilter || state.jumpedDateKey) {
         state.activeDateFilter = null;
+        state.jumpedDateKey = null;
         renderRailFeed();
         renderTodos();
       }
@@ -6059,8 +6424,9 @@
     }
 
     function scrollTodoToToday() {
-      if (state.activeDateFilter) {
+      if (state.activeDateFilter || state.jumpedDateKey) {
         state.activeDateFilter = null;
+        state.jumpedDateKey = null;
         renderRailFeed();
         renderTodos();
       }
@@ -6398,6 +6764,7 @@
           : 'Not backed up yet · Saves per-day .md files locally';
       }
       renderGCalSettingsUI();
+      syncAutoTagCountUI();
     }
 
     function exportData(fmt) {
@@ -7060,16 +7427,58 @@
       }
     }
 
+    function renderDateDividerHTML(dayKey, label, isToday = false, isJumped = false) {
+      const plusSvg = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+      const addBtn = `<button type="button" onclick="openInlineForDate('${dayKey}')" title="Add entry for ${escapeHTML(label)}" aria-label="Add entry for ${escapeHTML(label)}" class="date-add-btn tap-feel shrink-0">${plusSvg}</button>`;
+      if (isToday) {
+        return `
+        <div id="today-anchor" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none ${isJumped ? 'day-jump-flash' : ''}">
+          <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent);">TODAY</span>
+          <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
+          ${addBtn}
+        </div>
+      `;
+      }
+      return `
+              <div id="day-anchor-${dayKey}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 pt-3 pb-1 select-none ${isJumped ? 'day-jump-flash' : ''}">
+                <span class="font-mono text-[11px] font-semibold shrink-0" style="color: var(--ql-accent);">${escapeHTML(label)}</span>
+                <div class="flex-1 h-[2px] rounded-full" style="background: var(--card-border);"></div>
+                ${addBtn}
+              </div>
+            `;
+    }
+
     function pickGotoDate(dateKey) {
-      state.activeDateFilter = dateKey;
+      state.activeDateFilter = null;
+      state.jumpedDateKey = dateKey;
       closeGotoDateModal();
+      if (state.appTab === 'export') setAppTab('timeline');
       renderRailFeed();
       renderTodos();
-      showToast(`Showing ${formatDateKeyLabel(dateKey)}`);
+      const todayKey = toLocalDateKey(new Date());
+      requestAnimationFrame(() => {
+        if (state.appTab === 'todos') {
+          const sc = document.getElementById('todo-scroll-container');
+          const anchor = dateKey === todayKey
+            ? document.getElementById('todo-today-anchor')
+            : (document.getElementById(`todo-day-anchor-${dateKey}`) || document.getElementById('todo-today-anchor'));
+          if (sc && anchor) sc.scrollTo({ top: Math.max(0, anchor.offsetTop), behavior: 'smooth' });
+          onTodoScroll();
+        } else {
+          const sc = document.getElementById('rail-scroll-container');
+          const anchor = dateKey === todayKey
+            ? document.getElementById('today-anchor')
+            : document.getElementById(`day-anchor-${dateKey}`);
+          if (sc && anchor) sc.scrollTo({ top: Math.max(0, anchor.offsetTop), behavior: 'smooth' });
+          onRailScroll();
+        }
+      });
+      showToast(`Jumped to ${formatDateKeyLabel(dateKey)}`);
     }
 
     function clearDateFilter() {
       state.activeDateFilter = null;
+      state.jumpedDateKey = null;
       renderRailFeed();
       renderTodos();
     }
@@ -7095,6 +7504,8 @@
       const q = (document.getElementById('timeline-search').value || '').toLowerCase().trim();
       const tab = state.appTab;
       const dateFilter = state.activeDateFilter;
+      const jumpedKey = state.jumpedDateKey;
+      const todayKey = toLocalDateKey(new Date());
       const filterByTab = (e) => tab === 'log' ? e.type === 'log' : tab === 'notes' ? e.type === 'notes' : true;
       const filterByTag = (e) => !state.hashtagFilter || e.text.toLowerCase().includes(state.hashtagFilter.toLowerCase());
       const filterByDate = (e) => !dateFilter || toLocalDateKey(e.timestamp) === dateFilter;
@@ -7152,15 +7563,10 @@
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
       const el = document.getElementById('timeline-list');
-      if (!futures.length && !rolledMissed.length && !pinnedTodos.length && !past.length) {
+      if (!futures.length && !rolledMissed.length && !pinnedTodos.length && !past.length && !jumpedKey) {
         if (dateFilter) {
           const lbl = formatDateKeyLabel(dateFilter);
-          el.innerHTML = `
-            <div class="py-8 text-center space-y-2.5 text-xs text-[var(--muted-foreground)]">
-              <div>No entries on <strong>${escapeHTML(lbl)}</strong>.</div>
-              <button type="button" onclick="openInlineForDate('${dateFilter}')" class="tap-feel px-3 py-1.5 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add entry for ${escapeHTML(lbl)}</button>
-            </div>
-          `;
+          el.innerHTML = renderDateDividerHTML(dateFilter, lbl, dateFilter === todayKey, true);
         } else {
           el.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]">Nothing matching right now.</div>`;
         }
@@ -7168,20 +7574,38 @@
       }
 
       let html = '';
-      if (futures.length) {
+      const hasFutureJumped = jumpedKey && jumpedKey > todayKey;
+      let jumpedFutureInserted = false;
+      const futureDayKeys = new Set(futures.map(e => toLocalDateKey(e.timestamp)));
+
+      if (futures.length || hasFutureJumped) {
         html += `<div class="future-zone py-1 mb-1">`;
-        html += futures.map((e, i) =>
-          renderRailRow(e, i, futures.length, { isFuture: true, connectTop: i > 0, connectBottom: true })
-        ).join('');
+        let lastFutDayKey = null;
+        futures.forEach((e, i) => {
+          const dayKey = toLocalDateKey(e.timestamp);
+          if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
+            html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+            jumpedFutureInserted = true;
+          }
+          if (dayKey !== lastFutDayKey) {
+            lastFutDayKey = dayKey;
+            html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
+          }
+          const nextDifferentDay = i < futures.length - 1 && toLocalDateKey(futures[i + 1].timestamp) !== dayKey;
+          const prevDifferentDay = i === 0 || toLocalDateKey(futures[i - 1].timestamp) !== dayKey;
+          html += renderRailRow(e, i, futures.length, {
+            isFuture: true,
+            connectTop: !prevDifferentDay,
+            connectBottom: i < futures.length - 1 && !nextDifferentDay
+          });
+        });
+        if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey)) {
+          html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+        }
         html += `</div>`;
       }
 
-      html += `
-        <div id="today-anchor" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none">
-          <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent);">TODAY</span>
-          <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
-        </div>
-      `;
+      html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
 
       // Rolled-over missed To-Dos directly under TODAY (when autoRollMissedTodos is ON)
       if (rolledMissed.length) {
@@ -7209,19 +7633,21 @@
       }
 
       // Chronological dated/past entries with subtle date headers (scrollable infinitely through history)
+      const hasPastJumped = jumpedKey && jumpedKey < todayKey;
+      let jumpedPastInserted = false;
+      const pastDayKeys = new Set(past.map(e => toLocalDateKey(e.timestamp)));
+
       if (past.length) {
-        const todayKey = toLocalDateKey(new Date());
         let lastDayKey = todayKey;
         past.forEach((e, i) => {
           const dayKey = toLocalDateKey(e.timestamp);
+          if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
+            html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+            jumpedPastInserted = true;
+          }
           if (dayKey !== lastDayKey) {
             lastDayKey = dayKey;
-            html += `
-              <div class="flex items-center gap-2.5 px-1.5 pt-3 pb-1 select-none">
-                <span class="font-mono text-[11px] font-semibold shrink-0" style="color: var(--ql-accent);">${formatDateKeyLabel(dayKey)}</span>
-                <div class="flex-1 h-[2px] rounded-full" style="background: var(--card-border);"></div>
-              </div>
-            `;
+            html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
           }
           const nextDifferentDay = i < past.length - 1 && toLocalDateKey(past[i + 1].timestamp) !== dayKey;
           const prevDifferentDay = i === 0 || toLocalDateKey(past[i - 1].timestamp) !== dayKey;
@@ -7231,6 +7657,9 @@
             connectBottom: i < past.length - 1 && !nextDifferentDay
           });
         });
+      }
+      if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey)) {
+        html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
       }
 
       el.innerHTML = html;

@@ -1484,6 +1484,113 @@ test('v16.1: photo markup modal uses compact icon-only controls with no text lab
   assert.ok(!modalHtml.includes('overflow-x-auto'), 'markup modal should not need horizontal scroll');
 });
 
+// ---------- G. v17 Feature Tests (Unified Pills, 4-Group Settings, Auto-Tag Rules, Go-to-Date Jump) ----------
+test('v17: Today, + New, and Go to date share .ql-action-pill sizing class', () => {
+  for (const id of ['app-new-btn', 'scroll-today-pill', 'todo-scroll-today-pill', 'app-goto-date-btn']) {
+    const tagMatch = html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>`));
+    assert.ok(tagMatch, `missing button #${id}`);
+    assert.ok(tagMatch[0].includes('ql-action-pill'), `#${id} missing ql-action-pill class: ${tagMatch[0]}`);
+  }
+});
+
+test('v17: Settings organized into 4 collapsible accordion groups with Auto-Tag entry points', () => {
+  const start = html.indexOf('id="app-view-export"');
+  const end = html.indexOf('id="app-settings-cog-btn"', start);
+  const sHtml = html.slice(start, end);
+  const groups = [...sHtml.matchAll(/<details class="settings-acc ql-card-radius"/g)];
+  assert.strictEqual(groups.length, 4, `expected 4 collapsible Settings groups, got ${groups.length}`);
+  for (const title of ['>Appearance<', '>Behavior &amp; Parsing<', '>Reminders &amp; Sync<', '>Privacy &amp; Data<']) {
+    assert.ok(sHtml.includes(title), `missing Settings group ${title}`);
+  }
+  assert.ok(sHtml.includes('id="open-autotag-rules-btn"'), 'missing Auto-Tag Rules drill-down row in Settings');
+  assert.ok(sHtml.includes('Auto-tag rules ›'), 'missing Auto-tag rules shortcut in GCal section');
+  assert.ok(html.includes('id="autotag-rules-modal"'), 'missing #autotag-rules-modal');
+});
+
+test('v17: Auto-Tag Rules CRUD, word-boundary + scope matching, dismiss, and GCal sync integration', () => {
+  run('db = defaultData(); db.settings.gcal.connected = true; db.settings.gcal.hashtagFilter = "#bills";');
+  assert.strictEqual(run('db.settings.autoTagRules.length'), 2);
+
+  // Word-boundary match
+  const m1 = run("matchAutoTagRules('Pay visa bill tomorrow', 'todo')");
+  assert.ok(m1.includes('#bills'), 'expected #bills match for visa, got ' + m1);
+  // Should not match partial word ("revision" must not match "visa")
+  const m2 = run("matchAutoTagRules('Work on thesis revision', 'todo')");
+  assert.ok(!m2.includes('#bills'), 'partial word must not match: ' + m2);
+  // Skip if tag already present
+  const m3 = run("matchAutoTagRules('Pay visa #bills', 'todo')");
+  assert.ok(!m3.includes('#bills'), 'should not duplicate existing #bills tag');
+
+  // Add scoped To-Do-only rule
+  getEl('autotag-kw-input').value = 'plumber, furnace';
+  getEl('autotag-tag-input').value = 'maintenance';
+  getEl('autotag-scope-select').value = 'todo';
+  run('addAutoTagRule();');
+  assert.strictEqual(run('db.settings.autoTagRules.length'), 3);
+  const addedId = run('db.settings.autoTagRules[0].id');
+  assert.strictEqual(run('db.settings.autoTagRules[0].tag'), '#maintenance');
+  assert.ok(run("matchAutoTagRules('Call plumber tomorrow', 'todo')").includes('#maintenance'));
+  assert.ok(!run("matchAutoTagRules('Called plumber yesterday', 'log')").includes('#maintenance'), 'todo-scoped rule must not match log');
+
+  // Toggle off & back on
+  run(`toggleAutoTagRule(${JSON.stringify(addedId)});`);
+  assert.ok(!run("matchAutoTagRules('Call plumber tomorrow', 'todo')").includes('#maintenance'));
+  run(`toggleAutoTagRule(${JSON.stringify(addedId)});`);
+  assert.ok(run("matchAutoTagRules('Call plumber tomorrow', 'todo')").includes('#maintenance'));
+
+  // Live preview pills + dismiss
+  run("state.composers.inline = makeComposerState('auto');");
+  getEl('inline-input').value = 'Pay visa tomorrow at 10am';
+  run("updateComposerLive('inline');");
+  assert.ok(!getEl('inline-autotag-bar').classList.contains('hidden'), 'auto-tag bar should show');
+  assert.ok(getEl('inline-autotag-bar').innerHTML.includes('#bills · Cal'), 'should show #bills · Cal badge');
+
+  // Save merges #bills automatically and triggers GCal sync!
+  run("saveComposerEntry('inline');");
+  const saved = run('db.entries[0]');
+  assert.ok(saved.text.includes('#bills'), 'saved entry should include auto-tagged #bills: ' + saved.text);
+  assert.strictEqual(run('isGCalSynced(db.entries[0])'), true, 'auto-tagged future todo should sync to GCal');
+
+  // Dismiss prevents auto-tagging on save
+  run("state.composers.inline = makeComposerState('auto');");
+  getEl('inline-input').value = 'Pay visa tomorrow at 11am';
+  run("dismissComposerAutoTag('inline', '#bills');");
+  assert.ok(getEl('inline-autotag-bar').classList.contains('hidden'), 'dismissed tag should hide bar');
+  run("saveComposerEntry('inline');");
+  assert.ok(!run('db.entries[0].text').includes('#bills'), 'dismissed tag must not be appended');
+
+  // Delete rule
+  run(`deleteAutoTagRule(${JSON.stringify(addedId)});`);
+  assert.strictEqual(run('db.settings.autoTagRules.length'), 2);
+});
+
+test('v17: Go-to-Date jumps on continuous timeline with quiet + icons and no "+ Add entry for" block', () => {
+  run("db = defaultData(); state.appTab = 'timeline'; state.activeDateFilter = null;");
+  const blankPast = '2025-05-10';
+  run(`pickGotoDate(${JSON.stringify(blankPast)});`);
+  assert.strictEqual(run('state.activeDateFilter'), null, 'Go-to-Date must NOT set activeDateFilter');
+  assert.strictEqual(run('state.jumpedDateKey'), blankPast);
+  const railHtml = getEl('timeline-list').innerHTML;
+  assert.ok(railHtml.includes(`id="day-anchor-${blankPast}"`), 'missing jumped past date divider anchor');
+  assert.ok(railHtml.includes(`openInlineForDate('${blankPast}')`), 'missing quiet + button for jumped date');
+  assert.ok(railHtml.includes('id="today-anchor"'), 'neighboring TODAY anchor must remain rendered');
+  assert.ok(railHtml.includes('Morning coffee'), 'neighboring entries must remain rendered (infinitely scrollable)');
+  assert.ok(!railHtml.includes('+ Add entry for'), 'should not render "+ Add entry for" block on blank date');
+
+  // Also test blank future date jump
+  const blankFuture = '2028-02-14';
+  run(`pickGotoDate(${JSON.stringify(blankFuture)});`);
+  const railFut = getEl('timeline-list').innerHTML;
+  assert.ok(railFut.includes(`id="day-anchor-${blankFuture}"`), 'missing jumped future date divider anchor');
+  assert.ok(railFut.includes(`openInlineForDate('${blankFuture}')`), 'missing quiet + button for jumped future date');
+  assert.ok(!railFut.includes('+ Add entry for'), 'should not render "+ Add entry for" block on blank future date');
+  assert.ok(railFut.indexOf(`day-anchor-${blankFuture}`) < railFut.indexOf('id="today-anchor"'), 'future date divider should sit above TODAY');
+
+  // scrollToToday clears jumpedDateKey
+  run('scrollToToday();');
+  assert.strictEqual(run('state.jumpedDateKey'), null);
+});
+
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
 if (failures.length) {
   console.log('\nFAILURES:');
