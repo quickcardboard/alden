@@ -467,10 +467,23 @@
       transition: opacity 0.18s ease, transform 0.25s var(--spring);
     }
     #photo-markup-modal.is-open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+    .markup-tool-btn {
+      width: 36px;
+      height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted-foreground);
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s var(--spring);
+    }
+    .markup-tool-btn:hover { color: var(--foreground); background: var(--card); }
     .markup-tool-btn.is-active {
       background: var(--ql-accent-soft);
       border-color: var(--ql-accent) !important;
-      color: var(--foreground) !important;
+      color: var(--ql-accent) !important;
       box-shadow: inset 0 0 0 1px var(--ql-accent);
     }
 
@@ -1180,7 +1193,7 @@
                 </button>
                 <button type="button" id="setting-hour-afternoon-btn" onpointerdown="onSettingsDayHourDown(event, 'afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
                   <span class="text-[10px] text-[var(--muted-foreground)]">Afternoon</span>
-                  <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">1:00 PM</span>
+                  <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">3:00 PM</span>
                 </button>
                 <button type="button" id="setting-hour-evening-btn" onpointerdown="onSettingsDayHourDown(event, 'evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
                   <span class="text-[10px] text-[var(--muted-foreground)]">Evening</span>
@@ -1226,7 +1239,7 @@
               <button type="button" id="lock-now-btn" onclick="lockApp()" class="hidden tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Lock now</button>
             </div>
             <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-              <input id="setting-biometric-lock" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+              <input id="setting-biometric-lock" type="checkbox" onchange="onBiometricToggleChange(this)" style="accent-color: var(--ql-accent);" />
               <span>Biometric / device unlock on open &amp; resume</span>
             </label>
             <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Uses Face ID, fingerprint, or device screen lock when supported.</p>
@@ -1568,52 +1581,63 @@
       <svg class="w-10 h-10" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8.5 24.5L16 6.5L23.5 24.5" stroke="#f7f5f0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="7.5" x2="16" y2="24.5" stroke="#f7f5f0" stroke-width="1.3" opacity="0.9"/><line x1="11.5" y1="16.8" x2="20.5" y2="16.8" stroke="#f7f5f0" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16.8" r="2.8" fill="#c6834c"/></svg>
     </div>
     <div class="space-y-1">
-      <h2 class="text-base font-semibold tracking-tight">Alden is locked</h2>
-      <p class="text-xs text-[var(--muted-foreground)]">Verify your identity to view your entries.</p>
+      <h2 id="lock-screen-title" class="text-base font-semibold tracking-tight">Alden is locked</h2>
+      <p id="lock-screen-subtitle" class="text-xs text-[var(--muted-foreground)]">Verify your identity to view your entries.</p>
     </div>
     <button type="button" onclick="unlockWithBiometrics()" class="tap-feel inline-flex items-center gap-2 px-5 py-2.5 ql-pill-radius text-xs font-medium shadow hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.5 1 4.5 2.5 6"/><path d="M15 14a3 3 0 0 0-3-3"/><path d="M6.5 14a5.5 5.5 0 0 1 11 0c0 2-.5 3.5-1.2 5"/><path d="M4 11.5a8 8 0 0 1 16 0"/></svg>
-      <span>Unlock with Biometrics</span>
+      <span id="lock-screen-btn-label">Unlock with Biometrics</span>
     </button>
+    <button type="button" id="lock-screen-cancel-btn" onclick="cancelBiometricPrompt()" class="hidden tap-feel px-4 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
     <p id="lock-screen-status" class="text-[11px] text-[var(--muted-foreground)] min-h-[16px]"></p>
   </div>
 
   <!-- LIGHTWEIGHT PHOTO MARKUP EDITOR (Red, Blue, Yellow Highlighter, Eraser, Crop) -->
   <div id="photo-markup-modal" class="fixed inset-0 z-[65] flex flex-col bg-[var(--background)] text-[var(--foreground)]">
-    <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
+    <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--card-border)] bg-[var(--card)]">
       <button type="button" onclick="closePhotoMarkup()" class="tap-feel px-2.5 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-      <div class="flex items-center gap-1.5">
-        <button type="button" onclick="undoMarkupStroke()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Undo</button>
-        <button type="button" onclick="resetMarkup()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Reset</button>
-        <button type="button" id="markup-apply-crop-btn" onclick="applyMarkupCrop()" class="hidden tap-feel px-2.5 py-1 ql-pill-radius text-xs font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Apply Crop</button>
+      <div class="inline-flex items-center gap-1.5">
+        <button type="button" onclick="undoMarkupStroke()" title="Undo" aria-label="Undo" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button type="button" onclick="resetMarkup()" title="Reset" aria-label="Reset" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
       </div>
       <button type="button" onclick="savePhotoMarkup()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
     </div>
 
-    <div class="flex-1 min-h-0 flex items-center justify-center p-4 overflow-hidden select-none touch-none">
+    <div class="relative flex-1 min-h-0 flex items-center justify-center p-3 overflow-hidden select-none touch-none">
       <div id="markup-stage" class="relative inline-flex items-center justify-center max-w-full max-h-full rounded-lg overflow-hidden border border-[var(--card-border)] bg-black/5">
         <canvas id="markup-base-canvas" class="block max-w-full max-h-[68vh]"></canvas>
         <canvas id="markup-draw-canvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none" onpointerdown="onMarkupPointerDown(event)"></canvas>
         <div id="markup-crop-rect" class="hidden absolute border-2 border-dashed pointer-events-none" style="border-color: var(--ql-accent); background: color-mix(in srgb, var(--ql-accent) 16%, transparent);"></div>
       </div>
+      <button type="button" id="markup-apply-crop-btn" onclick="applyMarkupCrop()" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 tap-feel inline-flex items-center gap-1 px-3 py-1.5 ql-pill-radius text-xs font-medium shadow-md" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Apply Crop</span>
+      </button>
     </div>
 
-    <div class="shrink-0 flex items-center justify-center gap-2 px-3 py-3 border-t border-[var(--card-border)] bg-[var(--card)] text-xs">
-      <button type="button" data-mtool="red" onclick="setMarkupTool('red')" class="markup-tool-btn is-active tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
-        <span class="w-3 h-3 rounded-full shrink-0" style="background: #c94a4a;"></span><span>Red</span>
-      </button>
-      <button type="button" data-mtool="blue" onclick="setMarkupTool('blue')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
-        <span class="w-3 h-3 rounded-full shrink-0" style="background: #3b6fb6;"></span><span>Blue</span>
-      </button>
-      <button type="button" data-mtool="highlight" onclick="setMarkupTool('highlight')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
-        <span class="w-3 h-3 rounded-sm shrink-0" style="background: rgba(244, 208, 63, 0.85);"></span><span>Highlight</span>
-      </button>
-      <button type="button" data-mtool="eraser" onclick="setMarkupTool('eraser')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11.4 20"/></svg><span>Erase</span>
-      </button>
-      <button type="button" data-mtool="crop" onclick="setMarkupTool('crop')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg><span>Crop</span>
-      </button>
+    <div class="shrink-0 flex items-center justify-center px-3 py-2.5 border-t border-[var(--card-border)] bg-[var(--card)]">
+      <div class="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] max-w-full">
+        <button type="button" data-mtool="red" onclick="setMarkupTool('red')" title="Red pen" aria-label="Red pen" class="markup-tool-btn is-active tap-feel">
+          <span class="w-4 h-4 rounded-full shrink-0" style="background: #c94a4a; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);"></span>
+        </button>
+        <button type="button" data-mtool="blue" onclick="setMarkupTool('blue')" title="Blue pen" aria-label="Blue pen" class="markup-tool-btn tap-feel">
+          <span class="w-4 h-4 rounded-full shrink-0" style="background: #3b6fb6; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);"></span>
+        </button>
+        <span class="w-px h-5 mx-0.5" style="background: var(--card-border);"></span>
+        <button type="button" data-mtool="highlight" onclick="setMarkupTool('highlight')" title="Yellow highlighter" aria-label="Yellow highlighter" class="markup-tool-btn tap-feel">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/><line x1="3" y1="21" x2="12" y2="21" stroke="#e5c135" stroke-width="3"/></svg>
+        </button>
+        <button type="button" data-mtool="eraser" onclick="setMarkupTool('eraser')" title="Eraser" aria-label="Eraser" class="markup-tool-btn tap-feel">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11.4 20"/></svg>
+        </button>
+        <button type="button" data-mtool="crop" onclick="setMarkupTool('crop')" title="Crop" aria-label="Crop" class="markup-tool-btn tap-feel">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -1813,7 +1837,7 @@
           biometricLock: false,
           timeFormat: '12h',
           weekStart: 0,
-          dayHours: { morning: '09:00', afternoon: '13:00', evening: '18:00' },
+          dayHours: { morning: '09:00', afternoon: '15:00', evening: '18:00' },
           lastBackupAt: null,
           gcal: { connected: true, syncFutureTodos: true, hashtagFilter: '' }
         },
@@ -1910,6 +1934,7 @@
       overlayEditId: null,
       settingsDrumBuilt: false,
       settingsDrumMin: 480,
+      settingsDrumSlot: 'morningTodo',
       hashtagFilter: null,
       activeDateFilter: null,
       gotoCalYear: new Date().getFullYear(),
@@ -1947,6 +1972,7 @@
       lastUndoFn: null,
       lightboxEntryId: null,
       hiddenAt: 0,
+      lockScreenPurpose: 'unlock',
       markup: { mode: null, target: null, tool: 'red', strokes: [], drawing: false, cropStart: null, cropRect: null, origSrc: null, imgObj: null }
     };
 
@@ -2012,7 +2038,6 @@
       if (g('setting-gestures-enabled')) db.settings.gesturesEnabled = g('setting-gestures-enabled').checked;
       if (g('setting-autoroll-missed')) db.settings.autoRollMissedTodos = g('setting-autoroll-missed').checked;
       if (g('setting-haptics-enabled')) db.settings.hapticsEnabled = g('setting-haptics-enabled').checked;
-      if (g('setting-biometric-lock')) db.settings.biometricLock = g('setting-biometric-lock').checked;
       const lockBtn = g('lock-now-btn');
       if (lockBtn) lockBtn.classList.toggle('hidden', !db.settings.biometricLock);
       const logsEl = g('setting-gcal-logs');
@@ -2269,7 +2294,7 @@
           btn.style.borderColor = active ? 'var(--ql-accent)' : 'var(--card-border)';
         });
       }
-      const dh = db.settings.dayHours || { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+      const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
       const mEl = document.getElementById('setting-hour-morning-label');
       const aEl = document.getElementById('setting-hour-afternoon-label');
       const eEl = document.getElementById('setting-hour-evening-label');
@@ -2285,9 +2310,60 @@
       if (cg) cg.innerHTML = fullLabels.map(l => `<span>${l}</span>`).join('');
     }
 
-    function lockApp() {
-      const el = document.getElementById('alden-lock-screen');
+    function onBiometricToggleChange(el) {
+      if (!el) return;
+      if (el.checked) {
+        db.settings.biometricLock = true;
+        const lockBtn = document.getElementById('lock-now-btn');
+        if (lockBtn) lockBtn.classList.remove('hidden');
+        saveDB();
+        triggerHaptic('light');
+        showToast('Biometric unlock enabled');
+        return;
+      }
+      if (db.settings.biometricLock) {
+        el.checked = true;
+        requestDisableBiometricLock();
+      }
+    }
+
+    function requestDisableBiometricLock() {
+      state.lockScreenPurpose = 'disable-biometric';
+      const title = document.getElementById('lock-screen-title');
+      const sub = document.getElementById('lock-screen-subtitle');
+      const btnLbl = document.getElementById('lock-screen-btn-label');
+      const cancelBtn = document.getElementById('lock-screen-cancel-btn');
       const st = document.getElementById('lock-screen-status');
+      const el = document.getElementById('alden-lock-screen');
+      if (title) title.textContent = 'Verify identity';
+      if (sub) sub.textContent = 'Authenticate to turn off biometric unlock.';
+      if (btnLbl) btnLbl.textContent = 'Verify with Biometrics';
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+      if (st) st.textContent = '';
+      if (el) el.classList.add('is-open');
+    }
+
+    function cancelBiometricPrompt() {
+      state.lockScreenPurpose = 'unlock';
+      const el = document.getElementById('alden-lock-screen');
+      const toggle = document.getElementById('setting-biometric-lock');
+      if (el) el.classList.remove('is-open');
+      if (toggle) toggle.checked = !!db.settings.biometricLock;
+      showToast('Biometric unlock stays on');
+    }
+
+    function lockApp() {
+      state.lockScreenPurpose = 'unlock';
+      const el = document.getElementById('alden-lock-screen');
+      const title = document.getElementById('lock-screen-title');
+      const sub = document.getElementById('lock-screen-subtitle');
+      const btnLbl = document.getElementById('lock-screen-btn-label');
+      const cancelBtn = document.getElementById('lock-screen-cancel-btn');
+      const st = document.getElementById('lock-screen-status');
+      if (title) title.textContent = 'Alden is locked';
+      if (sub) sub.textContent = 'Verify your identity to view your entries.';
+      if (btnLbl) btnLbl.textContent = 'Unlock with Biometrics';
+      if (cancelBtn) cancelBtn.classList.add('hidden');
       if (st) st.textContent = '';
       if (el) el.classList.add('is-open');
     }
@@ -2320,8 +2396,20 @@
         }
       } catch (e) {}
       if (el) el.classList.remove('is-open');
-      triggerHaptic('medium');
-      showToast('Unlocked');
+      if (state.lockScreenPurpose === 'disable-biometric') {
+        state.lockScreenPurpose = 'unlock';
+        db.settings.biometricLock = false;
+        const toggle = document.getElementById('setting-biometric-lock');
+        const lockBtn = document.getElementById('lock-now-btn');
+        if (toggle) toggle.checked = false;
+        if (lockBtn) lockBtn.classList.add('hidden');
+        saveDB();
+        triggerHaptic('medium');
+        showToast('Biometric unlock disabled');
+      } else {
+        triggerHaptic('medium');
+        showToast('Unlocked');
+      }
     }
 
     function renderSwatches() {
@@ -2718,7 +2806,7 @@
 
     // --- SETTINGS MORNING REMINDER TIME DRUM PICKER ---
     function parseHHMMToMinutes(hhmm) {
-      if (!hhmm || !/^d{1,2}:d{2}$/.test(hhmm)) return 480;
+      if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return 480;
       const [h, m] = hhmm.split(':').map(Number);
       return Math.max(0, Math.min(1410, Math.round((h * 60 + m) / 30) * 30));
     }
@@ -2770,8 +2858,39 @@
       saveDB();
     }
 
+    function applySettingsDayHourSlot(slot, mins, instant = false) {
+      buildSettingsTimeDrum();
+      const clamped = Math.max(0, Math.min(1410, Math.round(mins / 30) * 30));
+      const idx = Math.round(clamped / 30);
+      const track = document.getElementById('settings-time-drum-track');
+      if (track) {
+        if (instant) {
+          track.classList.add('is-instant');
+          track.style.transform = `translateY(${60 - idx * 36}px)`;
+          void track.offsetHeight;
+          track.classList.remove('is-instant');
+        } else {
+          track.style.transform = `translateY(${60 - idx * 36}px)`;
+        }
+      }
+      highlightSettingsDrumItem(clamped);
+      state.settingsDrumMin = clamped;
+      if (!db.settings.dayHours) db.settings.dayHours = { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+      const hhmm = minutesToHHMM(clamped);
+      db.settings.dayHours[slot] = hhmm;
+      const lbl = document.getElementById(`setting-hour-${slot}-label`);
+      if (lbl) lbl.textContent = formatHHMM(hhmm);
+      renderTimeQuickJumps();
+      saveDB();
+    }
+
     function selectSettingsDrumMin(mins) {
-      scrollSettingsTimeDrumTo(mins, false);
+      const slot = state.settingsDrumSlot;
+      if (slot === 'morning' || slot === 'afternoon' || slot === 'evening') {
+        applySettingsDayHourSlot(slot, mins, false);
+      } else {
+        scrollSettingsTimeDrumTo(mins, false);
+      }
     }
 
     function onSettingsMorningTimeDown(e) {
@@ -2780,6 +2899,7 @@
       if (!pop) return;
       closeAllFloatingPopovers();
       buildSettingsTimeDrum();
+      state.settingsDrumSlot = 'morningTodo';
 
       const anchorMins = 540; // Anchored to 9:00 AM, matching composer time pickers
       let currentMins = anchorMins;
@@ -2831,37 +2951,14 @@
       if (!pop) return;
       closeAllFloatingPopovers();
       buildSettingsTimeDrum();
+      state.settingsDrumSlot = slot;
 
-      if (!db.settings.dayHours) db.settings.dayHours = { morning: '09:00', afternoon: '13:00', evening: '18:00' };
-      const anchorMins = parseHHMMToMinutes(db.settings.dayHours[slot] || (slot === 'morning' ? '09:00' : slot === 'afternoon' ? '13:00' : '18:00'));
+      if (!db.settings.dayHours) db.settings.dayHours = { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+      const anchorMins = parseHHMMToMinutes(db.settings.dayHours[slot] || (slot === 'morning' ? '09:00' : slot === 'afternoon' ? '15:00' : '18:00'));
       let currentMins = anchorMins;
       const startY = e ? e.clientY : 0;
 
-      const applySlot = (mins, instant) => {
-        const clamped = Math.max(0, Math.min(1410, Math.round(mins / 30) * 30));
-        const idx = Math.round(clamped / 30);
-        const track = document.getElementById('settings-time-drum-track');
-        if (track) {
-          if (instant) {
-            track.classList.add('is-instant');
-            track.style.transform = `translateY(${60 - idx * 36}px)`;
-            void track.offsetHeight;
-            track.classList.remove('is-instant');
-          } else {
-            track.style.transform = `translateY(${60 - idx * 36}px)`;
-          }
-        }
-        highlightSettingsDrumItem(clamped);
-        state.settingsDrumMin = clamped;
-        const hhmm = minutesToHHMM(clamped);
-        db.settings.dayHours[slot] = hhmm;
-        const lbl = document.getElementById(`setting-hour-${slot}-label`);
-        if (lbl) lbl.textContent = formatHHMM(hhmm);
-        renderTimeQuickJumps();
-        saveDB();
-      };
-
-      applySlot(anchorMins, true);
+      applySettingsDayHourSlot(slot, anchorMins, true);
       const btn = document.getElementById(`setting-hour-${slot}-btn`);
       if (btn) positionFloatingEl(pop, btn, true, true);
       pop.classList.add('is-open');
@@ -2871,7 +2968,7 @@
         const nextMins = Math.max(0, Math.min(1410, anchorMins + steps * 30));
         if (nextMins !== currentMins) {
           currentMins = nextMins;
-          applySlot(currentMins, false);
+          applySettingsDayHourSlot(slot, currentMins, false);
           triggerHaptic('light');
         }
       };
@@ -2880,7 +2977,7 @@
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', finish);
         window.removeEventListener('pointercancel', finish);
-        applySlot(currentMins, false);
+        applySettingsDayHourSlot(slot, currentMins, false);
         triggerHaptic('medium');
         setTimeout(() => pop.classList.remove('is-open'), 120);
       };
@@ -2895,10 +2992,10 @@
       if (!box) return;
       const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours)
         ? db.settings.dayHours
-        : { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+        : { morning: '09:00', afternoon: '15:00', evening: '18:00' };
       const slots = [
         { label: 'Morning', hhmm: dh.morning || '09:00' },
-        { label: 'Afternoon', hhmm: dh.afternoon || '13:00' },
+        { label: 'Afternoon', hhmm: dh.afternoon || '15:00' },
         { label: 'Evening', hhmm: dh.evening || '18:00' }
       ];
       box.innerHTML = slots.map(sl => {
@@ -3829,7 +3926,7 @@
             stripMatch(/\bearlier\s+today\b/i);
           } else if (/\byesterday\s+(morning|afternoon|evening)\b/.test(lower)) {
             const ym = lower.match(/\byesterday\s+(morning|afternoon|evening)\b/);
-            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
             const [h, mn] = (dh[ym[1]] || '09:00').split(':').map(Number);
             targetDate.setDate(targetDate.getDate() - 1);
             targetDate.setHours(h, mn, 0, 0);
@@ -3906,7 +4003,7 @@
             stripMatch(/\b(?:on\s+)?day\s+after\s+tomorrow\b/i);
           } else if (/\btomorrow\s+(morning|afternoon|evening|night)\b/.test(lower)) {
             const tm = lower.match(/\btomorrow\s+(morning|afternoon|evening|night)\b/);
-            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
             const [h, mn] = tm[1] === 'night' ? [20, 0] : (dh[tm[1]] || '09:00').split(':').map(Number);
             targetDate.setDate(targetDate.getDate() + 1);
             targetDate.setHours(h, mn, 0, 0);
@@ -4201,9 +4298,9 @@
                       stripMatch(/\b(?:tonight|this\s+evening|evening|night)\b/i);
                     }
                   } else {
-                    const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours) ? db.settings.dayHours : { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+                    const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours) ? db.settings.dayHours : { morning: '09:00', afternoon: '15:00', evening: '18:00' };
                     const [mh, mm] = (dh.morning || '09:00').split(':').map(Number);
-                    const [ah, am] = (dh.afternoon || '13:00').split(':').map(Number);
+                    const [ah, am] = (dh.afternoon || '15:00').split(':').map(Number);
                     const [eh, em] = (dh.evening || '18:00').split(':').map(Number);
                     const todMap = [
                       [/\bthis\s+morning\b/i, mh, mm],

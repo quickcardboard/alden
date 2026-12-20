@@ -1302,7 +1302,7 @@ test('v15.2: relative day + time-of-day combos', () => {
   const y = p('had lunch yesterday afternoon');
   assert.strictEqual(y.type, 'log');
   assert.strictEqual(y.isFuture, false);
-  assert.strictEqual(y.reminderTimes[0], '13:00');
+  assert.strictEqual(y.reminderTimes[0], '15:00');
 
   const od = p('saw an old friend the other day');
   assert.strictEqual(od.type, 'log');
@@ -1428,6 +1428,60 @@ test('v16: lightweight photo markup modal wired to all composers and lightbox', 
   for (const fn of fns) {
     assert.strictEqual(run(`typeof ${fn}`), 'function', `missing function ${fn}`);
   }
+});
+
+// ---------- F. v16.1 Refinement Tests ----------
+test('v16.1: parseHHMMToMinutes parses 9am/3pm/6pm accurately and dayHours defaults match', () => {
+  assert.strictEqual(run("parseHHMMToMinutes('09:00')"), 540);
+  assert.strictEqual(run("parseHHMMToMinutes('15:00')"), 900);
+  assert.strictEqual(run("parseHHMMToMinutes('18:00')"), 1080);
+  const d = run('defaultData()');
+  assert.deepStrictEqual({ ...d.settings.dayHours }, { morning: '09:00', afternoon: '15:00', evening: '18:00' });
+  assert.ok(html.includes('id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">3:00 PM<'), 'afternoon label should default to 3:00 PM');
+
+  run("db = defaultData(); state.settingsDrumSlot = 'afternoon'; selectSettingsDrumMin(960);");
+  assert.strictEqual(run('db.settings.dayHours.afternoon'), '16:00');
+  assert.strictEqual(run('db.settings.morningTodoTime'), '08:00', 'morningTodoTime should remain unchanged when editing afternoon anchor');
+});
+
+test('v16.1: disabling biometric lock requires biometric verification and supports cancel', () => {
+  run("db = defaultData(); db.settings.biometricLock = true;");
+  getEl('setting-biometric-lock').checked = true;
+  const fakeToggle = { checked: false };
+  run(`onBiometricToggleChange(${JSON.stringify(fakeToggle)})`);
+  assert.strictEqual(run('db.settings.biometricLock'), true, 'biometricLock must stay true until verified');
+  assert.strictEqual(run('state.lockScreenPurpose'), 'disable-biometric');
+  assert.ok(getEl('alden-lock-screen').classList.contains('is-open'), 'lock screen should open for disable verification');
+  assert.ok(!getEl('lock-screen-cancel-btn').classList.contains('hidden'), 'Cancel button should be visible for disable flow');
+
+  run('cancelBiometricPrompt();');
+  assert.strictEqual(run('db.settings.biometricLock'), true, 'cancel should keep biometricLock enabled');
+  assert.ok(!getEl('alden-lock-screen').classList.contains('is-open'), 'cancel should close lock screen');
+
+  run('onBiometricToggleChange({ checked: false });');
+  assert.strictEqual(run('state.lockScreenPurpose'), 'disable-biometric');
+  run('unlockWithBiometrics();');
+  assert.strictEqual(run('db.settings.biometricLock'), false, 'biometricLock should turn off after verification');
+  assert.strictEqual(run('state.lockScreenPurpose'), 'unlock');
+  assert.ok(!getEl('alden-lock-screen').classList.contains('is-open'));
+  assert.strictEqual(getEl('setting-biometric-lock').checked, false);
+  assert.ok(getEl('lock-now-btn').classList.contains('hidden'));
+});
+
+test('v16.1: photo markup modal uses compact icon-only controls with no text labels for colors/tools', () => {
+  const start = html.indexOf('id="photo-markup-modal"');
+  const end = html.indexOf('id="toast"', start);
+  const modalHtml = html.slice(start, end);
+  assert.ok(modalHtml.length > 0, 'could not slice #photo-markup-modal HTML');
+  for (const label of ['>Red<', '>Blue<', '>Highlight<', '>Erase<', '>Undo<', '>Reset<']) {
+    assert.ok(!modalHtml.includes(label), `markup modal should not contain visible text label ${label}`);
+  }
+  assert.ok(modalHtml.includes('aria-label="Undo"'), 'missing Undo aria-label');
+  assert.ok(modalHtml.includes('aria-label="Reset"'), 'missing Reset aria-label');
+  assert.ok(modalHtml.includes('aria-label="Yellow highlighter"'), 'missing highlighter aria-label');
+  assert.ok(modalHtml.includes('aria-label="Eraser"'), 'missing eraser aria-label');
+  assert.ok(modalHtml.includes('aria-label="Crop"'), 'missing crop aria-label');
+  assert.ok(!modalHtml.includes('overflow-x-auto'), 'markup modal should not need horizontal scroll');
 });
 
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
