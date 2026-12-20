@@ -1142,6 +1142,78 @@ test('v15: clearArchivedTodos only hides visually from To-Do archive (never dele
   assert.strictEqual(run('db.entries.find(e => e.id === ' + JSON.stringify(oneArch.id) + ').hiddenFromTodoArchive'), false);
 });
 
+
+test('v15.1: parseEntry returns matchedRanges for parsed date/time/duration/repeat tokens', () => {
+  const r1 = p('meet with john tomorrow from 2pm until 330');
+  assert.ok(Array.isArray(r1.matchedRanges) && r1.matchedRanges.length >= 1, 'expected matchedRanges for range input');
+  const txt1 = 'meet with john tomorrow from 2pm until 330';
+  const joined1 = r1.matchedRanges.map(r => txt1.slice(r.start, r.end)).join(' | ');
+  assert.ok(/tomorrow/i.test(joined1) && /2pm/i.test(joined1), 'expected tomorrow and 2pm in matchedRanges, got: ' + joined1);
+
+  const r2 = p('pay bills on the 10th and 19th of every month');
+  assert.ok(Array.isArray(r2.matchedRanges) && r2.matchedRanges.length >= 1, 'expected matchedRanges for repeat input');
+  const txt2 = 'pay bills on the 10th and 19th of every month';
+  const joined2 = r2.matchedRanges.map(r => txt2.slice(r.start, r.end)).join(' | ');
+  assert.ok(/10th/i.test(joined2) && /month/i.test(joined2), 'expected monthly phrase in matchedRanges, got: ' + joined2);
+
+  // Ranges must be sorted and non-overlapping
+  for (let i = 1; i < r1.matchedRanges.length; i++) {
+    assert.ok(r1.matchedRanges[i].start >= r1.matchedRanges[i - 1].end, 'matchedRanges must not overlap');
+  }
+});
+
+test('v15.1: renderComposerHighlights underlines parsed tokens and adds strikethrough when Title Stripping is ON', () => {
+  assert.ok(html.includes('id="overlay-hl-backdrop"'), 'missing overlay highlight backdrop');
+  assert.ok(html.includes('id="inline-hl-backdrop"'), 'missing inline highlight backdrop');
+  assert.ok(html.includes('.ql-parsed-tok.is-stripped'), 'missing strikethrough CSS class');
+
+  const sample = 'Call dentist tomorrow at 3pm for 30 minutes';
+  run('db = defaultData(); db.settings.stripTitle = true;');
+  const parsedOn = p(sample);
+  ctx.__pOn = parsedOn;
+  run('renderComposerHighlights("overlay", ' + JSON.stringify(sample) + ', __pOn)');
+  const bdOn = getEl('overlay-hl-backdrop').innerHTML;
+  assert.ok(bdOn.includes('class="ql-parsed-tok is-stripped"'), 'should render underline + strikethrough when stripTitle ON: ' + bdOn);
+
+  run('db.settings.stripTitle = false;');
+  run('renderComposerHighlights("overlay", ' + JSON.stringify(sample) + ', __pOn)');
+  const bdOff = getEl('overlay-hl-backdrop').innerHTML;
+  assert.ok(bdOff.includes('class="ql-parsed-tok"'), 'should render underline when stripTitle OFF: ' + bdOff);
+  assert.ok(!bdOff.includes('is-stripped'), 'should NOT include is-stripped when stripTitle OFF');
+});
+
+test('v15.1: dedicated Title Stripping section, scroll fade masks, and drum taper CSS', () => {
+  const tsIdx = html.indexOf('>Title Stripping<');
+  const lsIdx = html.indexOf('>Local-Only Storage<');
+  assert.ok(tsIdx > 0 && lsIdx > tsIdx, 'Title Stripping should be its own section before Local-Only Storage');
+  const lsBlock = html.slice(lsIdx, lsIdx + 600);
+  assert.ok(!lsBlock.includes('id="setting-strip-title"'), 'setting-strip-title should no longer live inside Local-Only Storage');
+  assert.ok(html.includes('mask-image: linear-gradient(to bottom, transparent 0%, #000 18px'), '.feed-scroll missing top/bottom fade mask');
+  assert.ok(html.includes('transform: scale(0.82);'), '.drum-item missing stronger scale taper');
+});
+
+test('v15.1: Text Size setting with live preview updates root font size', () => {
+  assert.ok(html.includes('id="font-scale-controls"'), 'missing font scale controls');
+  assert.ok(html.includes('id="font-size-preview"'), 'missing live font size preview');
+  const d = run('defaultData()');
+  assert.strictEqual(d.settings.fontScale, 'md');
+  run("db = defaultData(); setFontScale('lg');");
+  assert.strictEqual(run('db.settings.fontScale'), 'lg');
+  assert.strictEqual(document.documentElement.style.fontSize, '17.5px');
+  run("setFontScale('sm');");
+  assert.strictEqual(document.documentElement.style.fontSize, '14px');
+  run("setFontScale('md');");
+  assert.strictEqual(document.documentElement.style.fontSize, '16px');
+});
+
+test('v15.1: renderInlineEditComposer keeps bottom action buttons on 1 row (flex-nowrap)', () => {
+  run('db = defaultData();');
+  const out = run('renderInlineEditComposer(db.entries[0])');
+  assert.ok(out.includes('id="rowedit-hl-backdrop"'), 'rowedit should include highlight backdrop');
+  assert.ok(out.includes('flex-nowrap'), 'inline edit bottom bar must use flex-nowrap');
+  assert.ok(!out.includes('flex flex-wrap items-center justify-between gap-1.5'), 'inline edit bottom bar must not wrap to 2 rows');
+});
+
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
 if (failures.length) {
   console.log('\nFAILURES:');

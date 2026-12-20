@@ -91,6 +91,8 @@
       overflow-x: hidden;
       overscroll-behavior: contain;
       scrollbar-width: thin;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10px, #000 calc(100% - 12px), transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 10px, #000 calc(100% - 12px), transparent 100%);
     }
 
     /* Inline App +New Composer */
@@ -202,6 +204,64 @@
     .overdue-row {
       background: var(--ql-overdue-soft);
       border-radius: var(--ql-pill-radius);
+    }
+
+    /* Live inline parsed-token underline (+ strikethrough when Title Stripping is ON) */
+    .ql-hl-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: var(--ql-pill-radius);
+      overflow: hidden;
+    }
+    .ql-hl-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      color: transparent;
+      border: 1px solid transparent;
+      padding: 0.625rem;
+      font-size: 0.875rem;
+      line-height: 1.375rem;
+      font-family: inherit;
+      letter-spacing: normal;
+      box-sizing: border-box;
+      z-index: 0;
+    }
+    .ql-hl-textarea {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      background: transparent !important;
+      padding: 0.625rem;
+      font-size: 0.875rem;
+      line-height: 1.375rem;
+      font-family: inherit;
+      letter-spacing: normal;
+      box-sizing: border-box;
+      caret-color: var(--ql-accent);
+    }
+    .ql-parsed-tok {
+      background-color: color-mix(in srgb, var(--ql-accent) 11%, transparent);
+      color: transparent;
+      border-bottom: 2px solid var(--ql-accent);
+      border-radius: 2px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    .ql-parsed-tok.is-stripped {
+      background-color: color-mix(in srgb, var(--ql-accent) 8%, transparent);
+      background-image: linear-gradient(
+        transparent 46%,
+        color-mix(in srgb, var(--ql-accent) 75%, var(--muted-foreground)) 46%,
+        color-mix(in srgb, var(--ql-accent) 75%, var(--muted-foreground)) 55%,
+        transparent 55%
+      );
+      border-bottom: 2px solid var(--ql-accent);
     }
 
     /* 2D Calendar cells & month rail chips */
@@ -379,8 +439,12 @@
     .feed-scroll {
       max-height: 360px;
       overflow-y: auto;
+      padding-top: 8px;
+      padding-bottom: 14px;
       scrollbar-width: thin;
       scrollbar-color: var(--card-border) transparent;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 calc(100% - 22px), transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 18px, #000 calc(100% - 22px), transparent 100%);
     }
 
     .note-rich a {
@@ -450,8 +514,8 @@
       z-index: 2;
       height: 156px;
       overflow: hidden;
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 74%, transparent 100%);
-      mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 74%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.42) 14%, #000 32%, #000 68%, rgba(0,0,0,0.42) 86%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.42) 14%, #000 32%, #000 68%, rgba(0,0,0,0.42) 86%, transparent 100%);
       cursor: ns-resize;
       user-select: none;
       -webkit-user-select: none;
@@ -475,14 +539,14 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 13px;
       color: var(--muted-foreground);
-      opacity: 0.34;
-      transform: scale(0.9);
+      opacity: 0.24;
+      transform: scale(0.82);
       transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease, opacity 0.16s ease, font-weight 0.16s ease;
       cursor: pointer;
     }
     .drum-item.is-near {
-      opacity: 0.72;
-      transform: scale(0.97);
+      opacity: 0.62;
+      transform: scale(0.93);
     }
     .drum-item:hover { opacity: 0.9; color: var(--foreground); }
     .drum-item.is-active {
@@ -747,7 +811,10 @@
               </div>
 
               <!-- Text Input -->
-              <textarea id="overlay-input" rows="3" onkeydown="handleComposerKeydown(event, 'overlay')" oninput="updateComposerLive('overlay')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="w-full ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] focus:outline-none p-2.5 text-sm resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+              <div class="ql-hl-wrap bg-[var(--background)]">
+                <div id="overlay-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
+                <textarea id="overlay-input" rows="3" onscroll="syncComposerScroll('overlay')" onkeydown="handleComposerKeydown(event, 'overlay')" oninput="updateComposerLive('overlay')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+              </div>
 
               <!-- Photo Preview -->
               <div id="overlay-photo-preview" class="hidden flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-xs view-enter">
@@ -851,7 +918,10 @@
             <span class="ml-auto opacity-65">Auto-list · URLs link</span>
           </div>
 
-          <textarea id="inline-input" rows="2" onkeydown="handleComposerKeydown(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="w-full ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] focus:outline-none p-2.5 text-sm resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+          <div class="ql-hl-wrap bg-[var(--card)]">
+            <div id="inline-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
+            <textarea id="inline-input" rows="2" onscroll="syncComposerScroll('inline')" onkeydown="handleComposerKeydown(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Try 'Pay bills on the 10th and 19th of every month #finance'..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+          </div>
 
           <div id="inline-photo-preview" class="hidden flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs view-enter">
             <div class="flex items-center gap-2 min-w-0">
@@ -970,6 +1040,22 @@
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓ Done</span>
               </div>
             </div>
+            <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-[var(--muted-foreground)] font-medium">Text size</span>
+                <div id="font-scale-controls" class="inline-flex items-center gap-1">
+                  <button type="button" data-fscale="sm" onclick="setFontScale('sm')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Small</button>
+                  <button type="button" data-fscale="md" onclick="setFontScale('md')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Default</button>
+                  <button type="button" data-fscale="lg" onclick="setFontScale('lg')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Large</button>
+                  <button type="button" data-fscale="xl" onclick="setFontScale('xl')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">XL</button>
+                </div>
+              </div>
+              <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2.5">
+                <span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">9:30 AM</span>
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-log);"></span>
+                <span class="text-sm truncate">Morning coffee and 20-minute walk <span class="hashtag-chip">#health</span></span>
+              </div>
+            </div>
           </div>
 
           <!-- Timeline & Widget Pinned Non-Dated To-Dos -->
@@ -1028,6 +1114,16 @@
             </div>
           </div>
 
+          <!-- Title Stripping -->
+          <div class="pb-3 border-b border-[var(--card-border)] space-y-1.5">
+            <span class="font-medium text-sm block">Title Stripping</span>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="setting-strip-title" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+              <span>Strip parsed dates, times &amp; repeat phrases from saved title</span>
+            </label>
+            <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Parsed tokens are underlined in your accent color while typing, and struck through when stripping is on.</p>
+          </div>
+
           <div class="pb-3 border-b border-[var(--card-border)] space-y-1.5">
             <div class="flex items-center justify-between">
               <span class="font-medium text-sm">Local-Only Storage</span>
@@ -1035,10 +1131,6 @@
             </div>
             <p class="text-[var(--muted-foreground)]">All entries stay strictly on your device. Future to-dos can optionally open in Google Calendar via a zero-account link.</p>
             <p id="storage-stats" class="font-mono text-[var(--muted-foreground)]"></p>
-            <label class="inline-flex items-center gap-2 pt-1 cursor-pointer select-none">
-              <input id="setting-strip-title" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-              <span>Clean title stripping (strip parsed dates &amp; repeat phrases from saved title)</span>
-            </label>
           </div>
 
           <!-- Local Markdown Folder Sync ("Back up now") -->
@@ -1545,6 +1637,7 @@
           morningTodoTime: '08:00',
           gesturesEnabled: true,
           autoRollMissedTodos: true,
+          fontScale: 'md',
           lastBackupAt: null,
           gcal: { connected: true, syncFutureTodos: true, hashtagFilter: '' }
         },
@@ -1749,6 +1842,9 @@
       renderWidgetTimeline();
       renderRailFeed();
       renderTodos();
+      ['overlay', 'inline', 'rowedit'].forEach(sc => {
+        if (document.getElementById(`${sc}-input`)) updateComposerLive(sc);
+      });
     }
 
     function renderGCalSettingsUI() {
@@ -1867,6 +1963,27 @@
     function toggleCornerFeel() {
       db.settings.feel = db.settings.feel === 'soft' ? 'sharp' : 'soft';
       applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
+    }
+
+    const FONT_SCALE_PX = { sm: '14px', md: '16px', lg: '17.5px', xl: '19px' };
+    function applyFontScale(scale) {
+      const key = FONT_SCALE_PX[scale] ? scale : 'md';
+      document.documentElement.style.fontSize = FONT_SCALE_PX[key];
+      const wrap = document.getElementById('font-scale-controls');
+      if (wrap) {
+        wrap.querySelectorAll('[data-fscale]').forEach(btn => {
+          const active = btn.dataset.fscale === key;
+          btn.style.background = active ? 'var(--ql-accent)' : 'var(--background)';
+          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
+          btn.style.borderColor = active ? 'var(--ql-accent)' : 'var(--card-border)';
+        });
+      }
+    }
+
+    function setFontScale(scale) {
+      db.settings.fontScale = FONT_SCALE_PX[scale] ? scale : 'md';
+      applyFontScale(db.settings.fontScale);
+      saveDB();
     }
 
     function renderSwatches() {
@@ -2812,7 +2929,35 @@
       let isPastExplicit = false;
       const isPastTense = PAST_TENSE_VERBS.test(text);
 
-      const stripMatch = (regex) => { cleanText = cleanText.replace(regex, ' '); };
+      const matchedRanges = [];
+      const recordMatches = (regex) => {
+        if (!regex || !text) return;
+        try {
+          const flags = regex.flags.includes('g') ? regex.flags : regex.flags + 'g';
+          const re = new RegExp(regex.source, flags);
+          let m;
+          let found = false;
+          while ((m = re.exec(text)) !== null) {
+            if (!m[0]) { re.lastIndex++; continue; }
+            found = true;
+            matchedRanges.push({ start: m.index, end: m.index + m[0].length });
+          }
+          // Fallback if a typo was normalized before matching (align against raw text via fuzzy copy)
+          if (!found && normalized !== text) {
+            const normM = normalized.match(new RegExp(regex.source, regex.flags.replace('g', '')));
+            if (normM && normM[0]) {
+              const escaped = normM[0].trim().replace(/\s+/g, '\\s+').replace(/tomorrow/i, 'tommor+ow|tomor+ow').replace(/every/i, 'eve?ry').replace(/christmas/i, 'ch(?:ir|ri)stmas');
+              const rawRe = new RegExp(escaped, 'gi');
+              let rm;
+              while ((rm = rawRe.exec(text)) !== null) {
+                if (!rm[0]) { rawRe.lastIndex++; continue; }
+                matchedRanges.push({ start: rm.index, end: rm.index + rm[0].length });
+              }
+            }
+          }
+        } catch (err) {}
+      };
+      const stripMatch = (regex) => { recordMatches(regex); cleanText = cleanText.replace(regex, ' '); };
       const pad = n => String(n).padStart(2, '0');
       const setTimeFromHM = (h, min) => {
         const hhmm = `${pad(h)}:${pad(min)}`;
@@ -3616,6 +3761,21 @@
         else type = 'log';
       }
 
+      if (dateDetected || hasTime || repeat !== 'none' || durationMinutes) {
+        recordMatches(/^(?:remind\s+me\s+to|don'?t\s+forget\s+to)\s+/i);
+      }
+
+      // Merge overlapping or adjacent matched token ranges for live highlighting
+      const sortedRanges = matchedRanges
+        .filter(r => r.end > r.start)
+        .sort((a, b) => a.start - b.start || a.end - b.end);
+      const mergedRanges = [];
+      for (const r of sortedRanges) {
+        const last = mergedRanges[mergedRanges.length - 1];
+        if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
+        else mergedRanges.push({ start: r.start, end: r.end });
+      }
+
       // Strictly enforce: Logs are ALWAYS current or past; ONLY To-Dos are future entries.
       if (isFuture && type === 'log') {
         type = 'todo';
@@ -3624,6 +3784,7 @@
       return {
         type,
         cleanText,
+        matchedRanges: mergedRanges,
         timestamp: targetDate.toISOString(),
         hasTime: hasTime,
         isFuture: isFuture && type === 'todo',
@@ -3999,12 +4160,50 @@
       if (lbl) { lbl.classList.remove('morph-pop'); void lbl.offsetWidth; lbl.classList.add('morph-pop'); }
     }
 
+    function syncComposerScroll(scope) {
+      const inp = document.getElementById(`${scope}-input`);
+      const bd = document.getElementById(`${scope}-hl-backdrop`);
+      if (inp && bd) {
+        bd.scrollTop = inp.scrollTop;
+        bd.scrollLeft = inp.scrollLeft;
+      }
+    }
+
+    function renderComposerHighlights(scope, rawText, parsed) {
+      const bd = document.getElementById(`${scope}-hl-backdrop`);
+      if (!bd) return;
+      const text = rawText || '';
+      const ranges = (parsed && Array.isArray(parsed.matchedRanges)) ? parsed.matchedRanges : [];
+      if (!text || !ranges.length) {
+        bd.innerHTML = escapeHTML(text) + (text.endsWith('\n') ? ' ' : '');
+        syncComposerScroll(scope);
+        return;
+      }
+      const isStripped = !!(db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected);
+      const cls = isStripped ? 'ql-parsed-tok is-stripped' : 'ql-parsed-tok';
+      let out = '';
+      let cursor = 0;
+      for (const r of ranges) {
+        if (r.start > text.length || r.end <= cursor) continue;
+        const st = Math.max(cursor, r.start);
+        const en = Math.min(text.length, r.end);
+        if (st > cursor) out += escapeHTML(text.slice(cursor, st));
+        out += `<mark class="${cls}">${escapeHTML(text.slice(st, en))}</mark>`;
+        cursor = en;
+      }
+      if (cursor < text.length) out += escapeHTML(text.slice(cursor));
+      if (text.endsWith('\n')) out += ' ';
+      bd.innerHTML = out;
+      syncComposerScroll(scope);
+    }
+
     function updateComposerLive(scope) {
       const c = state.composers[scope];
       const inp = document.getElementById(`${scope}-input`);
       if (!inp) return;
       const text = inp.value;
       const parsed = parseEntry(text, c);
+      renderComposerHighlights(scope, text, parsed);
 
       const mLbl = document.getElementById(`${scope}-mode-label`);
       if (mLbl) mLbl.textContent = c.mode === 'auto' ? `Auto · ${MODE_LABELS[parsed.type]}` : MODE_LABELS[parsed.type];
@@ -4650,7 +4849,10 @@
             <button type="button" onclick="insertOrderedBullet('rowedit')" class="tap-feel px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)]">1. List</button>
           </div>
 
-          <textarea id="rowedit-input" rows="3" oninput="autoGrowTextarea(this); updateComposerLive('rowedit')" onkeydown="handleRowEditKeydown(event, '${e.id}')" class="w-full ql-pill-radius bg-[var(--card)] border px-2.5 py-2 text-sm resize-none focus:outline-none theme-smooth leading-relaxed" style="border-color: var(--ql-accent); min-height: 72px;">${escapeHTML(e.text)}</textarea>
+          <div class="ql-hl-wrap bg-[var(--card)]">
+            <div id="rowedit-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
+            <textarea id="rowedit-input" rows="3" onscroll="syncComposerScroll('rowedit')" oninput="autoGrowTextarea(this); updateComposerLive('rowedit')" onkeydown="handleRowEditKeydown(event, '${e.id}')" class="ql-hl-textarea ql-pill-radius border resize-none focus:outline-none theme-smooth" style="border-color: var(--ql-accent); min-height: 72px;">${escapeHTML(e.text)}</textarea>
+          </div>
 
           <div id="rowedit-photo-preview" class="${hasPhoto ? '' : 'hidden'} flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs">
             <div class="flex items-center gap-2 min-w-0">
@@ -4660,20 +4862,20 @@
             <button type="button" onclick="clearPhoto('rowedit')" class="text-[var(--error)] hover:underline shrink-0">Remove</button>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-1.5">
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="openPhotoPicker('rowedit')" title="Attach photo" class="tap-feel p-1.5 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <div class="flex items-center justify-between gap-1 flex-nowrap">
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="openPhotoPicker('rowedit')" title="Attach photo" class="tap-feel p-1.5 shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </button>
-              <button type="button" onclick="attachDemoPhoto('rowedit')" class="tap-feel px-2 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Snap</button>
-              <button type="button" id="rowedit-mic-btn" onclick="triggerComposerVoice('rowedit')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs">
+              <button type="button" onclick="attachDemoPhoto('rowedit')" class="tap-feel px-1.5 py-1 shrink-0 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Snap</button>
+              <button type="button" id="rowedit-mic-btn" onclick="triggerComposerVoice('rowedit')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[11px]">
                 <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
                 <span id="rowedit-mic-label">Dictate</span>
               </button>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" onclick="cancelInlineEdit()" class="tap-feel px-2.5 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-              <button type="button" onclick="saveInlineEdit('${e.id}')" class="tap-feel px-4 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="cancelInlineEdit()" class="tap-feel px-2 py-1 shrink-0 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+              <button type="button" onclick="saveInlineEdit('${e.id}')" class="tap-feel px-3 py-1 shrink-0 ql-pill-radius text-[11px] font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
             </div>
           </div>
         </div>
@@ -5175,6 +5377,7 @@
       db.entries = normalized;
       saveDB();
       applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
+      applyFontScale(db.settings.fontScale || 'md');
       renderAll();
       showToast(`Restored ${normalized.length} entr${normalized.length === 1 ? 'y' : 'ies'}`);
       return true;
@@ -5276,6 +5479,7 @@
       if (g('setting-morning-time-label')) g('setting-morning-time-label').textContent = formatHHMM(db.settings.morningTodoTime || '08:00');
       if (g('setting-gestures-enabled')) g('setting-gestures-enabled').checked = db.settings.gesturesEnabled !== false;
       if (g('setting-autoroll-missed')) g('setting-autoroll-missed').checked = db.settings.autoRollMissedTodos !== false;
+      applyFontScale(db.settings.fontScale || 'md');
       const bk = g('backup-status-text');
       if (bk) {
         bk.textContent = db.settings.lastBackupAt
@@ -6326,6 +6530,7 @@
 
     // Boot
     applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
+    applyFontScale(db.settings.fontScale || 'md');
     renderGCalSettingsUI();
     setAppTab('timeline');
     renderPaneVisibility();
