@@ -2177,6 +2177,82 @@
 
     function saveDB() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+      syncNativeWidget();
+    }
+
+    function syncNativeWidget() {
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+        if (!plugin || typeof plugin.syncWidgetData !== 'function' || !db || !Array.isArray(db.entries)) return;
+        const themeObj = THEMES.find(t => t.id === (db.settings && db.settings.themeId)) || THEMES[0];
+        const pal = (db.settings && db.settings.themeId === 'custom' && db.settings.customAccent && typeof derivePaletteFromHex === 'function')
+          ? derivePaletteFromHex(db.settings.customAccent)
+          : themeObj.palette;
+        const todayKey = toLocalDateKey(new Date());
+        const yestKey = toLocalDateKey(new Date(Date.now() - 86400000));
+        const undatedLimit = Math.max(0, (db.settings && db.settings.widgetUndatedCount != null) ? db.settings.widgetUndatedCount : 3);
+        const undated = db.entries
+          .filter(e => e.type === 'todo' && !e.archived && !e.isFuture && e.isDated === false)
+          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+          .slice(0, undatedLimit);
+        const undatedIds = new Set(undated.map(e => e.id));
+        const recent = db.entries
+          .filter(e => !e.isFuture && !undatedIds.has(e.id))
+          .filter(e => {
+            const dk = toLocalDateKey(e.timestamp);
+            return dk === todayKey || dk === yestKey;
+          })
+          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        const merged = undated.concat(recent).slice(0, 25).map(e => {
+          const isOverdue = !e.archived && e.type === 'todo' && e.isDated !== false && toLocalDateKey(e.timestamp) < todayKey;
+          const timeTxt = isOverdue ? '' : (e.isDated === false ? '' : (e.hasTime === false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp)));
+          const color = e.type === 'todo' && e.archived ? pal.done : (e.type === 'notes' ? pal.notes : (e.type === 'todo' ? pal.todo : pal.log));
+          return {
+            id: String(e.id || ''),
+            type: String(e.type || 'log'),
+            text: String((e.text || '').split('\n')[0]).slice(0, 120),
+            time: String(timeTxt || ''),
+            archived: !!e.archived,
+            color: color || '#4d7c6f'
+          };
+        });
+        plugin.syncWidgetData({ entries: JSON.stringify(merged) });
+      } catch (e) {}
+    }
+
+    function handleWidgetLaunchAction(detail) {
+      if (!detail || !detail.action) return;
+      const action = detail.action;
+      if (action === 'app') {
+        setAppTab('timeline');
+        return;
+      }
+      if (action === 'edit' && detail.entryId) {
+        if (state.appTab === 'export') setAppTab('timeline');
+        if (typeof startInlineEdit === 'function') startInlineEdit(detail.entryId);
+        return;
+      }
+      if (action === 'capture' || action === 'camera' || action === 'voice') {
+        if (state.appTab === 'export') setAppTab('timeline');
+        const mode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
+        const box = document.getElementById('app-inline-composer');
+        state.composers.inline = makeComposerState(mode);
+        const inp = document.getElementById('inline-input');
+        if (inp) inp.value = '';
+        const prev = document.getElementById('inline-photo-preview');
+        if (prev) prev.classList.add('hidden');
+        if (box) box.classList.add('is-open');
+        const newBtn = document.getElementById('app-new-btn');
+        if (newBtn) newBtn.classList.add('hidden');
+        updateComposerLive('inline');
+        if (action === 'camera') {
+          setTimeout(() => { if (typeof openPhotoPicker === 'function') openPhotoPicker('inline'); }, 150);
+        } else if (action === 'voice') {
+          setTimeout(() => { if (typeof startVoiceCapture === 'function') startVoiceCapture('inline'); }, 150);
+        } else {
+          setTimeout(() => { if (inp) inp.focus(); }, 120);
+        }
+      }
     }
 
     function normalizeHashtag(raw) {
@@ -2550,7 +2626,7 @@
       applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
     }
 
-    const FONT_SCALE_PX = { sm: '14px', md: '16px', lg: '17.5px', xl: '19px' };
+    const FONT_SCALE_PX = { sm: '16px', md: '17.5px', lg: '19px', xl: '21px' };
     function applyFontScale(scale) {
       const key = FONT_SCALE_PX[scale] ? scale : 'md';
       document.documentElement.style.fontSize = FONT_SCALE_PX[key];
@@ -7940,6 +8016,16 @@
     if (isNativeApp()) setMobilePane('app');
     else renderPaneVisibility();
     renderAll();
+    if (isNativeApp()) {
+      window.addEventListener('alden-widget-launch', e => handleWidgetLaunchAction(e.detail));
+      syncNativeWidget();
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+        if (plugin && typeof plugin.consumePendingLaunch === 'function') {
+          plugin.consumePendingLaunch().then(res => handleWidgetLaunchAction(res)).catch(() => {});
+        }
+      } catch (e) {}
+    }
     setTimeout(moveAppUnderline, 60);
   </script>
 </body>

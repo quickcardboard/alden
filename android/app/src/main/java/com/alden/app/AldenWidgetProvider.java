@@ -1,0 +1,158 @@
+package com.alden.app;
+
+import android.app.PendingIntent;
+import android.appwidget.AppWidgetManager;
+import android.appwidget.AppWidgetProvider;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.RemoteViews;
+
+public class AldenWidgetProvider extends AppWidgetProvider {
+
+    public static final String PREFS_NAME = "alden_widget_prefs";
+    public static final String KEY_ENTRIES = "entries_json";
+    public static final String KEY_MODE = "widget_mode";
+    public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
+
+    private static final String[] MODES = new String[] { "auto", "log", "notes", "todo" };
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        if (intent != null && ACTION_CYCLE_MODE.equals(intent.getAction())) {
+            SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            String current = prefs.getString(KEY_MODE, "auto");
+            int idx = 0;
+            for (int i = 0; i < MODES.length; i++) {
+                if (MODES[i].equals(current)) {
+                    idx = i;
+                    break;
+                }
+            }
+            String next = MODES[(idx + 1) % MODES.length];
+            prefs.edit().putString(KEY_MODE, next).apply();
+            refreshAllWidgets(context);
+        }
+    }
+
+    @Override
+    public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
+        for (int appWidgetId : appWidgetIds) {
+            updateWidget(context, appWidgetManager, appWidgetId);
+        }
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(
+            Context context,
+            AppWidgetManager appWidgetManager,
+            int appWidgetId,
+            Bundle newOptions) {
+        updateWidget(context, appWidgetManager, appWidgetId);
+    }
+
+    public static void refreshAllWidgets(Context context) {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+        int[] ids = mgr.getAppWidgetIds(new ComponentName(context, AldenWidgetProvider.class));
+        if (ids == null || ids.length == 0) return;
+        mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
+        for (int id : ids) {
+            updateWidget(context, mgr, id);
+        }
+    }
+
+    private static String modeLabel(String mode) {
+        if ("log".equals(mode)) return "Log";
+        if ("notes".equals(mode)) return "Notes";
+        if ("todo".equals(mode)) return "To-Do";
+        return "Auto";
+    }
+
+    private static String modePlaceholder(String mode) {
+        if ("log".equals(mode)) return "Log what happened...";
+        if ("notes".equals(mode)) return "Capture a note...";
+        if ("todo".equals(mode)) return "Add a to-do...";
+        return "Quick capture...";
+    }
+
+    private static PendingIntent makeLaunchPendingIntent(
+            Context context,
+            int requestCode,
+            String action,
+            String mode) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        intent.putExtra("alden_action", action);
+        intent.putExtra("alden_mode", mode);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        return PendingIntent.getActivity(context, requestCode, intent, flags);
+    }
+
+    static void updateWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String mode = prefs.getString(KEY_MODE, "auto");
+
+        RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.alden_widget);
+        views.setTextViewText(R.id.widget_mode_pill, modeLabel(mode));
+        views.setTextViewText(R.id.widget_input_trigger, modePlaceholder(mode));
+
+        Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
+        int minHeight = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) : 0;
+        boolean compact = minHeight > 0 && minHeight < 95;
+        views.setViewVisibility(R.id.widget_list_container, compact ? View.GONE : View.VISIBLE);
+
+        // Open App button
+        views.setOnClickPendingIntent(
+                R.id.widget_open_app,
+                makeLaunchPendingIntent(context, 100, "app", mode));
+
+        // Mode pill cycles Auto -> Log -> Notes -> To-Do
+        Intent cycleIntent = new Intent(context, AldenWidgetProvider.class);
+        cycleIntent.setAction(ACTION_CYCLE_MODE);
+        int immFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            immFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent cyclePi = PendingIntent.getBroadcast(context, 101, cycleIntent, immFlags);
+        views.setOnClickPendingIntent(R.id.widget_mode_pill, cyclePi);
+
+        // Input trigger, Camera, and Voice actions
+        views.setOnClickPendingIntent(
+                R.id.widget_input_trigger,
+                makeLaunchPendingIntent(context, 102, "capture", mode));
+        views.setOnClickPendingIntent(
+                R.id.widget_cam_btn,
+                makeLaunchPendingIntent(context, 103, "camera", mode));
+        views.setOnClickPendingIntent(
+                R.id.widget_mic_btn,
+                makeLaunchPendingIntent(context, 104, "voice", mode));
+
+        // Scrollable RemoteViewsService list adapter
+        Intent svcIntent = new Intent(context, AldenWidgetService.class);
+        svcIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId);
+        svcIntent.setData(Uri.parse(svcIntent.toUri(Intent.URI_INTENT_SCHEME)));
+        views.setRemoteAdapter(R.id.widget_list, svcIntent);
+        views.setEmptyView(R.id.widget_list, R.id.widget_empty);
+
+        // Explicit mutable PendingIntentTemplate for list item fillInIntents (Android 12–15)
+        Intent templateIntent = new Intent(context, MainActivity.class);
+        templateIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int tplFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            tplFlags |= PendingIntent.FLAG_MUTABLE;
+        }
+        PendingIntent templatePi = PendingIntent.getActivity(context, 105, templateIntent, tplFlags);
+        views.setPendingIntentTemplate(R.id.widget_list, templatePi);
+
+        mgr.updateAppWidget(appWidgetId, views);
+    }
+}

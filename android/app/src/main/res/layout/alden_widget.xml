@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/alden_widget_bg"
+    android:orientation="vertical"
+    android:padding="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/widget_open_app"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:background="@drawable/alden_widget_pill"
+            android:contentDescription="@string/app_name"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_alden_widget_app" />
+
+        <TextView
+            android:id="@+id/widget_mode_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/alden_widget_accent_pill"
+            android:gravity="center"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="Auto"
+            android:textColor="@color/widget_accent"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_input_trigger"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/alden_widget_pill"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:singleLine="true"
+            android:text="Quick capture..."
+            android:textColor="@color/widget_muted"
+            android:textSize="12sp" />
+
+        <ImageButton
+            android:id="@+id/widget_cam_btn"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/alden_widget_pill"
+            android:contentDescription="Attach photo"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_alden_widget_cam" />
+
+        <ImageButton
+            android:id="@+id/widget_mic_btn"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/alden_widget_accent_pill"
+            android:contentDescription="Voice capture"
+            android:padding="7dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_alden_widget_mic" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/widget_list_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingTop="6dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginBottom="4dp"
+            android:background="@color/widget_divider" />
+
+        <ListView
+            android:id="@+id/widget_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:divider="@null"
+            android:dividerHeight="0dp" />
+
+        <TextView
+            android:id="@+id/widget_empty"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:text="Tap above to capture your first entry"
+            android:textColor="@color/widget_muted"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+</LinearLayout>

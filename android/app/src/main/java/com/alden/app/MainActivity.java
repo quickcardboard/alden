@@ -1,5 +1,55 @@
 package com.alden.app;
 
+import android.content.Intent;
+import android.os.Bundle;
+
 import com.getcapacitor.BridgeActivity;
 
-public class MainActivity extends BridgeActivity {}
+import org.json.JSONObject;
+
+public class MainActivity extends BridgeActivity {
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(AldenWidgetPlugin.class);
+        super.onCreate(savedInstanceState);
+        captureWidgetIntent(getIntent(), false);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        captureWidgetIntent(intent, true);
+    }
+
+    private void captureWidgetIntent(Intent intent, boolean dispatchNow) {
+        if (intent == null) return;
+        String action = intent.getStringExtra("alden_action");
+        if (action == null || action.isEmpty()) return;
+        String mode = intent.getStringExtra("alden_mode");
+        String entryId = intent.getStringExtra("alden_entry_id");
+        if (mode == null || mode.isEmpty()) mode = "auto";
+        if (entryId == null) entryId = "";
+
+        intent.removeExtra("alden_action");
+        intent.removeExtra("alden_mode");
+        intent.removeExtra("alden_entry_id");
+
+        AldenWidgetPlugin.setPendingLaunch(action, mode, entryId);
+
+        if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {
+            try {
+                JSONObject detail = new JSONObject();
+                detail.put("action", action);
+                detail.put("mode", mode);
+                detail.put("entryId", entryId);
+                final String js = "window.dispatchEvent(new CustomEvent('alden-widget-launch', { detail: "
+                        + detail.toString() + " }));";
+                getBridge().getWebView().post(() ->
+                        getBridge().getWebView().evaluateJavascript(js, null));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+}

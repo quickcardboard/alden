@@ -4,4 +4,6 @@
     <string name="title_activity_main">Alden</string>
     <string name="package_name">com.alden.app</string>
     <string name="custom_url_scheme">com.alden.app</string>
+    <string name="widget_label">Alden Quick Capture</string>
+    <string name="widget_description">Quick capture &amp; timeline widget for Alden</string>
 </resources>

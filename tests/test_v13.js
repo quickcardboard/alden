@@ -1199,11 +1199,13 @@ test('v15.1: Text Size setting with live preview updates root font size', () => 
   assert.strictEqual(d.settings.fontScale, 'md');
   run("db = defaultData(); setFontScale('lg');");
   assert.strictEqual(run('db.settings.fontScale'), 'lg');
-  assert.strictEqual(document.documentElement.style.fontSize, '17.5px');
+  assert.strictEqual(document.documentElement.style.fontSize, '19px');
+  run("setFontScale('xl');");
+  assert.strictEqual(document.documentElement.style.fontSize, '21px');
   run("setFontScale('sm');");
-  assert.strictEqual(document.documentElement.style.fontSize, '14px');
-  run("setFontScale('md');");
   assert.strictEqual(document.documentElement.style.fontSize, '16px');
+  run("setFontScale('md');");
+  assert.strictEqual(document.documentElement.style.fontSize, '17.5px');
 });
 
 test('v15.1: renderInlineEditComposer keeps bottom action buttons on 1 row (flex-nowrap)', () => {
@@ -1619,6 +1621,37 @@ test('v17.1: native Capacitor Android CSS and isNativeApp() helper exist', () =>
   assert.ok(html.includes('body.is-native-app'), 'missing body.is-native-app CSS');
   assert.ok(html.includes('body.is-native-app #playground-controls'), 'native mode should hide playground controls');
   assert.ok(html.includes('body.is-native-app #pane-home'), 'native mode should hide simulated home screen');
+});
+
+// ---------- I. v17.2 Native Android Home Screen Widget & Font Scale Tests ----------
+test('v17.2: native Android widget manifest, XML resources, and Java classes exist', () => {
+  const root = path.join(__dirname, '..');
+  const mustExist = [
+    'android/app/src/main/res/xml/alden_widget_info.xml',
+    'android/app/src/main/res/layout/alden_widget.xml',
+    'android/app/src/main/res/layout/alden_widget_item.xml',
+    'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java',
+    'android/app/src/main/java/com/alden/app/AldenWidgetService.java',
+    'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java',
+    'android/app/src/main/java/com/alden/app/MainActivity.java',
+  ];
+  for (const rel of mustExist) {
+    assert.ok(fs.existsSync(path.join(root, rel)), `missing widget file: ${rel}`);
+  }
+  const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.ok(manifest.includes('android:name=".AldenWidgetProvider"'), 'manifest missing AldenWidgetProvider receiver');
+  assert.ok(manifest.includes('android.appwidget.action.APPWIDGET_UPDATE'), 'manifest missing APPWIDGET_UPDATE action');
+  assert.ok(manifest.includes('android:name=".AldenWidgetService"'), 'manifest missing AldenWidgetService service');
+  const mainAct = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/MainActivity.java'), 'utf8');
+  assert.ok(mainAct.includes('registerPlugin(AldenWidgetPlugin.class)'), 'MainActivity missing AldenWidgetPlugin registration');
+});
+
+test('v17.2: syncNativeWidget and handleWidgetLaunchAction wire capture mode cleanly', () => {
+  assert.strictEqual(run('typeof syncNativeWidget'), 'function');
+  assert.strictEqual(run('typeof handleWidgetLaunchAction'), 'function');
+  run("db = defaultData(); handleWidgetLaunchAction({ action: 'capture', mode: 'todo' });");
+  assert.ok(getEl('app-inline-composer').classList.contains('is-open'), 'inline composer should open on capture launch');
+  assert.strictEqual(run('state.composers.inline.mode'), 'todo', 'inline composer mode should match widget mode');
 });
 
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
