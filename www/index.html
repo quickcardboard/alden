@@ -833,7 +833,6 @@
                   <button type="button" onclick="openPhotoPicker('overlay')" title="Attach photo" class="tap-feel p-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                   </button>
-                  <button type="button" onclick="attachDemoPhoto('overlay')" class="tap-feel px-2 py-1 ql-pill-radius border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Snap</button>
                   <button type="button" id="overlay-mic-btn" onclick="triggerComposerVoice('overlay')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-xs">
                     <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
                     <span id="overlay-mic-label">Dictate</span>
@@ -936,7 +935,6 @@
               <button type="button" onclick="openPhotoPicker('inline')" title="Attach photo" class="tap-feel p-1.5 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </button>
-              <button type="button" onclick="attachDemoPhoto('inline')" class="tap-feel px-2 py-1 ql-pill-radius border border-[var(--card-border)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Snap</button>
               <button type="button" id="inline-mic-btn" onclick="triggerComposerVoice('inline')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs">
                 <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
                 <span id="inline-mic-label">Dictate</span>
@@ -1450,7 +1448,6 @@
       </div>
       <div class="flex items-center gap-1">
         <button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel px-2 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Photo</button>
-        <button type="button" onclick="attachDemoPhoto('notesfs')" class="tap-feel px-2 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Snap</button>
       </div>
     </div>
 
@@ -2706,9 +2703,19 @@
     }
 
     // --- UPGRADED CATEGORIZER + TYPO-TOLERANT NATURAL-LANGUAGE PARSER ---
-    const PAST_TENSE_VERBS = /^(walked|fed|watered|washed|cleaned|tidied|vacuumed|mopped|swept|mowed|trimmed|cooked|baked|packed|unpacked|picked\s+up|dropped\s+off|returned|renewed|canceled|cancelled|confirmed|replied|responded|prepped|prepared|planned|organized|sorted|filed|backed\s+up|updated|upgraded|installed|set\s+up|charged|refilled|restocked|grabbed|got|brought|took|put\s+away|moved|hung|folded|ironed|painted|signed|printed|scanned|mailed|shipped|delivered|donated|recycled|replaced|swapped|registered|applied|submitted|uploaded|downloaded|exported|synced|archived|deleted|cleared|reset|checked|verified|tested|debugged|deployed|released|merged|studied|practiced|read|watched|listened|stretched|meditated|booked|reserved|scheduled|rescheduled|invited|asked|told|reminded|pinged|dm'?d|texted|emailed|called|visited|met|paid|transferred|deposited|withdrew|budgeted|invoiced|ordered|bought|shopped|sold|repaired|fixed|wrapped|locked|unlocked|turned\s+off|turned\s+on|unplugged|plugged\s+in|started|stopped|finished|completed|drafted|edited|proofread|designed|built|made|created|wrote|sent|reviewed|researched|found|compared|decided|chose|exercised|worked\s+out|ran|jogged|swam|went|did|had|saw|ate|drank|drove|flew|slept|woke|captured|logged|spent|saved|felt|noticed|learned|discussed|talked|spoke)\b/i;
+    const STT_OPENER_RE = /^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)+/i;
+    const FUTURE_INTENT_RE = /\b(?:will|going\s+to|gonna|plan(?:ning)?\s+to|need\s+to|have\s+to|gotta|remind\s+me|remember\s+to|don'?t\s+forget|tomorrow|next\s+(?:week|month|year|weekend|sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat))\b/i;
 
-    const ACTION_VERBS = /^(remind\s+me\s+to|don'?t\s+forget\s+to|need\s+to|have\s+to|gotta|todo:?|task:?|\[\]|-\s*\[\s*\]|walk|feed|water|wash|clean|tidy|vacuum|mop|sweep|mow|trim|cook|bake|defrost|pack|unpack|pick\s+up|drop\s+off|return|renew|cancel|confirm|follow\s+up|reply|respond|prep|prepare|plan|organize|sort|file|back\s*up|update|upgrade|install|set\s*up|charge|refill|restock|grab|get|bring|take\s+out|take|put\s+away|move|hang|fold|iron|paint|sign|print|scan|mail|ship|deliver|donate|recycle|replace|swap|register|apply|submit|upload|download|export|sync|archive|delete|clear|reset|check|verify|test|debug|deploy|release|merge|study|practice|read|watch|listen|stretch|meditate|book|reserve|schedule|reschedule|invite|ask|tell|remind|ping|dm|text|email|call|visit|meet|pay|transfer|deposit|withdraw|budget|invoice|order|buy|shop|sell|repair|fix|wrap|lock|unlock|turn\s+off|turn\s+on|unplug|plug\s+in|start|stop|finish|complete|draft|edit|proofread|design|build|make|create|write|send|review|research|look\s+up|find|compare|decide|choose|exercise|work\s*out|run|jog|swim)\b/i;
+    const PAST_TENSE_VERBS = /^(?:(?:i|we|they|he|she|i've|we've|i'd|we'd)\s+)?(?:(?:just|already|finally|earlier|accidentally|really)\s+)?(walked|fed|watered|washed|cleaned|tidied|vacuumed|mopped|swept|mowed|trimmed|cooked|baked|packed|unpacked|picked\s+up|dropped\s+off|returned|renewed|canceled|cancelled|confirmed|replied|responded|prepped|prepared|planned|organized|sorted|filed|backed\s+up|updated|upgraded|installed|set\s+up|charged|refilled|restocked|grabbed|got|brought|took|put\s+away|moved|hung|folded|ironed|painted|signed|printed|scanned|mailed|shipped|delivered|donated|recycled|replaced|swapped|registered|applied|submitted|uploaded|downloaded|exported|synced|archived|deleted|cleared|reset|checked|verified|tested|debugged|deployed|released|merged|studied|practiced|read|watched|listened|stretched|meditated|booked|reserved|scheduled|rescheduled|invited|asked|told|reminded|pinged|dm'?d|texted|emailed|called|visited|met|paid|transferred|deposited|withdrew|budgeted|invoiced|ordered|bought|shopped|sold|repaired|fixed|wrapped|locked|unlocked|turned\s+off|turned\s+on|unplugged|plugged\s+in|started|stopped|finished|completed|drafted|edited|proofread|designed|built|made|created|wrote|sent|reviewed|researched|found|compared|decided|chose|exercised|worked\s+out|worked|stayed|missed|forgot|lost|biked|hiked|skied|climbed|attended|helped|received|caught|left|arrived|picked|ran|jogged|swam|went|did|had|saw|ate|drank|drove|flew|slept|woke(?:\s+up)?|captured|logged|spent|saved|felt|noticed|learned|discussed|talked|spoke|was|were|been)\b/i;
+
+    function detectPastTense(raw) {
+      const cleaned = String(raw || '').trim().replace(STT_OPENER_RE, '');
+      if (!cleaned) return false;
+      if (FUTURE_INTENT_RE.test(cleaned)) return false;
+      return PAST_TENSE_VERBS.test(cleaned);
+    }
+
+    const ACTION_VERBS = /^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to|need\s+to|have\s+to|gotta|todo:?|task:?|\[\]|-\s*\[\s*\]|walk|feed|water|wash|clean|tidy|vacuum|mop|sweep|mow|trim|cook|bake|defrost|pack|unpack|pick\s+up|drop\s+off|return|renew|cancel|confirm|follow\s+up|reply|respond|prep|prepare|plan|organize|sort|file|back\s*up|update|upgrade|install|set\s*up|charge|refill|restock|grab|get|bring|take\s+out|take|put\s+away|move|hang|fold|iron|paint|sign|print|scan|mail|ship|deliver|donate|recycle|replace|swap|register|apply|submit|upload|download|export|sync|archive|delete|clear|reset|check|verify|test|debug|deploy|release|merge|study|practice|read|watch|listen|stretch|meditate|book|reserve|schedule|reschedule|invite|ask|tell|remind|ping|dm|text|email|call|visit|meet|pay|transfer|deposit|withdraw|budget|invoice|order|buy|shop|sell|repair|fix|wrap|lock|unlock|turn\s+off|turn\s+on|unplug|plug\s+in|start|stop|finish|complete|draft|edit|proofread|design|build|make|create|write|send|review|research|look\s+up|find|compare|decide|choose|exercise|work\s+out|run|jog|swim)\b/i;
 
     const TYPO_REPLACEMENTS = [
       [/\ba\.m\./gi, 'am'],
@@ -2742,9 +2749,59 @@
       }]
     ];
 
+    const SPOKEN_NUM_MAP = {
+      one: '1', two: '2', three: '3', four: '4', five: '5', six: '6',
+      seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12',
+      fifteen: '15', twenty: '20', thirty: '30', 'forty-five': '45', 'forty five': '45',
+      couple: '2', few: '3'
+    };
+    const SPOKEN_ORD_MAP = {
+      first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th',
+      sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th',
+      eleventh: '11th', twelfth: '12th', thirteenth: '13th', fourteenth: '14th',
+      fifteenth: '15th', sixteenth: '16th', seventeenth: '17th', eighteenth: '18th',
+      nineteenth: '19th', twentieth: '20th', 'twenty-first': '21st', 'twenty first': '21st',
+      'twenty-second': '22nd', 'twenty second': '22nd', 'twenty-third': '23rd', 'twenty third': '23rd',
+      'twenty-fourth': '24th', 'twenty fourth': '24th', 'twenty-fifth': '25th', 'twenty fifth': '25th',
+      'twenty-sixth': '26th', 'twenty sixth': '26th', 'twenty-seventh': '27th', 'twenty seventh': '27th',
+      'twenty-eighth': '28th', 'twenty eighth': '28th', 'twenty-ninth': '29th', 'twenty ninth': '29th',
+      thirtieth: '30th', 'thirty-first': '31st', 'thirty first': '31st'
+    };
+    const SPOKEN_NUM_RE = '(?:a\\s+couple(?:\\s+of)?|a\\s+few|forty[-\\s]five|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)';
+    const SPOKEN_ORD_RE = '(?:thirty[-\\s]first|twenty[-\\s](?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)';
+    const NORM_MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
+
     function normalizeTypos(str) {
       let out = str;
       for (const [re, rep] of TYPO_REPLACEMENTS) out = out.replace(re, rep);
+      // STT meridiem spacing ("p. m.", "a.m", "p.m.")
+      out = out.replace(/\b([ap])\.\s*m\.?(?=\s|$|[,.!?])/gi, (_, c) => c.toLowerCase() + 'm');
+      // Spoken range connectors ("till", "til", "through") -> "until"
+      out = out.replace(/\b(?:till|til|through)\b/gi, 'until');
+      // Spoken numbers strictly before time/date units or "o'clock"
+      out = out.replace(
+        new RegExp(`\\b(${SPOKEN_NUM_RE})\\s+(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|times?|events?|o'?clock)\\b`, 'gi'),
+        (_, numTok, unit) => {
+          const k = numTok.toLowerCase().trim();
+          let n = SPOKEN_NUM_MAP[k];
+          if (!n && /couple/.test(k)) n = '2';
+          if (!n && /few/.test(k)) n = '3';
+          return `${n || numTok} ${unit}`;
+        }
+      );
+      // Spoken ordinals adjacent to month names or "on the <ord>" / "<ord> of every month"
+      out = out.replace(
+        new RegExp(`\\b(${NORM_MONTH_RE})\\s+(${SPOKEN_ORD_RE})\\b`, 'gi'),
+        (_, mo, ord) => `${mo} ${SPOKEN_ORD_MAP[ord.toLowerCase()] || ord}`
+      );
+      out = out.replace(
+        new RegExp(`\\b(on\\s+the\\s+)(${SPOKEN_ORD_RE})\\b`, 'gi'),
+        (_, pre, ord) => `${pre}${SPOKEN_ORD_MAP[ord.toLowerCase()] || ord}`
+      );
+      out = out.replace(
+        new RegExp(`\\b(${SPOKEN_ORD_RE})(\\s+of\\s+(?:every|each)\\s+month)\\b`, 'gi'),
+        (_, ord, post) => `${SPOKEN_ORD_MAP[ord.toLowerCase()] || ord}${post}`
+      );
       return out;
     }
 
@@ -2927,7 +2984,7 @@
       let durationMinutes = composer.durationMinutes || null;
       let reminderTimes = [...(composer.reminderTimes || [])];
       let isPastExplicit = false;
-      const isPastTense = PAST_TENSE_VERBS.test(text);
+      const isPastTense = detectPastTense(text);
 
       const matchedRanges = [];
       const recordMatches = (regex) => {
@@ -3336,6 +3393,22 @@
             targetDate.setDate(targetDate.getDate() - 7);
             dateDetected = true; isPastExplicit = true;
             stripMatch(/\blast\s+week\b/i);
+          } else if (/\bthe\s+other\s+day\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() - 3);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(/\bthe\s+other\s+day\b/i);
+          } else if (/\bearlier\s+today\b/.test(lower)) {
+            targetDate = new Date(now.getTime() - 2 * 3600000);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(/\bearlier\s+today\b/i);
+          } else if (/\byesterday\s+(morning|afternoon|evening)\b/.test(lower)) {
+            const ym = lower.match(/\byesterday\s+(morning|afternoon|evening)\b/);
+            const h = ym[1] === 'morning' ? 9 : (ym[1] === 'afternoon' ? 14 : 18);
+            targetDate.setDate(targetDate.getDate() - 1);
+            targetDate.setHours(h, 0, 0, 0);
+            dateDetected = true; isPastExplicit = true;
+            setTimeFromHM(h, 0);
+            stripMatch(new RegExp(escapeRegex(ym[0]), 'i'));
           } else if (/\blast\s+month\b/.test(lower)) {
             targetDate.setMonth(targetDate.getMonth() - 1);
             dateDetected = true; isPastExplicit = true;
@@ -3404,6 +3477,14 @@
           } else if (/\bday\s+after\s+tomorrow\b/.test(lower)) {
             targetDate.setDate(targetDate.getDate() + 2); targetDate.setHours(9, 0, 0, 0); dateDetected = true;
             stripMatch(/\b(?:on\s+)?day\s+after\s+tomorrow\b/i);
+          } else if (/\btomorrow\s+(morning|afternoon|evening|night)\b/.test(lower)) {
+            const tm = lower.match(/\btomorrow\s+(morning|afternoon|evening|night)\b/);
+            const h = tm[1] === 'morning' ? 9 : (tm[1] === 'afternoon' ? 14 : (tm[1] === 'evening' ? 18 : 20));
+            targetDate.setDate(targetDate.getDate() + 1);
+            targetDate.setHours(h, 0, 0, 0);
+            dateDetected = true;
+            setTimeFromHM(h, 0);
+            stripMatch(new RegExp(escapeRegex(tm[0]), 'i'));
           } else if (/\btomorrow\b/.test(lower)) {
             targetDate.setDate(targetDate.getDate() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true;
             stripMatch(/\btomorrow\b/i);
@@ -3505,20 +3586,44 @@
               stripMatch(new RegExp(escapeRegex(dayMonth[0]), 'i'));
             } else if (nextWeekday) {
               const targetDay = parseWeekdayToken(nextWeekday[2]);
-              const diff = ((targetDay - targetDate.getDay() + 7) % 7) || 7;
-              targetDate.setDate(targetDate.getDate() + diff);
-              targetDate.setHours(9, 0, 0, 0); dateDetected = true;
-              if (nextWeekday[1] === 'every' && repeat === 'none') { repeat = 'weekly'; repeatDays = [targetDay]; }
+              const kw = nextWeekday[1].toLowerCase();
+              if (isPastTense && kw !== 'next' && kw !== 'every') {
+                const back = ((now.getDay() - targetDay + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() - back);
+                targetDate.setHours(9, 0, 0, 0);
+                dateDetected = true;
+                isPastExplicit = true;
+              } else {
+                const diff = ((targetDay - targetDate.getDay() + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() + diff);
+                targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+                if (kw === 'every' && repeat === 'none') { repeat = 'weekly'; repeatDays = [targetDay]; }
+              }
               stripMatch(new RegExp(escapeRegex(nextWeekday[0]), 'i'));
-            } else if (bareWeekday && (/\b(?:at|by|before)\s+\d/.test(lower) || !isPastTense)) {
+            } else if (bareWeekday) {
               const targetDay = parseWeekdayToken(bareWeekday[1]);
-              const diff = ((targetDay - now.getDay() + 7) % 7) || 7;
-              targetDate.setDate(targetDate.getDate() + diff);
-              targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+              if (isPastTense) {
+                const back = ((now.getDay() - targetDay + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() - back);
+                targetDate.setHours(9, 0, 0, 0);
+                dateDetected = true;
+                isPastExplicit = true;
+              } else {
+                const diff = ((targetDay - now.getDay() + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() + diff);
+                targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+              }
               stripMatch(new RegExp(`\\b${escapeRegex(bareWeekday[1])}\\b`, 'i'));
             } else if (onTheNth) {
               const dayNum = Math.max(1, Math.min(31, parseInt(onTheNth[1], 10)));
-              targetDate = nextDateForMonthDays([dayNum], now);
+              if (isPastTense) {
+                let cand = new Date(now.getFullYear(), now.getMonth(), dayNum, 9, 0, 0, 0);
+                if (cand.getTime() > todayMid) cand = new Date(now.getFullYear(), now.getMonth() - 1, dayNum, 9, 0, 0, 0);
+                targetDate = cand;
+                isPastExplicit = true;
+              } else {
+                targetDate = nextDateForMonthDays([dayNum], now);
+              }
               dateDetected = true;
               stripMatch(new RegExp(escapeRegex(onTheNth[0]), 'i'));
             }
@@ -3526,6 +3631,7 @@
         }
 
         // 5. Times, Ranges (with colonless, dot, 24-hr & duration), Spoken Phrases & Time-of-Day Keywords
+        const dateWasExplicitBeforeTime = dateDetected;
         if (!composer.reminderTimes.length && !composer.manualHasTime) {
           const isEveningHint = /\b(?:tonight|evening|night)\b/.test(lower);
 
@@ -3618,7 +3724,7 @@
               if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(spokenOclock[0]), 'i')); }
             } else {
               // 5b. One or more AM/PM times (supports 3pm, 3:30pm, 330pm, 2.30pm, 930am)
-              const allAmPm = [...lower.matchAll(/\b(?:at\s+|by\s+|before\s+|until\s+)?(\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(am|pm)\b/gi)];
+              const allAmPm = [...lower.matchAll(/\b(?:at\s+|by\s+|before\s+|until\s+|around\s+|about\s+)?(\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(am|pm)\b/gi)];
               if (allAmPm.length) {
                 const nonUntil = allAmPm.filter(m => !/^until\b/i.test(m[0]));
                 const untilTok = allAmPm.find(m => /^until\b/i.test(m[0]));
@@ -3635,12 +3741,12 @@
                     const [fh, fm] = reminderTimes[0].split(':').map(Number);
                     targetDate.setHours(fh, fm, 0, 0);
                     dateDetected = true;
-                    stripMatch(/\b(?:at\s+|by\s+|before\s+)?(?:\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(?:am|pm)(?:\s+and\s+(?:at\s+)?(?:\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(?:am|pm))?\b/gi);
+                    stripMatch(/\b(?:at\s+|by\s+|before\s+|around\s+|about\s+)?(?:\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(?:am|pm)(?:\s+and\s+(?:at\s+)?(?:\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(?:am|pm))?\b/gi);
                   }
                 }
               } else {
                 // 5c. 24-hour with colon/dot (14:30, 14.30, 09:15)
-                const h24 = lower.match(/\b(?:at\s+|by\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+                const h24 = lower.match(/\b(?:at\s+|by\s+|around\s+|about\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
                 // 5d. Colonless 3-4 digit times ("at 1530", "at 0930", "at 330", or bare "tomorrow 1530" / "friday 0930" / "tonight 2030")
                 const h24At = !h24 ? lower.match(/\b(?:at|by|before|until)\s+([01]?\d|2[0-3])([0-5]\d)\b/) : null;
                 const h24Bare = (!h24 && !h24At) ? lower.match(/\b([01]\d|2[0-3])([0-5]\d)\b/) : null;
@@ -3729,6 +3835,14 @@
           }
         }
 
+        // If user wrote a past-tense entry with a time but NO explicit date, roll back 1 day if it lands in the future
+        if (isPastTense && !dateWasExplicitBeforeTime && hasTime && repeat === 'none' && !composer.manualDateISO) {
+          isPastExplicit = true;
+          if (targetDate.getTime() > now.getTime() + 5 * 60 * 1000) {
+            targetDate.setDate(targetDate.getDate() - 1);
+          }
+        }
+
         // Skip excluded weekdays on initial recurring date
         if (repeat !== 'none' && repeatExcludeDays.length > 0 && !composer.manualDateISO) {
           let guard = 0;
@@ -3738,10 +3852,11 @@
           }
         }
 
-        // Clean up leading "Remind me to ", dangling prepositions & stray punctuation
+        // Clean up leading STT/conversational openers, "Remind me to ", "Remember to ", dangling prepositions & stray punctuation
         cleanText = cleanText
-          .replace(/^(?:remind\s+me\s+to|don'?t\s+forget\s+to)\s+/i, '')
-          .replace(/\b(?:on|at|by|from|for|duration:?)\s+(?=#|$)/gi, ' ')
+          .replace(STT_OPENER_RE, '')
+          .replace(/^(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i, '')
+          .replace(/\b(?:on|at|by|from|for|around|about|duration:?)\s+(?=#|$)/gi, ' ')
           .replace(/\s+/g, ' ')
           .replace(/^[\s,.\-]+|[\s,.\-]+$/g, '');
         if (cleanText) cleanText = cleanText.charAt(0).toUpperCase() + cleanText.slice(1);
@@ -3755,14 +3870,14 @@
       let type = composer.mode;
       if (type === 'auto') {
         if (!text) type = 'log';
-        else if (PAST_TENSE_VERBS.test(text)) type = 'log';
+        else if (detectPastTense(text)) type = 'log';
         else if (ACTION_VERBS.test(text)) type = 'todo';
         else if (text.length >= 130 || text.includes('\n') || /^(note:|notes:|idea:|thinking\b|realized\b)/i.test(text) || /https?:\/\//i.test(text)) type = 'notes';
         else type = 'log';
       }
 
       if (dateDetected || hasTime || repeat !== 'none' || durationMinutes) {
-        recordMatches(/^(?:remind\s+me\s+to|don'?t\s+forget\s+to)\s+/i);
+        recordMatches(/^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i);
       }
 
       // Merge overlapping or adjacent matched token ranges for live highlighting
@@ -4867,7 +4982,6 @@
               <button type="button" onclick="openPhotoPicker('rowedit')" title="Attach photo" class="tap-feel p-1.5 shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </button>
-              <button type="button" onclick="attachDemoPhoto('rowedit')" class="tap-feel px-1.5 py-1 shrink-0 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Snap</button>
               <button type="button" id="rowedit-mic-btn" onclick="triggerComposerVoice('rowedit')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[11px]">
                 <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
                 <span id="rowedit-mic-label">Dictate</span>

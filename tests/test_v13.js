@@ -1214,6 +1214,115 @@ test('v15.1: renderInlineEditComposer keeps bottom action buttons on 1 row (flex
   assert.ok(!out.includes('flex flex-wrap items-center justify-between gap-1.5'), 'inline edit bottom bar must not wrap to 2 rows');
 });
 
+
+test('v15.2: APK workflow is manual-only (workflow_dispatch) & Snap buttons removed', () => {
+  const wfPath = require('path').join(__dirname, '..', '.github', 'workflows', 'build-apk.yml');
+  if (fs.existsSync(wfPath)) {
+    const wf = fs.readFileSync(wfPath, 'utf8');
+    assert.ok(wf.includes('workflow_dispatch:'), 'missing workflow_dispatch');
+    assert.ok(!/^\s*push:/m.test(wf), 'APK workflow must not trigger on push');
+    assert.ok(!/^\s*pull_request:/m.test(wf), 'APK workflow must not trigger on pull_request');
+  }
+  assert.ok(!html.includes('>Snap<'), 'Snap button should be removed from all composers');
+});
+
+test('v15.2: past-tense weekday "had dinner on friday" resolves to LAST friday', () => {
+  const r = p('had dinner on friday');
+  assert.strictEqual(r.type, 'log');
+  assert.strictEqual(r.isFuture, false);
+  const d = new Date(r.timestamp);
+  assert.strictEqual(d.getDay(), 5, 'expected Friday (5), got ' + d.getDay());
+  assert.ok(d.getTime() < Date.now(), 'must be in the past');
+});
+
+test('v15.2: past-tense with leading subject "I went to the gym Tuesday at 6pm"', () => {
+  const r = p('I went to the gym Tuesday at 6pm');
+  assert.strictEqual(r.type, 'log');
+  assert.strictEqual(r.isFuture, false);
+  const d = new Date(r.timestamp);
+  assert.strictEqual(d.getDay(), 2, 'expected Tuesday (2), got ' + d.getDay());
+  assert.strictEqual(d.getHours(), 18);
+  assert.ok(d.getTime() < Date.now(), 'must be in the past');
+});
+
+test('v15.2: past-tense with subject "We met Sarah on Monday"', () => {
+  const r = p('We met Sarah on Monday');
+  assert.strictEqual(r.type, 'log');
+  assert.strictEqual(r.isFuture, false);
+  const d = new Date(r.timestamp);
+  assert.strictEqual(d.getDay(), 1, 'expected Monday (1), got ' + d.getDay());
+  assert.ok(d.getTime() < Date.now(), 'must be in the past');
+});
+
+test('v15.2: past-tense onTheNth "just finished taxes on the 15th"', () => {
+  const r = p('just finished taxes on the 15th');
+  assert.strictEqual(r.type, 'log');
+  assert.strictEqual(r.isFuture, false);
+  assert.ok(new Date(r.timestamp).getTime() < Date.now(), 'must be in the past');
+  assert.strictEqual(new Date(r.timestamp).getDate(), 15);
+});
+
+test('v15.2: STT spaced meridiem "call dentist tomorrow at 2:30 p.m."', () => {
+  const r = p('call dentist tomorrow at 2:30 p.m.');
+  assert.strictEqual(r.type, 'todo');
+  assert.strictEqual(r.reminderTimes[0], '14:30');
+});
+
+test('v15.2: STT till + spaced pm "meet with john from 2 p.m. till 330"', () => {
+  const r = p('meet with john from 2 p.m. till 330');
+  assert.strictEqual(r.reminderTimes[0], '14:00');
+  assert.strictEqual(r.durationMinutes, 90);
+});
+
+test('v15.2: STT spoken numbers "had coffee a couple hours ago" & "bought groceries three days ago"', () => {
+  const r1 = p('had coffee a couple hours ago');
+  assert.strictEqual(r1.type, 'log');
+  assert.strictEqual(r1.isFuture, false);
+  assert.ok(r1.dateDetected);
+
+  const r2 = p('bought groceries three days ago');
+  assert.strictEqual(r2.type, 'log');
+  assert.strictEqual(r2.isFuture, false);
+  assert.ok(r2.dateDetected);
+});
+
+test('v15.2: STT durations "for half an hour" & "for an hour"', () => {
+  assert.strictEqual(p('deep work tomorrow at 9am for half an hour').durationMinutes, 30);
+  assert.strictEqual(p('focus session tomorrow at 10am for an hour').durationMinutes, 60);
+});
+
+test('v15.2: STT opener "hey alden, remember to buy milk tomorrow morning"', () => {
+  const r = p('hey alden, remember to buy milk tomorrow morning');
+  assert.strictEqual(r.type, 'todo');
+  assert.strictEqual(r.reminderTimes[0], '09:00');
+  assert.ok(!/hey alden/i.test(r.cleanText) && !/remember to/i.test(r.cleanText), 'cleanText got: ' + r.cleanText);
+});
+
+test('v15.2: relative day + time-of-day combos', () => {
+  const y = p('had lunch yesterday afternoon');
+  assert.strictEqual(y.type, 'log');
+  assert.strictEqual(y.isFuture, false);
+  assert.strictEqual(y.reminderTimes[0], '14:00');
+
+  const od = p('saw an old friend the other day');
+  assert.strictEqual(od.type, 'log');
+  assert.strictEqual(od.isFuture, false);
+  assert.ok(od.dateDetected);
+
+  assert.strictEqual(p('call mom around 4pm tomorrow').reminderTimes[0], '16:00');
+  assert.strictEqual(p('lunch tomorrow at noon').reminderTimes[0], '12:00');
+});
+
+test('v15.2: spoken ordinals "flight on May fifth" & "pay rent on the first of every month"', () => {
+  const f = p('flight on May fifth');
+  assert.strictEqual(new Date(f.timestamp).getMonth(), 4);
+  assert.strictEqual(new Date(f.timestamp).getDate(), 5);
+
+  const pr = p('pay rent on the first of every month');
+  assert.strictEqual(pr.repeat, 'monthly');
+  assert.ok(pr.repeatMonthDays.includes(1));
+});
+
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
 if (failures.length) {
   console.log('\nFAILURES:');

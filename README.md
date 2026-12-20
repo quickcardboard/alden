@@ -20,7 +20,7 @@ npm test
 ```
 
 ## Android APK (Capacitor + GitHub Actions)
-Every push to `main` runs `.github/workflows/build-apk.yml`, which executes the test suite, syncs `www/` into `android/`, builds the debug APK, and uploads **`alden-debug-apk`** as a downloadable workflow artifact under the **Actions** tab on GitHub.
+The APK build workflow (`.github/workflows/build-apk.yml`) runs **on demand only** (`workflow_dispatch`). Trigger it manually from the **Actions** tab (or `gh workflow run build-apk.yml`) whenever you want a fresh **`alden-debug-apk`** artifact.
 
 To build locally (requires Node 22, Java 21, and Android SDK):
 ```bash
