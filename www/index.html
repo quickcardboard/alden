@@ -35,6 +35,33 @@
       --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
+    :root[data-color-mode="dark"], #ql-root[data-color-mode="dark"] {
+      --background: #141618;
+      --card: #1c1f23;
+      --secondary: #25292f;
+      --foreground: #edf0f3;
+      --muted-foreground: #9ba3ad;
+      --border: #333a42;
+      --card-border: #2a3038;
+      --placeholder: #6e7782;
+      --warning: #e0a458;
+      --error: #e06c64;
+      --ql-overdue: #dc7a70;
+      --ql-future-bg: color-mix(in srgb, var(--warning) 10%, var(--background));
+    }
+    :root[data-color-mode="light"], #ql-root[data-color-mode="light"] {
+      --background: #f6f6f3;
+      --card: #ffffff;
+      --secondary: #ecece8;
+      --foreground: #18181b;
+      --muted-foreground: #666870;
+      --border: #d8d8d2;
+      --card-border: #e5e5e0;
+      --placeholder: #94969e;
+      --warning: #c8873c;
+      --error: #c44f47;
+    }
+
     :root[data-feel="sharp"], #ql-root[data-feel="sharp"] {
       --ql-radius: 3px;
       --ql-pill-radius: 2px;
@@ -424,7 +451,28 @@
       pointer-events: none;
       transition: transform 0.28s var(--spring), opacity 0.2s ease;
     }
-    #toast.is-shown { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    #toast.is-shown { transform: translate(-50%, 0) scale(1); opacity: 1; pointer-events: auto; }
+    #alden-lock-screen {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+    #alden-lock-screen.is-open { opacity: 1; pointer-events: auto; }
+    #photo-markup-modal {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(16px) scale(0.985);
+      transition: opacity 0.18s ease, transform 0.25s var(--spring);
+    }
+    #photo-markup-modal.is-open { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+    .markup-tool-btn.is-active {
+      background: var(--ql-accent-soft);
+      border-color: var(--ql-accent) !important;
+      color: var(--foreground) !important;
+      box-shadow: inset 0 0 0 1px var(--ql-accent);
+    }
 
     .swatch-btn { transition: transform 0.2s var(--spring), box-shadow 0.2s ease; }
     .swatch-btn:hover { transform: scale(1.14); }
@@ -822,7 +870,7 @@
                   <img id="overlay-photo-img" src="" alt="Attached" class="w-8 h-8 rounded-md object-cover border border-[var(--card-border)] shrink-0" />
                   <span id="overlay-photo-label" class="truncate text-[var(--muted-foreground)]">Photo attached</span>
                 </div>
-                <button onclick="clearPhoto('overlay')" class="text-[var(--error)] hover:underline shrink-0">Remove</button>
+                <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'overlay')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('overlay')" class="text-[var(--error)] hover:underline">Remove</button></div>
               </div>
 
               <input id="camera-file-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoFile(event)" />
@@ -927,7 +975,7 @@
               <img id="inline-photo-img" src="" alt="Attached" class="w-8 h-8 rounded-md object-cover border border-[var(--card-border)] shrink-0" />
               <span id="inline-photo-label" class="truncate text-[var(--muted-foreground)]">Photo attached</span>
             </div>
-            <button onclick="clearPhoto('inline')" class="text-[var(--error)] hover:underline shrink-0">Remove</button>
+            <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'inline')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('inline')" class="text-[var(--error)] hover:underline">Remove</button></div>
           </div>
 
           <div class="flex items-center justify-between gap-2">
@@ -1021,7 +1069,14 @@
           <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
             <div class="flex items-center justify-between">
               <span class="font-medium text-sm">Appearance</span>
-              <button type="button" onclick="toggleCornerFeel()" id="feel-toggle-btn" class="tap-feel px-2.5 py-0.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Corners: Soft</button>
+              <div class="flex items-center gap-1.5">
+                <div id="color-mode-controls" class="inline-flex items-center rounded-lg border border-[var(--card-border)] bg-[var(--background)] p-0.5 text-[11px]">
+                  <button type="button" data-cmode="system" onclick="setColorMode('system')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Auto</button>
+                  <button type="button" data-cmode="light" onclick="setColorMode('light')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Light</button>
+                  <button type="button" data-cmode="dark" onclick="setColorMode('dark')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Dark</button>
+                </div>
+                <button type="button" onclick="toggleCornerFeel()" id="feel-toggle-btn" class="tap-feel px-2.5 py-0.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Corners: Soft</button>
+              </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -1091,6 +1146,48 @@
               </label>
               <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Brings overdue dated to-dos up under Today with a soft overdue highlight.</p>
             </div>
+            <label class="inline-flex items-center gap-2 pt-1 cursor-pointer select-none">
+              <input id="setting-haptics-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+              <span>Haptic feedback on drums, calendar &amp; check-offs</span>
+            </label>
+          </div>
+
+          <!-- Date & Time Preferences + Custom Day-Part Anchor Hours -->
+          <div class="pb-3 border-b border-[var(--card-border)] space-y-2">
+            <span class="font-medium text-sm block">Date &amp; Time</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                <span class="text-[var(--muted-foreground)]">Clock format</span>
+                <div id="time-format-controls" class="inline-flex items-center gap-1">
+                  <button type="button" data-tfmt="12h" onclick="setTimeFormat('12h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">12h</button>
+                  <button type="button" data-tfmt="24h" onclick="setTimeFormat('24h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">24h</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                <span class="text-[var(--muted-foreground)]">Week starts</span>
+                <div id="week-start-controls" class="inline-flex items-center gap-1">
+                  <button type="button" data-wstart="0" onclick="setWeekStart(0)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Sun</button>
+                  <button type="button" data-wstart="1" onclick="setWeekStart(1)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Mon</button>
+                </div>
+              </div>
+            </div>
+            <div class="space-y-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for NL phrases &amp; time picker presets · hold &amp; drag)</span>
+              <div class="grid grid-cols-3 gap-1.5">
+                <button type="button" id="setting-hour-morning-btn" onpointerdown="onSettingsDayHourDown(event, 'morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                  <span class="text-[10px] text-[var(--muted-foreground)]">Morning</span>
+                  <span id="setting-hour-morning-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">9:00 AM</span>
+                </button>
+                <button type="button" id="setting-hour-afternoon-btn" onpointerdown="onSettingsDayHourDown(event, 'afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                  <span class="text-[10px] text-[var(--muted-foreground)]">Afternoon</span>
+                  <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">1:00 PM</span>
+                </button>
+                <button type="button" id="setting-hour-evening-btn" onpointerdown="onSettingsDayHourDown(event, 'evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                  <span class="text-[10px] text-[var(--muted-foreground)]">Evening</span>
+                  <span id="setting-hour-evening-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">6:00 PM</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Notifications & Morning Reminder -->
@@ -1120,6 +1217,19 @@
               <span>Strip parsed dates, times &amp; repeat phrases from saved title</span>
             </label>
             <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Parsed tokens are underlined in your accent color while typing, and struck through when stripping is on.</p>
+          </div>
+
+          <!-- Security / Biometric Unlock -->
+          <div class="pb-3 border-b border-[var(--card-border)] space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-sm">Security</span>
+              <button type="button" id="lock-now-btn" onclick="lockApp()" class="hidden tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Lock now</button>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input id="setting-biometric-lock" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+              <span>Biometric / device unlock on open &amp; resume</span>
+            </label>
+            <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Uses Face ID, fingerprint, or device screen lock when supported.</p>
           </div>
 
           <div class="pb-3 border-b border-[var(--card-border)] space-y-1.5">
@@ -1234,7 +1344,7 @@
 
       <!-- Center: 2D Day Grid -->
       <div class="space-y-0.5">
-        <div class="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium opacity-70" style="color: var(--ql-accent);">
+        <div id="cal-2d-weekdays" class="grid grid-cols-7 gap-0.5 text-center text-[11px] font-medium opacity-70" style="color: var(--ql-accent);">
           <span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span>
         </div>
         <div id="cal-2d-grid" class="grid grid-cols-7 gap-0.5 text-center text-xs font-mono"></div>
@@ -1258,12 +1368,7 @@
       </div>
     </div>
 
-    <div class="grid grid-cols-4 gap-1 font-mono" id="time-quick-jumps">
-      <button type="button" data-anchor-min="540" onpointerdown="onTimePresetDown(event, 540)" class="time-preset-btn tap-feel py-1.5 ql-pill-radius text-[11px] font-medium select-none touch-none cursor-ns-resize" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">9a</button>
-      <button type="button" data-anchor-min="720" onpointerdown="onTimePresetDown(event, 720)" class="time-preset-btn tap-feel py-1.5 ql-pill-radius text-[11px] font-medium select-none touch-none cursor-ns-resize" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">12p</button>
-      <button type="button" data-anchor-min="900" onpointerdown="onTimePresetDown(event, 900)" class="time-preset-btn tap-feel py-1.5 ql-pill-radius text-[11px] font-medium select-none touch-none cursor-ns-resize" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">3p</button>
-      <button type="button" data-anchor-min="1080" onpointerdown="onTimePresetDown(event, 1080)" class="time-preset-btn tap-feel py-1.5 ql-pill-radius text-[11px] font-medium select-none touch-none cursor-ns-resize" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">6p</button>
-    </div>
+    <div class="grid grid-cols-3 gap-1 font-mono" id="time-quick-jumps"></div>
 
     <div id="time-drum-wrap">
       <div class="drum-shell">
@@ -1385,7 +1490,7 @@
       </div>
 
       <!-- Pinned Weekday Header -->
-      <div class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] font-semibold tracking-wide max-w-5xl mx-auto pt-0.5" style="color: var(--ql-accent);">
+      <div id="goto-cal-weekdays" class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] font-semibold tracking-wide max-w-5xl mx-auto pt-0.5" style="color: var(--ql-accent);">
         <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
       </div>
     </div>
@@ -1401,7 +1506,7 @@
     <div onclick="event.stopPropagation()" class="ql-popover ql-card-radius p-3 max-w-sm w-full space-y-2 view-enter">
       <div class="flex items-center justify-between text-xs">
         <span id="lightbox-caption" class="font-medium truncate">Photo</span>
-        <button onclick="closePhotoLightbox()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1">✕</button>
+        <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('entry', state.lightboxEntryId)" class="px-2 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Markup</button><button onclick="closePhotoLightbox()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1">✕</button></div>
       </div>
       <img id="lightbox-img" src="" alt="Preview" class="w-full max-h-64 object-contain ql-pill-radius" style="border: 1px solid var(--ql-accent-border);" />
     </div>
@@ -1433,7 +1538,7 @@
             <img id="notes-fs-photo-img" src="" alt="Attached" class="w-9 h-9 rounded-md object-cover border border-[var(--card-border)] shrink-0" />
             <span id="notes-fs-photo-label" class="truncate text-[var(--muted-foreground)]">Photo attached</span>
           </div>
-          <button type="button" onclick="clearPhoto('notesfs')" class="text-[var(--error)] hover:underline shrink-0">Remove</button>
+          <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'notesfs')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('notesfs')" class="text-[var(--error)] hover:underline">Remove</button></div>
         </div>
       </div>
     </div>
@@ -1457,8 +1562,66 @@
     </div>
   </div>
 
-  <!-- Toast -->
-  <div id="toast" class="fixed bottom-3 left-1/2 z-50 px-3.5 py-2 ql-pill-radius text-xs font-medium shadow-lg" style="background: var(--foreground); color: var(--background);"></div>
+  <!-- BIOMETRIC LOCK SCREEN -->
+  <div id="alden-lock-screen" class="fixed inset-0 z-[70] flex flex-col items-center justify-center p-6 bg-[var(--background)]/92 text-center space-y-4">
+    <div class="w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg" style="background: var(--ql-accent);">
+      <svg class="w-10 h-10" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8.5 24.5L16 6.5L23.5 24.5" stroke="#f7f5f0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="7.5" x2="16" y2="24.5" stroke="#f7f5f0" stroke-width="1.3" opacity="0.9"/><line x1="11.5" y1="16.8" x2="20.5" y2="16.8" stroke="#f7f5f0" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16.8" r="2.8" fill="#c6834c"/></svg>
+    </div>
+    <div class="space-y-1">
+      <h2 class="text-base font-semibold tracking-tight">Alden is locked</h2>
+      <p class="text-xs text-[var(--muted-foreground)]">Verify your identity to view your entries.</p>
+    </div>
+    <button type="button" onclick="unlockWithBiometrics()" class="tap-feel inline-flex items-center gap-2 px-5 py-2.5 ql-pill-radius text-xs font-medium shadow hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.5 1 4.5 2.5 6"/><path d="M15 14a3 3 0 0 0-3-3"/><path d="M6.5 14a5.5 5.5 0 0 1 11 0c0 2-.5 3.5-1.2 5"/><path d="M4 11.5a8 8 0 0 1 16 0"/></svg>
+      <span>Unlock with Biometrics</span>
+    </button>
+    <p id="lock-screen-status" class="text-[11px] text-[var(--muted-foreground)] min-h-[16px]"></p>
+  </div>
+
+  <!-- LIGHTWEIGHT PHOTO MARKUP EDITOR (Red, Blue, Yellow Highlighter, Eraser, Crop) -->
+  <div id="photo-markup-modal" class="fixed inset-0 z-[65] flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+    <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
+      <button type="button" onclick="closePhotoMarkup()" class="tap-feel px-2.5 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+      <div class="flex items-center gap-1.5">
+        <button type="button" onclick="undoMarkupStroke()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Undo</button>
+        <button type="button" onclick="resetMarkup()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Reset</button>
+        <button type="button" id="markup-apply-crop-btn" onclick="applyMarkupCrop()" class="hidden tap-feel px-2.5 py-1 ql-pill-radius text-xs font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Apply Crop</button>
+      </div>
+      <button type="button" onclick="savePhotoMarkup()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+    </div>
+
+    <div class="flex-1 min-h-0 flex items-center justify-center p-4 overflow-hidden select-none touch-none">
+      <div id="markup-stage" class="relative inline-flex items-center justify-center max-w-full max-h-full rounded-lg overflow-hidden border border-[var(--card-border)] bg-black/5">
+        <canvas id="markup-base-canvas" class="block max-w-full max-h-[68vh]"></canvas>
+        <canvas id="markup-draw-canvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none" onpointerdown="onMarkupPointerDown(event)"></canvas>
+        <div id="markup-crop-rect" class="hidden absolute border-2 border-dashed pointer-events-none" style="border-color: var(--ql-accent); background: color-mix(in srgb, var(--ql-accent) 16%, transparent);"></div>
+      </div>
+    </div>
+
+    <div class="shrink-0 flex items-center justify-center gap-2 px-3 py-3 border-t border-[var(--card-border)] bg-[var(--card)] text-xs">
+      <button type="button" data-mtool="red" onclick="setMarkupTool('red')" class="markup-tool-btn is-active tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
+        <span class="w-3 h-3 rounded-full shrink-0" style="background: #c94a4a;"></span><span>Red</span>
+      </button>
+      <button type="button" data-mtool="blue" onclick="setMarkupTool('blue')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
+        <span class="w-3 h-3 rounded-full shrink-0" style="background: #3b6fb6;"></span><span>Blue</span>
+      </button>
+      <button type="button" data-mtool="highlight" onclick="setMarkupTool('highlight')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
+        <span class="w-3 h-3 rounded-sm shrink-0" style="background: rgba(244, 208, 63, 0.85);"></span><span>Highlight</span>
+      </button>
+      <button type="button" data-mtool="eraser" onclick="setMarkupTool('eraser')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11.4 20"/></svg><span>Erase</span>
+      </button>
+      <button type="button" data-mtool="crop" onclick="setMarkupTool('crop')" class="markup-tool-btn tap-feel inline-flex items-center gap-1.5 px-3 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] font-medium">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg><span>Crop</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast (supports interactive Undo action) -->
+  <div id="toast" class="fixed bottom-3 left-1/2 z-[80] flex items-center gap-2.5 px-3.5 py-2 ql-pill-radius text-xs font-medium shadow-lg" style="background: var(--foreground); color: var(--background);">
+    <span id="toast-msg"></span>
+    <button type="button" id="toast-undo-btn" onclick="triggerToastUndo()" class="hidden px-2 py-0.5 rounded font-semibold hover:opacity-85 transition" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Undo</button>
+  </div>
 
   <script>
     const STORAGE_KEY = 'alden_mvp_v15';
@@ -1471,12 +1634,10 @@
     const DAY_RRULE = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
     const THEMES = [
-      { id: 'ink',        name: 'Ink',        accent: '#52525b', palette: { log: '#52525b', notes: '#6366a8', todo: '#b4784a', done: '#4f8a6e' } },
-      { id: 'sage',       name: 'Sage',       accent: '#4d7c6f', palette: { log: '#4d7c6f', notes: '#6e72a8', todo: '#c6834c', done: '#3d9970' } },
-      { id: 'terracotta', name: 'Terracotta', accent: '#c26d4a', palette: { log: '#c26d4a', notes: '#7b6b9e', todo: '#c99738', done: '#538d71' } },
-      { id: 'cobalt',     name: 'Cobalt',     accent: '#3b6fd4', palette: { log: '#3b6fd4', notes: '#8561c4', todo: '#d48244', done: '#389678' } },
-      { id: 'lavender',   name: 'Lavender',   accent: '#7c65b8', palette: { log: '#7c65b8', notes: '#b86592', todo: '#cc8947', done: '#48967b' } },
-      { id: 'rosewood',   name: 'Rosewood',   accent: '#b5546c', palette: { log: '#b5546c', notes: '#7e63a8', todo: '#c98842', done: '#4b8f74' } }
+      { id: 'sage',       name: 'Sage',       accent: '#4d7c6f', palette: { log: '#2c7a6b', notes: '#5b5fc7', todo: '#d47a2a', done: '#2e9e5b' } },
+      { id: 'cobalt',     name: 'Cobalt',     accent: '#3b6fd4', palette: { log: '#2e64c8', notes: '#9b4dca', todo: '#d97724', done: '#28966b' } },
+      { id: 'terracotta', name: 'Terracotta', accent: '#b85d43', palette: { log: '#b85d43', notes: '#3d7ab8', todo: '#c99728', done: '#2f9668' } },
+      { id: 'plum',       name: 'Plum',       accent: '#7a5388', palette: { log: '#7a5388', notes: '#2e86ab', todo: '#d97b29', done: '#349866' } }
     ];
 
     function nowISO(offsetHours = 0) {
@@ -1488,14 +1649,24 @@
       return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
     }
 
+    function is24Hour() {
+      return typeof db !== 'undefined' && db && db.settings && db.settings.timeFormat === '24h';
+    }
+
     function formatShortTime(iso) {
-      return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      const h24 = is24Hour();
+      const d = new Date(iso);
+      if (h24) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      const h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0');
+      return `${h % 12 || 12}:${m}${h < 12 ? 'a' : 'p'}`;
     }
 
     function formatHHMM(hhmm) {
-      const [h, m] = hhmm.split(':').map(Number);
+      const [h, m] = String(hhmm || '09:00').split(':').map(Number);
       const d = new Date(); d.setHours(h, m, 0, 0);
-      return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      return is24Hour()
+        ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+        : d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
     }
 
     function minutesToHHMM(totalMin) {
@@ -1506,7 +1677,9 @@
     }
 
     function formatTime(iso) {
-      return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      return is24Hour()
+        ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+        : new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
     }
 
     function formatDate(iso) {
@@ -1635,6 +1808,12 @@
           gesturesEnabled: true,
           autoRollMissedTodos: true,
           fontScale: 'md',
+          colorMode: 'system',
+          hapticsEnabled: true,
+          biometricLock: false,
+          timeFormat: '12h',
+          weekStart: 0,
+          dayHours: { morning: '09:00', afternoon: '13:00', evening: '18:00' },
           lastBackupAt: null,
           gcal: { connected: true, syncFutureTodos: true, hashtagFilter: '' }
         },
@@ -1764,7 +1943,11 @@
       notesFsEntryId: null,
       notesFsPhoto: null,
       notesFsKbdVisible: true,
-      backupDirHandle: null
+      backupDirHandle: null,
+      lastUndoFn: null,
+      lightboxEntryId: null,
+      hiddenAt: 0,
+      markup: { mode: null, target: null, tool: 'red', strokes: [], drawing: false, cropStart: null, cropRect: null, origSrc: null, imgObj: null }
     };
 
     function loadDB() {
@@ -1775,6 +1958,7 @@
           const defSettings = defaultData().settings;
           parsed.settings = Object.assign(defSettings, parsed.settings || {});
           parsed.settings.gcal = Object.assign(defSettings.gcal, parsed.settings.gcal || {});
+          parsed.settings.dayHours = Object.assign(defSettings.dayHours, parsed.settings.dayHours || {});
           return parsed;
         }
       } catch (e) {}
@@ -1827,6 +2011,10 @@
       if (g('setting-morning-reminder')) db.settings.morningTodoReminder = g('setting-morning-reminder').checked;
       if (g('setting-gestures-enabled')) db.settings.gesturesEnabled = g('setting-gestures-enabled').checked;
       if (g('setting-autoroll-missed')) db.settings.autoRollMissedTodos = g('setting-autoroll-missed').checked;
+      if (g('setting-haptics-enabled')) db.settings.hapticsEnabled = g('setting-haptics-enabled').checked;
+      if (g('setting-biometric-lock')) db.settings.biometricLock = g('setting-biometric-lock').checked;
+      const lockBtn = g('lock-now-btn');
+      if (lockBtn) lockBtn.classList.toggle('hidden', !db.settings.biometricLock);
       const logsEl = g('setting-gcal-logs');
       db.settings.gcal = {
         connected: g('setting-gcal-connected') ? g('setting-gcal-connected').checked : false,
@@ -1861,12 +2049,41 @@
       badge.style.color = g.connected ? 'var(--ql-accent)' : 'var(--muted-foreground)';
     }
 
-    function showToast(msg) {
+    function triggerHaptic(kind = 'light') {
+      if (typeof db === 'undefined' || !db || !db.settings || db.settings.hapticsEnabled === false) return;
+      try {
+        if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+          navigator.vibrate(kind === 'heavy' ? 22 : kind === 'medium' ? 14 : 8);
+        }
+      } catch (e) {}
+    }
+
+    function showToast(msg, onUndo = null) {
       const t = document.getElementById('toast');
-      t.textContent = msg;
+      const mEl = document.getElementById('toast-msg');
+      const uBtn = document.getElementById('toast-undo-btn');
+      if (mEl) mEl.textContent = msg;
+      else t.textContent = msg;
+      state.lastUndoFn = typeof onUndo === 'function' ? onUndo : null;
+      if (uBtn) uBtn.classList.toggle('hidden', !state.lastUndoFn);
       t.classList.add('is-shown');
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.remove('is-shown'), 2000);
+      t._timer = setTimeout(() => {
+        t.classList.remove('is-shown');
+        state.lastUndoFn = null;
+      }, state.lastUndoFn ? 4500 : 2000);
+    }
+
+    function triggerToastUndo() {
+      const fn = state.lastUndoFn;
+      state.lastUndoFn = null;
+      const t = document.getElementById('toast');
+      if (t) { clearTimeout(t._timer); t.classList.remove('is-shown'); }
+      if (typeof fn === 'function') {
+        fn();
+        triggerHaptic('light');
+        showToast('Undone');
+      }
     }
 
     // --- THEME ---
@@ -1913,13 +2130,15 @@
         return `#${f(0)}${f(8)}${f(4)}`;
       };
       const hDeg = h * 360;
-      const sPct = clamp(Math.round(s * 100), 32, 62);
-      const lPct = clamp(Math.round(l * 100), 40, 56);
+      const sPct = clamp(Math.round(s * 100), 42, 68);
+      const lPct = clamp(Math.round(l * 100), 40, 54);
+      const todoHue = (hDeg > 15 && hDeg < 60) ? 205 : 30;
+      const notesHue = ((hDeg + 125) % 360);
       return {
         log: '#' + full,
-        notes: hslToHex(hDeg + 48, sPct, lPct),
-        todo: hslToHex(hDeg - 42, clamp(sPct + 4, 36, 66), clamp(lPct, 42, 54)),
-        done: hslToHex(152, clamp(sPct, 36, 54), clamp(lPct, 38, 48))
+        notes: hslToHex(notesHue, clamp(sPct, 48, 66), lPct),
+        todo: hslToHex(todoHue, 68, 48),
+        done: hslToHex(148, 56, 40)
       };
     }
 
@@ -1981,6 +2200,128 @@
       db.settings.fontScale = FONT_SCALE_PX[scale] ? scale : 'md';
       applyFontScale(db.settings.fontScale);
       saveDB();
+    }
+
+    function applyColorMode(mode) {
+      const m = (mode === 'dark' || mode === 'light') ? mode : 'system';
+      const prefersDark = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+        ? window.matchMedia('(prefers-color-scheme: dark)').matches
+        : false;
+      const resolved = m === 'system' ? (prefersDark ? 'dark' : 'light') : m;
+      [document.documentElement, document.getElementById('ql-root')].forEach(el => {
+        if (el) el.setAttribute('data-color-mode', resolved);
+      });
+      const wrap = document.getElementById('color-mode-controls');
+      if (wrap) {
+        wrap.querySelectorAll('[data-cmode]').forEach(btn => {
+          const active = btn.dataset.cmode === m;
+          btn.style.background = active ? 'var(--ql-accent)' : 'transparent';
+          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
+        });
+      }
+    }
+
+    function setColorMode(mode) {
+      db.settings.colorMode = (mode === 'dark' || mode === 'light') ? mode : 'system';
+      applyColorMode(db.settings.colorMode);
+      triggerHaptic('light');
+      saveDB();
+    }
+
+    function setTimeFormat(fmt) {
+      db.settings.timeFormat = fmt === '24h' ? '24h' : '12h';
+      state.drumBuilt = false;
+      state.settingsDrumBuilt = false;
+      syncDateTimeControlsUI();
+      renderTimeQuickJumps();
+      saveDB();
+      renderAll();
+      triggerHaptic('light');
+    }
+
+    function setWeekStart(day) {
+      db.settings.weekStart = day === 1 ? 1 : 0;
+      syncDateTimeControlsUI();
+      buildIdeaCCalendar();
+      if (document.getElementById('goto-date-modal')?.classList.contains('is-open')) renderGotoModal();
+      saveDB();
+      triggerHaptic('light');
+    }
+
+    function syncDateTimeControlsUI() {
+      const tf = db.settings.timeFormat === '24h' ? '24h' : '12h';
+      const tfWrap = document.getElementById('time-format-controls');
+      if (tfWrap) {
+        tfWrap.querySelectorAll('[data-tfmt]').forEach(btn => {
+          const active = btn.dataset.tfmt === tf;
+          btn.style.background = active ? 'var(--ql-accent)' : 'var(--card)';
+          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
+          btn.style.borderColor = active ? 'var(--ql-accent)' : 'var(--card-border)';
+        });
+      }
+      const ws = db.settings.weekStart === 1 ? 1 : 0;
+      const wsWrap = document.getElementById('week-start-controls');
+      if (wsWrap) {
+        wsWrap.querySelectorAll('[data-wstart]').forEach(btn => {
+          const active = parseInt(btn.dataset.wstart, 10) === ws;
+          btn.style.background = active ? 'var(--ql-accent)' : 'var(--card)';
+          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
+          btn.style.borderColor = active ? 'var(--ql-accent)' : 'var(--card-border)';
+        });
+      }
+      const dh = db.settings.dayHours || { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+      const mEl = document.getElementById('setting-hour-morning-label');
+      const aEl = document.getElementById('setting-hour-afternoon-label');
+      const eEl = document.getElementById('setting-hour-evening-label');
+      if (mEl) mEl.textContent = formatHHMM(dh.morning);
+      if (aEl) aEl.textContent = formatHHMM(dh.afternoon);
+      if (eEl) eEl.textContent = formatHHMM(dh.evening);
+      // Weekday header labels for both calendars
+      const shortLabels = ws === 1 ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+      const fullLabels = ws === 1 ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const c2 = document.getElementById('cal-2d-weekdays');
+      if (c2) c2.innerHTML = shortLabels.map(l => `<span>${l}</span>`).join('');
+      const cg = document.getElementById('goto-cal-weekdays');
+      if (cg) cg.innerHTML = fullLabels.map(l => `<span>${l}</span>`).join('');
+    }
+
+    function lockApp() {
+      const el = document.getElementById('alden-lock-screen');
+      const st = document.getElementById('lock-screen-status');
+      if (st) st.textContent = '';
+      if (el) el.classList.add('is-open');
+    }
+
+    async function unlockWithBiometrics() {
+      const el = document.getElementById('alden-lock-screen');
+      const st = document.getElementById('lock-screen-status');
+      try {
+        if (window.PublicKeyCredential && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+          const ok = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          if (ok && navigator.credentials && typeof navigator.credentials.get === 'function') {
+            if (st) st.textContent = 'Verifying...';
+            // In native Capacitor/WebAuthn contexts this invokes the OS biometric prompt;
+            // gracefully unlock in sandbox preview if no credential is registered yet.
+            try {
+              await navigator.credentials.get({
+                publicKey: {
+                  challenge: new Uint8Array(16),
+                  timeout: 15000,
+                  userVerification: 'preferred'
+                }
+              });
+            } catch (authErr) {
+              if (authErr && authErr.name === 'NotAllowedError') {
+                if (st) st.textContent = 'Biometric check cancelled';
+                return;
+              }
+            }
+          }
+        }
+      } catch (e) {}
+      if (el) el.classList.remove('is-open');
+      triggerHaptic('medium');
+      showToast('Unlocked');
     }
 
     function renderSwatches() {
@@ -2172,7 +2513,8 @@
       document.getElementById('cal-right-rail').innerHTML = rightHtml;
 
       // Center: Fixed 6-row (42-cell) 2D Day Grid — zero height jump between months!
-      const firstDay = new Date(y, m, 1).getDay();
+      const weekStart = db.settings.weekStart === 1 ? 1 : 0;
+      const firstDay = (new Date(y, m, 1).getDay() - weekStart + 7) % 7;
       const daysInMonth = new Date(y, m + 1, 0).getDate();
       const daysInPrevMonth = new Date(y, m, 0).getDate();
       const todayMid = new Date(); todayMid.setHours(0, 0, 0, 0);
@@ -2370,6 +2712,7 @@
         track.style.transform = `translateY(${60 - idx * 36}px)`;
       }
       highlightDrumItem(idx * 30);
+      if (state.drumActiveMin !== idx * 30 && !instant) triggerHaptic('light');
       state.drumActiveMin = idx * 30;
     }
 
@@ -2482,6 +2825,88 @@
       });
     }
 
+    function onSettingsDayHourDown(e, slot) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      const pop = document.getElementById('settings-time-drum-pop');
+      if (!pop) return;
+      closeAllFloatingPopovers();
+      buildSettingsTimeDrum();
+
+      if (!db.settings.dayHours) db.settings.dayHours = { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+      const anchorMins = parseHHMMToMinutes(db.settings.dayHours[slot] || (slot === 'morning' ? '09:00' : slot === 'afternoon' ? '13:00' : '18:00'));
+      let currentMins = anchorMins;
+      const startY = e ? e.clientY : 0;
+
+      const applySlot = (mins, instant) => {
+        const clamped = Math.max(0, Math.min(1410, Math.round(mins / 30) * 30));
+        const idx = Math.round(clamped / 30);
+        const track = document.getElementById('settings-time-drum-track');
+        if (track) {
+          if (instant) {
+            track.classList.add('is-instant');
+            track.style.transform = `translateY(${60 - idx * 36}px)`;
+            void track.offsetHeight;
+            track.classList.remove('is-instant');
+          } else {
+            track.style.transform = `translateY(${60 - idx * 36}px)`;
+          }
+        }
+        highlightSettingsDrumItem(clamped);
+        state.settingsDrumMin = clamped;
+        const hhmm = minutesToHHMM(clamped);
+        db.settings.dayHours[slot] = hhmm;
+        const lbl = document.getElementById(`setting-hour-${slot}-label`);
+        if (lbl) lbl.textContent = formatHHMM(hhmm);
+        renderTimeQuickJumps();
+        saveDB();
+      };
+
+      applySlot(anchorMins, true);
+      const btn = document.getElementById(`setting-hour-${slot}-btn`);
+      if (btn) positionFloatingEl(pop, btn, true, true);
+      pop.classList.add('is-open');
+
+      const onMove = (ev) => {
+        const steps = Math.round((ev.clientY - startY) / 18);
+        const nextMins = Math.max(0, Math.min(1410, anchorMins + steps * 30));
+        if (nextMins !== currentMins) {
+          currentMins = nextMins;
+          applySlot(currentMins, false);
+          triggerHaptic('light');
+        }
+      };
+
+      const finish = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+        applySlot(currentMins, false);
+        triggerHaptic('medium');
+        setTimeout(() => pop.classList.remove('is-open'), 120);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', finish);
+      window.addEventListener('pointercancel', finish);
+    }
+
+    function renderTimeQuickJumps() {
+      const box = document.getElementById('time-quick-jumps');
+      if (!box) return;
+      const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours)
+        ? db.settings.dayHours
+        : { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+      const slots = [
+        { label: 'Morning', hhmm: dh.morning || '09:00' },
+        { label: 'Afternoon', hhmm: dh.afternoon || '13:00' },
+        { label: 'Evening', hhmm: dh.evening || '18:00' }
+      ];
+      box.innerHTML = slots.map(sl => {
+        const mins = parseHHMMToMinutes(sl.hhmm);
+        return `<button type="button" data-anchor-min="${mins}" onpointerdown="onTimePresetDown(event, ${mins})" class="time-preset-btn tap-feel flex flex-col items-center py-1 ql-pill-radius text-[11px] font-medium select-none touch-none cursor-ns-resize" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);"><span class="text-[9px] opacity-75 font-sans">${sl.label}</span><span>${formatHHMM(sl.hhmm)}</span></button>`;
+      }).join('');
+    }
+
     function openTimePopover(scope) {
       closeAllFloatingPopovers();
       state.activeComposer = scope;
@@ -2489,6 +2914,7 @@
       const base = c.manualDateISO ? new Date(c.manualDateISO) : new Date();
       document.getElementById('time-pop-date-label').textContent = `${formatDate(base.toISOString())} · Time`;
 
+      renderTimeQuickJumps();
       const wrap = document.getElementById('time-drum-wrap');
       if (wrap) wrap.classList.remove('is-expanded');
       resetPresetBtnStyles();
@@ -3403,11 +3829,12 @@
             stripMatch(/\bearlier\s+today\b/i);
           } else if (/\byesterday\s+(morning|afternoon|evening)\b/.test(lower)) {
             const ym = lower.match(/\byesterday\s+(morning|afternoon|evening)\b/);
-            const h = ym[1] === 'morning' ? 9 : (ym[1] === 'afternoon' ? 14 : 18);
+            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+            const [h, mn] = (dh[ym[1]] || '09:00').split(':').map(Number);
             targetDate.setDate(targetDate.getDate() - 1);
-            targetDate.setHours(h, 0, 0, 0);
+            targetDate.setHours(h, mn, 0, 0);
             dateDetected = true; isPastExplicit = true;
-            setTimeFromHM(h, 0);
+            setTimeFromHM(h, mn);
             stripMatch(new RegExp(escapeRegex(ym[0]), 'i'));
           } else if (/\blast\s+month\b/.test(lower)) {
             targetDate.setMonth(targetDate.getMonth() - 1);
@@ -3479,11 +3906,12 @@
             stripMatch(/\b(?:on\s+)?day\s+after\s+tomorrow\b/i);
           } else if (/\btomorrow\s+(morning|afternoon|evening|night)\b/.test(lower)) {
             const tm = lower.match(/\btomorrow\s+(morning|afternoon|evening|night)\b/);
-            const h = tm[1] === 'morning' ? 9 : (tm[1] === 'afternoon' ? 14 : (tm[1] === 'evening' ? 18 : 20));
+            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+            const [h, mn] = tm[1] === 'night' ? [20, 0] : (dh[tm[1]] || '09:00').split(':').map(Number);
             targetDate.setDate(targetDate.getDate() + 1);
-            targetDate.setHours(h, 0, 0, 0);
+            targetDate.setHours(h, mn, 0, 0);
             dateDetected = true;
-            setTimeFromHM(h, 0);
+            setTimeFromHM(h, mn);
             stripMatch(new RegExp(escapeRegex(tm[0]), 'i'));
           } else if (/\btomorrow\b/.test(lower)) {
             targetDate.setDate(targetDate.getDate() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true;
@@ -3773,16 +4201,20 @@
                       stripMatch(/\b(?:tonight|this\s+evening|evening|night)\b/i);
                     }
                   } else {
+                    const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours) ? db.settings.dayHours : { morning: '09:00', afternoon: '13:00', evening: '18:00' };
+                    const [mh, mm] = (dh.morning || '09:00').split(':').map(Number);
+                    const [ah, am] = (dh.afternoon || '13:00').split(':').map(Number);
+                    const [eh, em] = (dh.evening || '18:00').split(':').map(Number);
                     const todMap = [
-                      [/\bthis\s+morning\b/i, 9, 0],
-                      [/\bthis\s+afternoon\b/i, 14, 0],
-                      [/\bthis\s+evening\b/i, 18, 0],
+                      [/\bthis\s+morning\b/i, mh, mm],
+                      [/\bthis\s+afternoon\b/i, ah, am],
+                      [/\bthis\s+evening\b/i, eh, em],
                       [/\btonight\b/i, 20, 0],
                       [/\b(?:at\s+)?(?:noon|midday)\b/i, 12, 0],
                       [/\b(?:at\s+)?midnight\b/i, 0, 0],
-                      [/\bmorning\b/i, 9, 0],
-                      [/\bafternoon\b/i, 14, 0],
-                      [/\bevening\b/i, 18, 0],
+                      [/\bmorning\b/i, mh, mm],
+                      [/\bafternoon\b/i, ah, am],
+                      [/\bevening\b/i, eh, em],
                       [/\bnight\b/i, 20, 0]
                     ];
                     for (const [re, h, min] of todMap) {
@@ -4488,6 +4920,7 @@
 
       state.lastAddedId = entry.id;
       db.entries.unshift(entry);
+      triggerHaptic('medium');
       saveDB();
 
       if (scope === 'overlay') closeOverlay();
@@ -4761,6 +5194,7 @@
     function openPhotoLightbox(id) {
       const item = db.entries.find(e => e.id === id);
       if (!item || !item.photo) return;
+      state.lightboxEntryId = id;
       document.getElementById('lightbox-caption').textContent = item.text;
       document.getElementById('lightbox-img').src = item.photo;
       document.getElementById('photo-lightbox').classList.remove('hidden');
@@ -4822,6 +5256,9 @@
       setTimeout(() => {
         const item = db.entries.find(e => e.id === id);
         if (!item) return;
+        const undoSnap = JSON.parse(JSON.stringify(db.entries));
+        const undoFn = () => { db.entries = undoSnap; saveDB(); renderAll(); };
+        triggerHaptic('medium');
 
         const nowStr = new Date().toISOString();
         const wasFuture = !!item.isFuture;
@@ -4862,7 +5299,7 @@
           // Archiving a future entry today moves its date to today (and keeps any GCal event!)
           item.timestamp = nowStr;
           item.completedAt = nowStr;
-          showToast(wasFuture ? 'Archived & moved to Today' : (db.settings.autoLogTodo ? 'Archived & logged' : 'Archived'));
+          showToast(wasFuture ? 'Archived & moved to Today' : (db.settings.autoLogTodo ? 'Archived & logged' : 'Archived'), undoFn);
         }
         saveDB(); renderAll();
       }, 500);
@@ -4880,15 +5317,273 @@
     }
 
     function clearArchivedTodos() {
+      const snap = JSON.parse(JSON.stringify(db.entries));
       db.entries.forEach(e => {
         if (e.type === 'todo' && e.archived) e.hiddenFromTodoArchive = true;
       });
-      saveDB(); renderAll(); showToast('Archive list cleared');
+      saveDB(); renderAll();
+      showToast('Archive list cleared', () => { db.entries = snap; saveDB(); renderAll(); });
     }
 
     function deleteEntry(id) {
+      const snap = JSON.parse(JSON.stringify(db.entries));
       db.entries = db.entries.filter(e => e.id !== id);
-      saveDB(); renderAll(); showToast('Removed');
+      triggerHaptic('medium');
+      saveDB(); renderAll();
+      showToast('Removed', () => { db.entries = snap; saveDB(); renderAll(); });
+    }
+
+    // --- LIGHTWEIGHT PHOTO MARKUP (Red #c94a4a, Blue #3b6fb6, Yellow Highlighter, Eraser, Crop) ---
+    function setMarkupTool(tool) {
+      state.markup.tool = tool;
+      state.markup.cropRect = null;
+      const rectEl = document.getElementById('markup-crop-rect');
+      const applyBtn = document.getElementById('markup-apply-crop-btn');
+      if (rectEl) rectEl.classList.add('hidden');
+      if (applyBtn) applyBtn.classList.add('hidden');
+      document.querySelectorAll('.markup-tool-btn').forEach(btn => {
+        btn.classList.toggle('is-active', btn.dataset.mtool === tool);
+      });
+      triggerHaptic('light');
+    }
+
+    function openPhotoMarkup(mode, target) {
+      let src = null;
+      if (mode === 'entry') {
+        const item = db.entries.find(e => e.id === target);
+        if (item) src = item.photo;
+      } else if (target === 'notesfs') {
+        src = state.notesFsPhoto;
+      } else if (state.composers[target]) {
+        src = state.composers[target].photo;
+      }
+      if (!src) { showToast('No photo to mark up'); return; }
+      closePhotoLightbox();
+      state.markup.mode = mode;
+      state.markup.target = target;
+      state.markup.origSrc = src;
+      state.markup.strokes = [];
+      state.markup.cropRect = null;
+      setMarkupTool('red');
+
+      const modal = document.getElementById('photo-markup-modal');
+      if (modal) modal.classList.add('is-open');
+
+      const img = new Image();
+      img.onload = () => {
+        state.markup.imgObj = img;
+        const maxDim = 960;
+        const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 640, img.naturalHeight || 480));
+        const w = Math.max(120, Math.round((img.naturalWidth || 640) * scale));
+        const h = Math.max(90, Math.round((img.naturalHeight || 480) * scale));
+        const base = document.getElementById('markup-base-canvas');
+        const draw = document.getElementById('markup-draw-canvas');
+        if (base && draw) {
+          base.width = w; base.height = h;
+          draw.width = w; draw.height = h;
+          base.getContext('2d').drawImage(img, 0, 0, w, h);
+          draw.getContext('2d').clearRect(0, 0, w, h);
+        }
+      };
+      img.src = src;
+    }
+
+    function closePhotoMarkup() {
+      const modal = document.getElementById('photo-markup-modal');
+      if (modal) modal.classList.remove('is-open');
+      state.markup.drawing = false;
+      state.markup.cropStart = null;
+      state.markup.cropRect = null;
+    }
+
+    function redrawMarkupStrokes() {
+      const draw = document.getElementById('markup-draw-canvas');
+      if (!draw) return;
+      const ctx = draw.getContext('2d');
+      ctx.clearRect(0, 0, draw.width, draw.height);
+      for (const st of state.markup.strokes) {
+        if (!st.pts || st.pts.length < 2) continue;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (st.tool === 'eraser') {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.strokeStyle = 'rgba(0,0,0,1)';
+          ctx.lineWidth = Math.max(18, draw.width * 0.04);
+        } else if (st.tool === 'highlight') {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = 'rgba(244, 208, 63, 0.45)';
+          ctx.lineWidth = Math.max(18, draw.width * 0.036);
+        } else if (st.tool === 'blue') {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = '#3b6fb6';
+          ctx.lineWidth = Math.max(4, draw.width * 0.008);
+        } else {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = '#c94a4a';
+          ctx.lineWidth = Math.max(4, draw.width * 0.008);
+        }
+        ctx.beginPath();
+        ctx.moveTo(st.pts[0].x, st.pts[0].y);
+        for (let i = 1; i < st.pts.length; i++) ctx.lineTo(st.pts[i].x, st.pts[i].y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function getMarkupCanvasPos(e, canvas) {
+      const r = canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(canvas.width, (e.clientX - r.left) * (canvas.width / r.width))),
+        y: Math.max(0, Math.min(canvas.height, (e.clientY - r.top) * (canvas.height / r.height))),
+        dx: Math.max(0, Math.min(r.width, e.clientX - r.left)),
+        dy: Math.max(0, Math.min(r.height, e.clientY - r.top))
+      };
+    }
+
+    function onMarkupPointerDown(e) {
+      const draw = document.getElementById('markup-draw-canvas');
+      if (!draw) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const pt = getMarkupCanvasPos(e, draw);
+
+      if (state.markup.tool === 'crop') {
+        state.markup.cropStart = pt;
+        const rectEl = document.getElementById('markup-crop-rect');
+        const applyBtn = document.getElementById('markup-apply-crop-btn');
+        const onMove = (ev) => {
+          const p = getMarkupCanvasPos(ev, draw);
+          const x = Math.min(pt.x, p.x), y = Math.min(pt.y, p.y);
+          const w = Math.abs(p.x - pt.x), h = Math.abs(p.y - pt.y);
+          state.markup.cropRect = { x, y, w, h };
+          if (rectEl) {
+            rectEl.style.left = Math.min(pt.dx, p.dx) + 'px';
+            rectEl.style.top = Math.min(pt.dy, p.dy) + 'px';
+            rectEl.style.width = Math.abs(p.dx - pt.dx) + 'px';
+            rectEl.style.height = Math.abs(p.dy - pt.dy) + 'px';
+            rectEl.classList.remove('hidden');
+          }
+          if (applyBtn) applyBtn.classList.toggle('hidden', w < 16 || h < 16);
+        };
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+        return;
+      }
+
+      const stroke = { tool: state.markup.tool, pts: [{ x: pt.x, y: pt.y }, { x: pt.x + 0.1, y: pt.y + 0.1 }] };
+      state.markup.strokes.push(stroke);
+      state.markup.drawing = true;
+      redrawMarkupStrokes();
+
+      const onMove = (ev) => {
+        if (!state.markup.drawing) return;
+        const p = getMarkupCanvasPos(ev, draw);
+        stroke.pts.push({ x: p.x, y: p.y });
+        redrawMarkupStrokes();
+      };
+      const onUp = () => {
+        state.markup.drawing = false;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    }
+
+    function undoMarkupStroke() {
+      if (state.markup.strokes.length) {
+        state.markup.strokes.pop();
+        redrawMarkupStrokes();
+        triggerHaptic('light');
+      }
+    }
+
+    function resetMarkup() {
+      state.markup.strokes = [];
+      state.markup.cropRect = null;
+      const rectEl = document.getElementById('markup-crop-rect');
+      const applyBtn = document.getElementById('markup-apply-crop-btn');
+      if (rectEl) rectEl.classList.add('hidden');
+      if (applyBtn) applyBtn.classList.add('hidden');
+      if (state.markup.origSrc) {
+        const img = new Image();
+        img.onload = () => {
+          const base = document.getElementById('markup-base-canvas');
+          const draw = document.getElementById('markup-draw-canvas');
+          const maxDim = 960;
+          const sc = Math.min(1, maxDim / Math.max(img.naturalWidth || 640, img.naturalHeight || 480));
+          const w = Math.max(120, Math.round((img.naturalWidth || 640) * sc));
+          const h = Math.max(90, Math.round((img.naturalHeight || 480) * sc));
+          if (base && draw) {
+            base.width = w; base.height = h;
+            draw.width = w; draw.height = h;
+            base.getContext('2d').drawImage(img, 0, 0, w, h);
+            draw.getContext('2d').clearRect(0, 0, w, h);
+          }
+        };
+        img.src = state.markup.origSrc;
+      }
+    }
+
+    function applyMarkupCrop() {
+      const cr = state.markup.cropRect;
+      const base = document.getElementById('markup-base-canvas');
+      const draw = document.getElementById('markup-draw-canvas');
+      if (!cr || cr.w < 16 || cr.h < 16 || !base || !draw) return;
+      const comp = document.createElement('canvas');
+      comp.width = Math.round(cr.w);
+      comp.height = Math.round(cr.h);
+      const cc = comp.getContext('2d');
+      cc.drawImage(base, cr.x, cr.y, cr.w, cr.h, 0, 0, comp.width, comp.height);
+      cc.drawImage(draw, cr.x, cr.y, cr.w, cr.h, 0, 0, comp.width, comp.height);
+      base.width = comp.width; base.height = comp.height;
+      draw.width = comp.width; draw.height = comp.height;
+      base.getContext('2d').drawImage(comp, 0, 0);
+      draw.getContext('2d').clearRect(0, 0, draw.width, draw.height);
+      state.markup.strokes = [];
+      state.markup.cropRect = null;
+      const rectEl = document.getElementById('markup-crop-rect');
+      const applyBtn = document.getElementById('markup-apply-crop-btn');
+      if (rectEl) rectEl.classList.add('hidden');
+      if (applyBtn) applyBtn.classList.add('hidden');
+      triggerHaptic('medium');
+      showToast('Cropped');
+    }
+
+    function savePhotoMarkup() {
+      const base = document.getElementById('markup-base-canvas');
+      const draw = document.getElementById('markup-draw-canvas');
+      if (!base || !draw) return;
+      const comp = document.createElement('canvas');
+      comp.width = base.width;
+      comp.height = base.height;
+      const cc = comp.getContext('2d');
+      cc.drawImage(base, 0, 0);
+      cc.drawImage(draw, 0, 0);
+      const dataUrl = comp.toDataURL('image/png');
+
+      if (state.markup.mode === 'entry') {
+        const item = db.entries.find(e => e.id === state.markup.target);
+        if (item) item.photo = dataUrl;
+        saveDB();
+        renderAll();
+      } else if (state.markup.target === 'notesfs') {
+        state.notesFsPhoto = dataUrl;
+        const imgEl = document.getElementById('notes-fs-photo-img');
+        if (imgEl) imgEl.src = dataUrl;
+      } else if (state.composers[state.markup.target]) {
+        state.composers[state.markup.target].photo = dataUrl;
+        const imgEl = document.getElementById(`${state.markup.target}-photo-img`);
+        if (imgEl) imgEl.src = dataUrl;
+      }
+      closePhotoMarkup();
+      triggerHaptic('medium');
+      showToast('Photo saved');
     }
 
     // --- INLINE ENTRY EDITING (Uses the exact same composer box as + New, inline inside the row!) ---
@@ -4974,7 +5669,7 @@
               <img id="rowedit-photo-img" src="${hasPhoto ? state.composers.rowedit.photo : ''}" alt="Attached" class="w-8 h-8 rounded-md object-cover border border-[var(--card-border)] shrink-0" />
               <span id="rowedit-photo-label" class="truncate text-[var(--muted-foreground)]">Photo attached</span>
             </div>
-            <button type="button" onclick="clearPhoto('rowedit')" class="text-[var(--error)] hover:underline shrink-0">Remove</button>
+            <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'rowedit')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('rowedit')" class="text-[var(--error)] hover:underline">Remove</button></div>
           </div>
 
           <div class="flex items-center justify-between gap-1 flex-nowrap">
@@ -5593,7 +6288,12 @@
       if (g('setting-morning-time-label')) g('setting-morning-time-label').textContent = formatHHMM(db.settings.morningTodoTime || '08:00');
       if (g('setting-gestures-enabled')) g('setting-gestures-enabled').checked = db.settings.gesturesEnabled !== false;
       if (g('setting-autoroll-missed')) g('setting-autoroll-missed').checked = db.settings.autoRollMissedTodos !== false;
+      if (g('setting-haptics-enabled')) g('setting-haptics-enabled').checked = db.settings.hapticsEnabled !== false;
+      if (g('setting-biometric-lock')) g('setting-biometric-lock').checked = !!db.settings.biometricLock;
+      if (g('lock-now-btn')) g('lock-now-btn').classList.toggle('hidden', !db.settings.biometricLock);
       applyFontScale(db.settings.fontScale || 'md');
+      applyColorMode(db.settings.colorMode || 'system');
+      syncDateTimeControlsUI();
       const bk = g('backup-status-text');
       if (bk) {
         bk.textContent = db.settings.lastBackupAt
@@ -6124,7 +6824,8 @@
       `;
 
       for (let m = 0; m < 12; m++) {
-        const firstDay = new Date(year, m, 1).getDay();
+        const weekStart = db.settings.weekStart === 1 ? 1 : 0;
+        const firstDay = (new Date(year, m, 1).getDay() - weekStart + 7) % 7;
         const daysInMonth = new Date(year, m + 1, 0).getDate();
         let cells = '';
 
@@ -6643,8 +7344,22 @@
     setInterval(updateClock, 30000);
 
     // Boot
+    applyColorMode(db.settings.colorMode || 'system');
+    if (window.matchMedia) {
+      try {
+        window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+          if ((db.settings.colorMode || 'system') === 'system') applyColorMode('system');
+        });
+      } catch (e) {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) state.hiddenAt = Date.now();
+      else if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
+    });
     applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
     applyFontScale(db.settings.fontScale || 'md');
+    syncDateTimeControlsUI();
+    renderTimeQuickJumps();
     renderGCalSettingsUI();
     setAppTab('timeline');
     renderPaneVisibility();

@@ -1302,7 +1302,7 @@ test('v15.2: relative day + time-of-day combos', () => {
   const y = p('had lunch yesterday afternoon');
   assert.strictEqual(y.type, 'log');
   assert.strictEqual(y.isFuture, false);
-  assert.strictEqual(y.reminderTimes[0], '14:00');
+  assert.strictEqual(y.reminderTimes[0], '13:00');
 
   const od = p('saw an old friend the other day');
   assert.strictEqual(od.type, 'log');
@@ -1321,6 +1321,113 @@ test('v15.2: spoken ordinals "flight on May fifth" & "pay rent on the first of e
   const pr = p('pay rent on the first of every month');
   assert.strictEqual(pr.repeat, 'monthly');
   assert.ok(pr.repeatMonthDays.includes(1));
+});
+
+// ---------- E. v16 Feature & Contract Tests ----------
+test('v16: undo toast displays Undo button and restores deleted entry', () => {
+  run('db = defaultData();');
+  const firstId = run('db.entries[0].id');
+  const origLen = run('db.entries.length');
+  run('deleteEntry(' + JSON.stringify(firstId) + ')');
+  assert.strictEqual(run('db.entries.length'), origLen - 1);
+  assert.ok(getEl('toast').classList.contains('is-shown'), 'toast should be visible');
+  assert.ok(!getEl('toast-undo-btn').classList.contains('hidden'), 'Undo button should be visible');
+  run('triggerToastUndo()');
+  assert.strictEqual(run('db.entries.length'), origLen, 'deleted entry should be restored');
+  assert.ok(run('db.entries.some(e => e.id === ' + JSON.stringify(firstId) + ')'), 'restored entry id should match');
+});
+
+test('v16: biometric unlock toggle and lock screen open/unlock flow', () => {
+  const d = run('defaultData()');
+  assert.strictEqual(d.settings.biometricLock, false);
+  assert.ok(html.includes('id="alden-lock-screen"'), 'missing lock screen overlay');
+  assert.ok(html.includes('id="setting-biometric-lock"'), 'missing biometric toggle in settings');
+  run('db = defaultData(); db.settings.biometricLock = true; lockApp();');
+  assert.ok(getEl('alden-lock-screen').classList.contains('is-open'), 'lock screen should open');
+  run('unlockWithBiometrics();');
+  assert.ok(!getEl('alden-lock-screen').classList.contains('is-open'), 'lock screen should close after unlock');
+});
+
+test('v16: 4 curated themes with distinct icon hues and colorMode Auto/Light/Dark', () => {
+  assert.strictEqual(run('THEMES.length'), 4, 'expected 4 curated themes');
+  const palettes = run('THEMES.map(t => t.palette)');
+  for (const pal of palettes) {
+    const vals = new Set([pal.log, pal.notes, pal.todo, pal.done]);
+    assert.strictEqual(vals.size, 4, 'all 4 semantic icon colors must be distinct: ' + JSON.stringify(pal));
+  }
+  const derived = run("derivePaletteFromHex('#4d7c6f')");
+  assert.strictEqual(new Set([derived.log, derived.notes, derived.todo, derived.done]).size, 4);
+  assert.ok(html.includes(':root[data-color-mode="dark"]'), 'missing dark mode CSS tokens');
+  assert.ok(html.includes(':root[data-color-mode="light"]'), 'missing light mode CSS tokens');
+  run("db = defaultData(); setColorMode('dark');");
+  assert.strictEqual(document.documentElement.getAttribute('data-color-mode'), 'dark');
+  run("setColorMode('light');");
+  assert.strictEqual(document.documentElement.getAttribute('data-color-mode'), 'light');
+  run("setColorMode('system');");
+  assert.strictEqual(run('db.settings.colorMode'), 'system');
+  assert.ok(['light', 'dark'].includes(document.documentElement.getAttribute('data-color-mode')));
+});
+
+test('v16: haptic feedback toggle respects navigator.vibrate', () => {
+  assert.ok(html.includes('id="setting-haptics-enabled"'), 'missing haptics toggle');
+  let vibrated = 0;
+  mockWindow.navigator.vibrate = () => { vibrated++; return true; };
+  run("db = defaultData(); db.settings.hapticsEnabled = true; triggerHaptic('light');");
+  assert.strictEqual(vibrated, 1, 'should vibrate when hapticsEnabled is true');
+  run("db.settings.hapticsEnabled = false; triggerHaptic('light');");
+  assert.strictEqual(vibrated, 1, 'should NOT vibrate when hapticsEnabled is false');
+  delete mockWindow.navigator.vibrate;
+});
+
+test('v16: 12h/24h time format and Sun/Mon week start', () => {
+  run("db = defaultData(); setTimeFormat('24h');");
+  assert.strictEqual(run("formatHHMM('14:30')"), '14:30');
+  const t24 = run("formatTime('2026-12-20T14:05:00')");
+  assert.ok(t24.includes('14:05'), 'expected 24h time, got ' + t24);
+  run("setTimeFormat('12h');");
+  const t12 = run("formatHHMM('14:30')");
+  assert.ok(/2:30/i.test(t12) && /p/i.test(t12), 'expected 12h time, got ' + t12);
+
+  run("setWeekStart(1);");
+  assert.strictEqual(run('db.settings.weekStart'), 1);
+  assert.ok(getEl('cal-2d-weekdays').innerHTML.indexOf('M') < getEl('cal-2d-weekdays').innerHTML.indexOf('Su') || getEl('cal-2d-weekdays').innerHTML.startsWith('<span>Mo') || getEl('cal-2d-weekdays').innerHTML.includes('>M<'), 'cal-2d weekdays should start on Monday: ' + getEl('cal-2d-weekdays').innerHTML);
+  assert.ok(getEl('goto-cal-weekdays').innerHTML.includes('Mon') || getEl('goto-cal-weekdays').innerHTML.includes('Mo') || getEl('goto-cal-weekdays').innerHTML.startsWith('<div') || getEl('goto-cal-weekdays').innerHTML.length > 0);
+  const monFirstIdx = getEl('goto-cal-weekdays').innerHTML.search(/>Mo/i);
+  const sunIdx = getEl('goto-cal-weekdays').innerHTML.search(/>Su/i);
+  assert.ok(monFirstIdx !== -1 && sunIdx !== -1 && monFirstIdx < sunIdx, 'goto weekdays should start with Mon: ' + getEl('goto-cal-weekdays').innerHTML);
+  run("setWeekStart(0);");
+  const sunFirstIdx = getEl('goto-cal-weekdays').innerHTML.search(/>Su/i);
+  const monAfterIdx = getEl('goto-cal-weekdays').innerHTML.search(/>Mo/i);
+  assert.ok(sunFirstIdx !== -1 && monAfterIdx !== -1 && sunFirstIdx < monAfterIdx, 'goto weekdays should start with Sun: ' + getEl('goto-cal-weekdays').innerHTML);
+});
+
+test('v16: custom morning/afternoon/evening hours drive NL parsing and 3 time picker anchors', () => {
+  run("db = defaultData(); db.settings.dayHours = { morning: '07:30', afternoon: '14:15', evening: '19:45' };");
+  assert.strictEqual(p('call tomorrow morning').reminderTimes[0], '07:30');
+  assert.strictEqual(p('had lunch yesterday afternoon').reminderTimes[0], '14:15');
+  assert.strictEqual(p('walk dog tomorrow evening').reminderTimes[0], '19:45');
+  run("setTimeFormat('24h'); renderTimeQuickJumps();");
+  const jumps = getEl('time-quick-jumps').innerHTML;
+  assert.ok(jumps.includes('07:30') && jumps.includes('14:15') && jumps.includes('19:45'), 'expected 3 custom anchors in time-quick-jumps: ' + jumps);
+  assert.strictEqual((jumps.match(/<button/g) || []).length, 3, 'expected exactly 3 anchor buttons');
+  run("setTimeFormat('12h');");
+});
+
+test('v16: lightweight photo markup modal wired to all composers and lightbox', () => {
+  assert.ok(html.includes('id="photo-markup-modal"'), 'missing #photo-markup-modal');
+  assert.ok(html.includes('#c94a4a'), 'missing refined red markup color');
+  assert.ok(html.includes('#3b6fb6'), 'missing refined blue markup color');
+  assert.ok(html.includes('highlighter') || html.includes('244,208,63') || html.includes('244, 208, 63'), 'missing yellow highlighter');
+  assert.ok(html.includes('applyMarkupCrop'), 'missing crop action');
+  assert.ok(html.includes("openPhotoMarkup('scope', 'overlay')"), 'overlay missing Markup button');
+  assert.ok(html.includes("openPhotoMarkup('scope', 'inline')"), 'inline missing Markup button');
+  assert.ok(html.includes("openPhotoMarkup('scope', 'notesfs')"), 'notesfs missing Markup button');
+  assert.ok(html.includes("openPhotoMarkup('scope', 'rowedit')"), 'rowedit missing Markup button');
+  assert.ok(html.includes("openPhotoMarkup('entry', state.lightboxEntryId)"), 'lightbox missing Markup button');
+  const fns = ['setMarkupTool', 'openPhotoMarkup', 'closePhotoMarkup', 'undoMarkupStroke', 'resetMarkup', 'applyMarkupCrop', 'savePhotoMarkup'];
+  for (const fn of fns) {
+    assert.strictEqual(run(`typeof ${fn}`), 'function', `missing function ${fn}`);
+  }
 });
 
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
