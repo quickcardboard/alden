@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
@@ -24,6 +33,16 @@
 
         </activity>
 
+        <activity
+            android:name=".QuickCaptureActivity"
+            android:theme="@style/AppTheme.TransparentOverlay"
+            android:taskAffinity="com.alden.app.overlay"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:exported="false" />
+
         <receiver
             android:name=".AldenWidgetProvider"
             android:label="@string/widget_label"
@@ -31,6 +50,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.alden.app.ACTION_CYCLE_MODE" />
+                <action android:name="com.alden.app.ACTION_NOOP" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

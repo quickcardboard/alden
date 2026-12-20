@@ -753,6 +753,47 @@
     }
     body.is-native-app .feed-scroll { max-height: calc(100dvh - 190px) !important; }
 
+    html:has(body.is-overlay-only),
+    body.is-overlay-only {
+      background: transparent !important;
+      overflow: hidden;
+    }
+    body.is-overlay-only #ql-top-bar,
+    body.is-overlay-only #playground-controls,
+    body.is-overlay-only #pane-app,
+    body.is-overlay-only #home-sim-chrome,
+    body.is-overlay-only #home-sim-dock,
+    body.is-overlay-only #notes-fs-kbd-btn,
+    body.is-overlay-only #notes-fs-kbd-spacer { display: none !important; }
+    body.is-overlay-only #ql-root {
+      max-width: none !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      min-height: 100dvh !important;
+      background: transparent !important;
+    }
+    body.is-overlay-only #pane-home {
+      grid-column: 1 / -1 !important;
+      display: block !important;
+      background: transparent !important;
+    }
+    body.is-overlay-only #home-sim-frame {
+      border: none !important;
+      box-shadow: none !important;
+      background: transparent !important;
+      background-image: none !important;
+      min-height: 100dvh !important;
+      border-radius: 0 !important;
+    }
+    body.is-overlay-only #capture-overlay {
+      position: fixed !important;
+      inset: 0 !important;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      padding-top: max(32px, env(safe-area-inset-top)) !important;
+    }
+
     .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
   </style>
@@ -761,7 +802,7 @@
   <div id="ql-root" data-feel="soft" class="py-2 space-y-3 min-w-0 max-w-5xl mx-auto theme-smooth">
 
     <!-- MINIMAL TOP BAR -->
-    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+    <div id="ql-top-bar" class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
       <div class="flex items-center gap-2">
         <svg class="w-4 h-4 shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ql-accent)"/><path d="M9.5 23.5L16 7.5L22.5 23.5" stroke="#f7f5f0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="8.5" x2="16" y2="23.5" stroke="#f7f5f0" stroke-width="1.2" opacity="0.9"/><line x1="12.2" y1="16.5" x2="19.8" y2="16.5" stroke="#f7f5f0" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.6" fill="#c6834c"/></svg>
         <span class="font-semibold text-sm tracking-tight">Alden</span>
@@ -787,9 +828,9 @@
 
       <!-- LEFT: SIMULATED HOME SCREEN (WIDGET + TRANSPARENT OVERLAY) -->
       <div id="pane-home" class="md:col-span-5 min-w-0">
-        <div class="relative ql-card-radius border border-[var(--border)] ql-wallpaper overflow-hidden shadow-sm theme-smooth min-h-[450px] flex flex-col justify-between">
+        <div id="home-sim-frame" class="relative ql-card-radius border border-[var(--border)] ql-wallpaper overflow-hidden shadow-sm theme-smooth min-h-[450px] flex flex-col justify-between">
 
-          <div>
+          <div id="home-sim-chrome">
             <!-- Status Bar -->
             <div class="flex items-center justify-between px-4 pt-3 pb-2 text-xs text-[var(--muted-foreground)] select-none">
               <span id="phone-clock" class="font-mono font-medium text-[var(--foreground)]">9:41</span>
@@ -893,7 +934,7 @@
           </div>
 
           <!-- Minimal Dock -->
-          <div class="grid grid-cols-4 gap-2 pb-4 pt-3 px-5 opacity-70 select-none">
+          <div id="home-sim-dock" class="grid grid-cols-4 gap-2 pb-4 pt-3 px-5 opacity-70 select-none">
             <div class="flex justify-center"><div class="w-9 h-9 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center text-[var(--muted-foreground)]"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div></div>
             <div class="flex justify-center"><div class="w-9 h-9 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center text-[var(--muted-foreground)]"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div></div>
             <div class="flex justify-center"><div class="w-9 h-9 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center text-[var(--muted-foreground)]"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg></div></div>
@@ -2151,6 +2192,7 @@
       lightboxEntryId: null,
       hiddenAt: 0,
       lockScreenPurpose: 'unlock',
+      isOverlayOnly: false,
       markup: { mode: null, target: null, tool: 'red', strokes: [], drawing: false, cropStart: null, cropRect: null, origSrc: null, imgObj: null }
     };
 
@@ -2220,11 +2262,49 @@
       } catch (e) {}
     }
 
+    function finishNativeOverlayIfNeeded() {
+      if (!state.isOverlayOnly) return;
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+        if (plugin && typeof plugin.finishOverlay === 'function') {
+          plugin.finishOverlay();
+        }
+      } catch (e) {}
+    }
+
     function handleWidgetLaunchAction(detail) {
       if (!detail || !detail.action) return;
       const action = detail.action;
+      if (isNativeApp()) {
+        db = loadDB();
+      }
+      if (detail.overlayOnly) {
+        state.isOverlayOnly = true;
+        document.body.classList.remove('is-native-app');
+        document.body.classList.add('is-overlay-only');
+        if (action === 'edit' && detail.entryId) {
+          openOverlayForEdit(detail.entryId);
+          return;
+        }
+        if (action === 'camera') {
+          const camMode = detail.mode === 'auto' ? 'log' : (['log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'log');
+          openOverlay(camMode);
+          setTimeout(() => { if (typeof openPhotoPicker === 'function') openPhotoPicker(camMode === 'notes' ? 'notesfs' : 'overlay'); }, 150);
+          return;
+        }
+        if (action === 'voice') {
+          const vMode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
+          openOverlay(vMode);
+          setTimeout(() => { if (typeof startVoiceCapture === 'function') startVoiceCapture(vMode === 'notes' ? 'notesfs' : 'overlay'); }, 150);
+          return;
+        }
+        const capMode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
+        openOverlay(capMode);
+        return;
+      }
       if (action === 'app') {
         setAppTab('timeline');
+        renderAll();
         return;
       }
       if (action === 'edit' && detail.entryId) {
@@ -5057,6 +5137,7 @@
       state.notesFsPhoto = null;
       const modal = document.getElementById('notes-fullscreen-modal');
       if (modal) modal.classList.remove('is-open');
+      finishNativeOverlayIfNeeded();
     }
 
     function toggleNotesFsKeyboard() {
@@ -5172,6 +5253,7 @@
       state.overlayEditId = null;
       stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
       const ov = document.getElementById('capture-overlay'); ov.classList.remove('is-open'); ov.style.paddingBottom = '';
+      finishNativeOverlayIfNeeded();
     }
 
     function toggleInlineComposer() {
@@ -5340,7 +5422,39 @@
       }
     }
 
-    function openPhotoPicker(scope) { state.photoTarget = scope; document.getElementById('camera-file-input').click(); }
+    function openPhotoPicker(scope) {
+      state.photoTarget = scope;
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+      if (plugin && typeof plugin.capturePhoto === 'function') {
+        plugin.capturePhoto().then(res => {
+          if (!res || !res.dataUrl) {
+            if (res && res.error === 'unavailable') showToast('Camera unavailable on this device');
+            return;
+          }
+          if (scope === 'notesfs') {
+            state.notesFsPhoto = res.dataUrl;
+            const img = document.getElementById('notes-fs-photo-img');
+            const lbl = document.getElementById('notes-fs-photo-label');
+            const prev = document.getElementById('notes-fs-photo-preview');
+            if (img) img.src = res.dataUrl;
+            if (lbl) lbl.textContent = 'Photo attached';
+            if (prev) prev.classList.remove('hidden');
+          } else if (state.composers[scope]) {
+            state.composers[scope].photo = res.dataUrl;
+            const img = document.getElementById(`${scope}-photo-img`);
+            const lbl = document.getElementById(`${scope}-photo-label`);
+            const prev = document.getElementById(`${scope}-photo-preview`);
+            if (img) img.src = res.dataUrl;
+            if (lbl) lbl.textContent = 'Photo attached';
+            if (prev) prev.classList.remove('hidden');
+          }
+        }).catch(() => {
+          showToast('Could not open camera');
+        });
+        return;
+      }
+      document.getElementById('camera-file-input').click();
+    }
 
     function handlePhotoFile(e) {
       const file = e.target.files && e.target.files[0];
@@ -5495,11 +5609,30 @@
     function startVoiceCapture(target) {
       state.isRecording = true; state.recordingTarget = target;
       if (target === 'widget') {
-        document.getElementById('widget-voice-pill').classList.remove('hidden');
-        document.getElementById('widget-voice-transcript').textContent = 'Listening...';
+        document.getElementById('widget-voice-pill')?.classList.remove('hidden');
+        const tr = document.getElementById('widget-voice-transcript');
+        if (tr) tr.textContent = 'Listening...';
       } else {
-        document.getElementById(`${target}-mic-label`).textContent = 'Listening...';
-        document.getElementById(`${target}-mic-btn`).style.borderColor = 'var(--ql-accent)';
+        const lbl = document.getElementById(`${target}-mic-label`);
+        const btn = document.getElementById(`${target}-mic-btn`);
+        if (lbl) lbl.textContent = 'Listening...';
+        if (btn) btn.style.borderColor = 'var(--ql-accent)';
+      }
+
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+      if (plugin && typeof plugin.startNativeDictation === 'function') {
+        plugin.startNativeDictation().then(res => {
+          if (res && res.text && res.text.trim()) {
+            finishVoiceCapture(target, res.text.trim());
+          } else {
+            stopVoiceCapture(true);
+            if (res && res.error === 'unavailable') showToast('Voice dictation unavailable on this device');
+          }
+        }).catch(() => {
+          stopVoiceCapture(true);
+          showToast('Voice dictation unavailable on this device');
+        });
+        return;
       }
 
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -5515,8 +5648,16 @@
               else interim += event.results[i][0].transcript;
             }
             const combined = (finalTranscript + interim).trim();
-            if (target === 'widget') document.getElementById('widget-voice-transcript').textContent = combined || 'Listening...';
-            else { document.getElementById(`${target}-input`).value = combined; updateComposerLive(target); }
+            if (target === 'widget') {
+              const tr = document.getElementById('widget-voice-transcript');
+              if (tr) tr.textContent = combined || 'Listening...';
+            } else if (target === 'notesfs') {
+              const ta = document.getElementById('notes-fs-textarea');
+              if (ta) ta.value = combined;
+            } else {
+              const inp = document.getElementById(`${target}-input`);
+              if (inp) { inp.value = combined; updateComposerLive(target); }
+            }
           };
           rec.onerror = () => {
             if (!finalTranscript) {
@@ -5577,24 +5718,36 @@
         db.entries.unshift(entry);
         saveDB(); renderAll();
         showToast(`Voice saved → ${parsed.isFuture ? 'Upcoming ' : ''}${MODE_LABELS[parsed.type]}`);
+      } else if (target === 'notesfs') {
+        const ta = document.getElementById('notes-fs-textarea');
+        if (ta) {
+          ta.value = ta.value.trim() ? `${ta.value.trim()} ${transcript}` : transcript;
+          ta.focus();
+        }
       } else if (target !== 'widget') {
-        document.getElementById(`${target}-input`).value = transcript;
-        updateComposerLive(target);
+        const inp = document.getElementById(`${target}-input`);
+        if (inp) {
+          inp.value = inp.value.trim() ? `${inp.value.trim()} ${transcript}` : transcript;
+          updateComposerLive(target);
+          inp.focus();
+        }
       }
     }
 
     function stopVoiceCapture(silent = false) {
       const target = state.recordingTarget;
       const currentText = target === 'widget'
-        ? document.getElementById('widget-voice-transcript').textContent.replace(/^"|"$|Listening\.\.\./g, '').trim()
+        ? (document.getElementById('widget-voice-transcript')?.textContent || '').replace(/^"|"$|Listening\.\.\./g, '').trim()
         : '';
       state.isRecording = false; state.recordingTarget = null;
       clearInterval(state.simTimer); state.simTimer = null;
       if (state.recognition) { try { state.recognition.abort(); } catch (e) {} state.recognition = null; }
-      document.getElementById('widget-voice-pill').classList.add('hidden');
-      ['overlay', 'inline'].forEach(s => {
-        document.getElementById(`${s}-mic-label`).textContent = 'Dictate';
-        document.getElementById(`${s}-mic-btn`).style.borderColor = 'var(--card-border)';
+      document.getElementById('widget-voice-pill')?.classList.add('hidden');
+      ['overlay', 'inline', 'rowedit'].forEach(s => {
+        const lbl = document.getElementById(`${s}-mic-label`);
+        const btn = document.getElementById(`${s}-mic-btn`);
+        if (lbl) lbl.textContent = 'Dictate';
+        if (btn) btn.style.borderColor = 'var(--card-border)';
       });
       if (!silent && target === 'widget' && currentText) finishVoiceCapture('widget', currentText);
     }
@@ -8004,8 +8157,15 @@
       } catch (e) {}
     }
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) state.hiddenAt = Date.now();
-      else if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
+      if (document.hidden) {
+        state.hiddenAt = Date.now();
+      } else {
+        if (isNativeApp() && !state.isOverlayOnly) {
+          db = loadDB();
+          renderAll();
+        }
+        if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
+      }
     });
     applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
     applyFontScale(db.settings.fontScale || 'md');

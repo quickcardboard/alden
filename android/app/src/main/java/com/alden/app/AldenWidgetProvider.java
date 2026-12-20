@@ -19,13 +19,19 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_ENTRIES = "entries_json";
     public static final String KEY_MODE = "widget_mode";
     public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
+    public static final String ACTION_NOOP = "com.alden.app.ACTION_NOOP";
 
     private static final String[] MODES = new String[] { "auto", "log", "notes", "todo" };
 
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (intent != null && ACTION_CYCLE_MODE.equals(intent.getAction())) {
+        if (intent == null || intent.getAction() == null) return;
+        String action = intent.getAction();
+        if (ACTION_NOOP.equals(action)) {
+            return;
+        }
+        if (ACTION_CYCLE_MODE.equals(action)) {
             SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             String current = prefs.getString(KEY_MODE, "auto");
             int idx = 0;
@@ -81,12 +87,13 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         return "Quick capture...";
     }
 
-    private static PendingIntent makeLaunchPendingIntent(
+    private static PendingIntent makeActivityPendingIntent(
             Context context,
+            Class<?> targetActivity,
             int requestCode,
             String action,
             String mode) {
-        Intent intent = new Intent(context, MainActivity.class);
+        Intent intent = new Intent(context, targetActivity);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.putExtra("alden_action", action);
         intent.putExtra("alden_mode", mode);
@@ -110,31 +117,37 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         boolean compact = minHeight > 0 && minHeight < 95;
         views.setViewVisibility(R.id.widget_list_container, compact ? View.GONE : View.VISIBLE);
 
-        // Open App button
+        // Open App button -> MainActivity
         views.setOnClickPendingIntent(
                 R.id.widget_open_app,
-                makeLaunchPendingIntent(context, 100, "app", mode));
+                makeActivityPendingIntent(context, MainActivity.class, 100, "app", mode));
 
-        // Mode pill cycles Auto -> Log -> Notes -> To-Do
-        Intent cycleIntent = new Intent(context, AldenWidgetProvider.class);
-        cycleIntent.setAction(ACTION_CYCLE_MODE);
+        // Mode pill cycles Auto -> Log -> Notes -> To-Do right on the home screen
         int immFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             immFlags |= PendingIntent.FLAG_IMMUTABLE;
         }
+        Intent cycleIntent = new Intent(context, AldenWidgetProvider.class);
+        cycleIntent.setAction(ACTION_CYCLE_MODE);
         PendingIntent cyclePi = PendingIntent.getBroadcast(context, 101, cycleIntent, immFlags);
         views.setOnClickPendingIntent(R.id.widget_mode_pill, cyclePi);
 
-        // Input trigger, Camera, and Voice actions
+        // Input trigger, Camera, and Voice -> transparent QuickCaptureActivity floating over home screen
         views.setOnClickPendingIntent(
                 R.id.widget_input_trigger,
-                makeLaunchPendingIntent(context, 102, "capture", mode));
+                makeActivityPendingIntent(context, QuickCaptureActivity.class, 102, "capture", mode));
         views.setOnClickPendingIntent(
                 R.id.widget_cam_btn,
-                makeLaunchPendingIntent(context, 103, "camera", mode));
+                makeActivityPendingIntent(context, QuickCaptureActivity.class, 103, "camera", mode));
         views.setOnClickPendingIntent(
                 R.id.widget_mic_btn,
-                makeLaunchPendingIntent(context, 104, "voice", mode));
+                makeActivityPendingIntent(context, QuickCaptureActivity.class, 104, "voice", mode));
+
+        // Empty list area explicitly does nothing (prevents launchers from falling back to opening MainActivity)
+        Intent noopIntent = new Intent(context, AldenWidgetProvider.class);
+        noopIntent.setAction(ACTION_NOOP);
+        PendingIntent noopPi = PendingIntent.getBroadcast(context, 106, noopIntent, immFlags);
+        views.setOnClickPendingIntent(R.id.widget_empty, noopPi);
 
         // Scrollable RemoteViewsService list adapter
         Intent svcIntent = new Intent(context, AldenWidgetService.class);
@@ -143,8 +156,8 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setRemoteAdapter(R.id.widget_list, svcIntent);
         views.setEmptyView(R.id.widget_list, R.id.widget_empty);
 
-        // Explicit mutable PendingIntentTemplate for list item fillInIntents (Android 12–15)
-        Intent templateIntent = new Intent(context, MainActivity.class);
+        // Explicit mutable PendingIntentTemplate for list item fillInIntents -> QuickCaptureActivity
+        Intent templateIntent = new Intent(context, QuickCaptureActivity.class);
         templateIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         int tplFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

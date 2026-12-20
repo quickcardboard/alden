@@ -36,7 +36,7 @@ public class MainActivity extends BridgeActivity {
         intent.removeExtra("alden_mode");
         intent.removeExtra("alden_entry_id");
 
-        AldenWidgetPlugin.setPendingLaunch(action, mode, entryId);
+        AldenWidgetPlugin.setPendingLaunch(action, mode, entryId, false);
 
         if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {
             try {

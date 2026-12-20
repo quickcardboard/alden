@@ -1654,6 +1654,76 @@ test('v17.2: syncNativeWidget and handleWidgetLaunchAction wire capture mode cle
   assert.strictEqual(run('state.composers.inline.mode'), 'todo', 'inline composer mode should match widget mode');
 });
 
+// ---------- J. v17.3 Transparent QuickCaptureActivity, Native Camera & Speech Tests ----------
+test('v17.3: QuickCaptureActivity, transparent theme, queries, and ACTION_NOOP registered', () => {
+  const root = path.join(__dirname, '..');
+  const qca = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/QuickCaptureActivity.java'), 'utf8');
+  assert.ok(qca.includes('registerPlugin(AldenWidgetPlugin.class)'), 'QuickCaptureActivity must register AldenWidgetPlugin');
+  assert.ok(qca.includes('Color.TRANSPARENT'), 'QuickCaptureActivity WebView must be transparent');
+  assert.ok(qca.includes('setPendingLaunch(action, mode, entryId, true)'), 'QuickCaptureActivity must pass overlayOnly=true');
+
+  const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.ok(manifest.includes('android:name=".QuickCaptureActivity"'), 'manifest missing QuickCaptureActivity');
+  assert.ok(manifest.includes('@style/AppTheme.TransparentOverlay'), 'missing TransparentOverlay theme');
+  assert.ok(manifest.includes('android:excludeFromRecents="true"'), 'QuickCaptureActivity should be excluded from recents');
+  assert.ok(manifest.includes('android.media.action.IMAGE_CAPTURE'), 'manifest missing IMAGE_CAPTURE query');
+  assert.ok(manifest.includes('android.speech.action.RECOGNIZE_SPEECH'), 'manifest missing RECOGNIZE_SPEECH query');
+  assert.ok(manifest.includes('com.alden.app.ACTION_NOOP'), 'manifest missing ACTION_NOOP');
+  assert.ok(!manifest.includes('android.permission.CAMERA'), 'should delegate camera intent without requesting CAMERA permission');
+
+  const provider = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java'), 'utf8');
+  assert.ok(provider.includes('R.id.widget_open_app,\n                makeActivityPendingIntent(context, MainActivity.class'), 'Open App should launch MainActivity');
+  assert.ok(provider.includes('R.id.widget_input_trigger,\n                makeActivityPendingIntent(context, QuickCaptureActivity.class'), 'Input trigger should launch QuickCaptureActivity');
+  assert.ok(provider.includes('R.id.widget_cam_btn,\n                makeActivityPendingIntent(context, QuickCaptureActivity.class'), 'Camera button should launch QuickCaptureActivity');
+  assert.ok(provider.includes('R.id.widget_mic_btn,\n                makeActivityPendingIntent(context, QuickCaptureActivity.class'), 'Mic button should launch QuickCaptureActivity');
+  assert.ok(provider.includes('ACTION_NOOP') && provider.includes('R.id.widget_empty'), 'widget_empty must bind to ACTION_NOOP');
+
+  const plugin = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
+  for (const m of ['syncWidgetData', 'consumePendingLaunch', 'finishOverlay', 'startNativeDictation', 'capturePhoto']) {
+    assert.ok(plugin.includes(`public void ${m}(`), `AldenWidgetPlugin missing method ${m}`);
+  }
+  const styles = fs.readFileSync(path.join(root, 'android/app/src/main/res/values/styles.xml'), 'utf8');
+  assert.ok(styles.includes('AppTheme.TransparentOverlay') && styles.includes('windowIsTranslucent'), 'styles.xml missing translucent overlay theme');
+});
+
+test('v17.3: overlayOnly launch opens #capture-overlay and closeOverlay finishes native overlay', () => {
+  let finished = 0;
+  let camCalls = 0;
+  let micCalls = 0;
+  mockWindow.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      AldenWidget: {
+        syncWidgetData: () => {},
+        finishOverlay: () => { finished++; },
+        capturePhoto: () => { camCalls++; return Promise.resolve({ dataUrl: 'data:image/jpeg;base64,AAA' }); },
+        startNativeDictation: () => { micCalls++; return Promise.resolve({ text: 'Walk dog tomorrow at 6pm' }); },
+      }
+    }
+  };
+  try {
+    run("db = defaultData(); handleWidgetLaunchAction({ action: 'capture', mode: 'todo', overlayOnly: true });");
+    assert.strictEqual(run('state.isOverlayOnly'), true);
+    assert.ok(document.body.classList.contains('is-overlay-only'), 'body should have is-overlay-only class');
+    assert.ok(getEl('capture-overlay').classList.contains('is-open'), '#capture-overlay should open');
+    assert.strictEqual(run('state.composers.overlay.mode'), 'todo');
+
+    run("openPhotoPicker('overlay');");
+    assert.strictEqual(camCalls, 1, 'openPhotoPicker should invoke native capturePhoto()');
+
+    run("startVoiceCapture('overlay');");
+    assert.strictEqual(micCalls, 1, 'startVoiceCapture should invoke native startNativeDictation()');
+
+    run('closeOverlay();');
+    assert.strictEqual(finished, 1, 'closeOverlay should call finishOverlay() in overlay-only mode');
+    assert.ok(!getEl('capture-overlay').classList.contains('is-open'));
+
+    run("state.isOverlayOnly = false; document.body.classList.remove('is-overlay-only');");
+  } finally {
+    delete mockWindow.Capacitor;
+  }
+});
+
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
 if (failures.length) {
   console.log('\nFAILURES:');

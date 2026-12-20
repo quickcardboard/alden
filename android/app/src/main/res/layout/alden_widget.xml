@@ -101,7 +101,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:text="Tap above to capture your first entry"
+            android:text="No entries yet"
             android:textColor="@color/widget_muted"
             android:textSize="12sp" />
     </LinearLayout>
