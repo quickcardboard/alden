@@ -1,22 +1,30 @@
-# QuickLog (Journal MVP)
+# Alden
 
-A minimal, privacy-first, local-only daily logging, notes, and to-do organizer prototype (**v13**).
+A minimal, privacy-first, local-only personal organizer (daily logs, notes, and to-dos) packaged for web and Android via Capacitor (**v15**).
 
 ## Key Features
-- **Widget-first capture + transparent overlay:** Resizable `4×1` to `4×4` widget with single morphing pill (`Auto`, `Log`, `Notes`, `To-Do`), voice dictation, camera/photo attach, and double-tap entry editing in the overlay.
-- **Continuous vertical timeline rail:** Opens directly at the `TODAY` divider with future dated To-Dos above, pinned non-dated To-Dos below (configurable separately for Timeline and Widget via steppers), and past dated entries scrolling chronologically below.
-- **Natural-language date, time & recurrence parser:** Supports colonless/24-hour/dot/spoken times (`from 2pm until 330`, `1400-1530`, `2.30pm`, `half past 3`, `midday`), date ranges (`from Jan 15 to Feb 10`), multi-day monthly/weekly rules (`10th and 19th of every month`, `every tue and thur`, `every first monday`), exclusions (`every weekday except friday`), holiday offsets, durations, hashtags, and title stripping.
-- **Fast custom pickers:** Idea C hold-and-glide 2D calendar (`-1 month` left rail, `+5 months` right rail), preset-triggered GPU-smoothed time drum wheel, matching year drum in the full-screen scrollable Calendar summary view, and matching drum wheel for the morning reminder time in Settings.
+- **Widget-first capture + transparent overlay:** Resizable `4×1` to `4×4` widget with open-app shortcut, single morphing pill (`Auto`, `Log`, `Notes`, `To-Do`), scrollable **Today & Yesterday** feed with thin divider under pinned non-dated To-Dos, voice dictation, camera/photo attach, and keyboard-safe overlay editing.
+- **Continuous vertical timeline & To-Do view:** Both Timeline and To-Do default to the `TODAY` divider (scroll up for Upcoming), include search + `Today` jump bar, support **Auto-roll missed to-dos to today** with soft overdue highlight, and ensure **Clear archive** only clears the visual archive list without deleting log/history entries.
+- **Natural-language date, time & recurrence parser:** Supports colonless/24-hour/dot/spoken times (`from 2pm until 330`, `1400-1530`, `2.30pm`, `half past 3`, `midday`), date ranges, multi-day monthly/weekly rules (`10th and 19th of every month`, `every tue and thur`, `every first monday`), exclusions, holiday offsets, durations, hashtags, and title stripping.
+- **Fast custom pickers:** Idea C hold-and-glide 2D calendar (`-1 month` / `+5 months`), preset-triggered GPU-smoothed time drum wheel, 9:00 AM-anchored drag morning reminder picker in Settings, and year drum in the full-screen scrollable Calendar summary view.
 - **Inline editing & full-screen Notes:** Double-tap Logs/To-Dos to edit inline with the same composer controls as `+ New`; creating or editing Notes opens a full-screen editor with formatting helpers and a keyboard visibility toggle.
-- **Local-only privacy & export:** Everything lives in `localStorage` with zero accounts or servers, direct per-day local Markdown folder backup (`Back up now`), JSON/CSV/Markdown export, and optional Google Calendar links (clickable accent dates appear only for synced entries; archived future To-Dos move to today instead of being deleted).
-- **Customizable themes & microanimations:** Accent color themes, custom hex picker, `Corners: Soft` / `Corners: Sharp` toggle, and spring transitions.
+- **Local-only privacy, backup & restore:** Everything stays on-device with zero accounts or servers, direct per-day local Markdown folder backup (`Back up now` + `_alden_backup.json`), **`Restore backup`** (folder or `.json`/`.md` files, backward-compatible with legacy QuickLog backups), JSON/CSV/Markdown export, and optional Google Calendar links (clickable accent dates appear only for synced entries).
+- **Customizable themes & gestures:** Accent themes, custom hex picker, `Corners: Soft` / `Corners: Sharp` toggle, pinned To-Do steppers (no free typing), and swipe gesture toggle + instructions in Settings.
 
-## Usage
-Open `index.html` directly in any modern browser. No build step or backend is required.
+## Web Usage
+Open `index.html` directly in any modern browser.
 
 ## Tests
-Requires Node.js 18+.
-
 ```bash
-node tests/test_v13.js
+npm test
 ```
+
+## Android APK (Capacitor + GitHub Actions)
+Every push to `main` runs `.github/workflows/build-apk.yml`, which executes the test suite, syncs `www/` into `android/`, builds the debug APK, and uploads **`alden-debug-apk`** as a downloadable workflow artifact under the **Actions** tab on GitHub.
+
+To build locally (requires Node 22, Java 21, and Android SDK):
+```bash
+npm install
+npm run build:apk
+```
+Output: `android/app/build/outputs/apk/debug/app-debug.apk`.

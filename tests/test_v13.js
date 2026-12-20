@@ -512,8 +512,8 @@ for (const fn of requiredFns) {
   });
 }
 
-test('STORAGE_KEY is quicklog_mvp_v13', () => {
-  assert.strictEqual(run('STORAGE_KEY'), 'quicklog_mvp_v13');
+test('STORAGE_KEY is alden_mvp_v15', () => {
+  assert.strictEqual(run('STORAGE_KEY'), 'alden_mvp_v15');
 });
 
 test('defaultData() v12 settings & 5 undated active To-Dos & zero future logs', () => {
@@ -820,16 +820,95 @@ test('v13: stepPinnedTodos clamps timeline 0..10 and widget 0..6', () => {
   assert.strictEqual(run('db.settings.widgetUndatedCount'), 0);
 });
 
-test('v13: settings morning time drum picker opens and updates morningTodoTime', () => {
+test('v13.1: settings morning time picker anchors to 9am, drags to scroll, auto-closes on release', () => {
   assert.ok(html.includes('id="settings-time-drum-pop"'), 'missing settings time drum popover');
-  assert.ok(html.includes('id="setting-morning-time-btn"'), 'missing settings time drum button');
-  run('db = defaultData(); db.settings.morningTodoTime = "08:00"; openSettingsTimeDrum();');
-  assert.ok(getEl('settings-time-drum-pop').classList.contains('is-open'));
-  run('scrollSettingsTimeDrumTo(570, false);'); // 9:30 AM
-  assert.strictEqual(run('db.settings.morningTodoTime'), '09:30');
-  assert.strictEqual(getEl('setting-morning-time-label').textContent, '9:30 AM');
-  run('closeAllFloatingPopovers();');
-  assert.ok(!getEl('settings-time-drum-pop').classList.contains('is-open'));
+  assert.ok(html.includes('onpointerdown="onSettingsMorningTimeDown(event)"'), 'button should use onpointerdown');
+  assert.ok(!html.includes('onclick="closeSettingsTimeDrum()"'), 'Done button should be removed from settings drum');
+  const listeners = {};
+  const origAdd = mockWindow.addEventListener;
+  const origRem = mockWindow.removeEventListener;
+  const origTO = ctx.setTimeout;
+  mockWindow.addEventListener = (ev, fn) => { listeners[ev] = fn; };
+  mockWindow.removeEventListener = (ev) => { delete listeners[ev]; };
+  ctx.setTimeout = (fn) => { fn(); return 0; };
+  try {
+    run('db = defaultData(); db.settings.morningTodoTime = "07:00";');
+    run('onSettingsMorningTimeDown({ preventDefault(){}, stopPropagation(){}, clientY: 100 });');
+    assert.ok(getEl('settings-time-drum-pop').classList.contains('is-open'), 'drum should open on press');
+    assert.strictEqual(run('db.settings.morningTodoTime'), '09:00', 'should anchor to 9:00 AM');
+    assert.strictEqual(getEl('setting-morning-time-label').textContent, '9:00 AM');
+    // Drag down 36px (+2 steps = +60 min => 10:00 AM)
+    assert.ok(listeners.pointermove, 'pointermove listener missing');
+    listeners.pointermove({ clientY: 136 });
+    assert.strictEqual(run('db.settings.morningTodoTime'), '10:00', 'drag down should advance to 10:00 AM');
+    assert.strictEqual(getEl('setting-morning-time-label').textContent, '10:00 AM');
+    // Drag up 54px from start (-3 steps = -90 min => 7:30 AM)
+    listeners.pointermove({ clientY: 46 });
+    assert.strictEqual(run('db.settings.morningTodoTime'), '07:30', 'drag up should move to 7:30 AM');
+    // Release closes automatically
+    listeners.pointerup();
+    assert.ok(!getEl('settings-time-drum-pop').classList.contains('is-open'), 'drum should auto-close on release');
+  } finally {
+    mockWindow.addEventListener = origAdd;
+    mockWindow.removeEventListener = origRem;
+    ctx.setTimeout = origTO;
+  }
+});
+
+test('v13.1: gesturesEnabled toggle, settings instructions, and footer hint removed', () => {
+  const d = run('defaultData()');
+  assert.strictEqual(d.settings.gesturesEnabled, true);
+  assert.ok(html.includes('id="setting-gestures-enabled"'), 'missing gestures checkbox');
+  assert.ok(html.includes('Swipe → right on a to-do to complete'), 'gesture instructions should be in Settings');
+  assert.ok(!html.includes('id="app-footer-hint"'), 'footer swipe hint should be removed');
+  let added = 0;
+  const fakeEl = { addEventListener: () => { added++; }, classList: { add(){}, remove(){} }, style: {} };
+  run('db = defaultData(); db.settings.gesturesEnabled = true;');
+  ctx.__fakeEl = fakeEl;
+  run('attachSwipe(__fakeEl, "x", true);');
+  assert.ok(added > 0, 'attachSwipe should attach listeners when enabled');
+  added = 0;
+  run('db.settings.gesturesEnabled = false;');
+  run('attachSwipe(__fakeEl, "x", true);');
+  assert.strictEqual(added, 0, 'attachSwipe must skip listeners when gestures disabled');
+  run('renderTodos();');
+  assert.strictEqual(getEl('todo-swipe-hint').textContent, 'Tap circle to archive.');
+});
+
+test('v13.1: restore backup UI, markdown round-trip, and JSON restore', () => {
+  assert.ok(html.includes('Restore backup'), 'missing Restore backup button');
+  assert.ok(html.includes('id="restore-backup-input"'), 'missing restore file input');
+  assert.strictEqual(run('typeof restoreFromBackup'), 'function');
+  assert.strictEqual(run('typeof handleRestoreBackupFiles'), 'function');
+  assert.strictEqual(run('typeof parseMarkdownBackup'), 'function');
+  assert.strictEqual(run('typeof applyRestoredBackupData'), 'function');
+
+  // Markdown round-trip
+  run('db = defaultData();');
+  const origCount = run('db.entries.length');
+  const files = run('groupEntriesByDayMarkdown()');
+  const combined = Object.values(files).join('\n---\n\n');
+  const parsedMd = run('parseMarkdownBackup(' + JSON.stringify(combined) + ')');
+  assert.strictEqual(parsedMd.length, origCount, 'expected ' + origCount + ' parsed md entries, got ' + parsedMd.length);
+
+  // JSON full backup restore (settings + entries)
+  const payload = {
+    version: 13,
+    settings: { timelineUndatedCount: 5, gesturesEnabled: false, morningTodoTime: '07:30' },
+    entries: [
+      { id: 'r1', type: 'log', text: 'Restored log #test', timestamp: new Date().toISOString(), hasTime: true },
+      { id: 'r2', type: 'todo', text: 'Restored task', timestamp: new Date(Date.now() + 86400000).toISOString(), hasTime: false, isFuture: true },
+      { id: 'r3', type: 'notes', text: 'Line 1\nLine 2', timestamp: new Date().toISOString(), hasTime: true }
+    ]
+  };
+  ctx.__restorePayload = payload;
+  const ok = run('applyRestoredBackupData(__restorePayload)');
+  assert.strictEqual(ok, true);
+  assert.strictEqual(run('db.entries.length'), 3);
+  assert.strictEqual(run('db.settings.timelineUndatedCount'), 5);
+  assert.strictEqual(run('db.settings.gesturesEnabled'), false);
+  assert.strictEqual(run('db.settings.morningTodoTime'), '07:30');
+  assert.strictEqual(run('applyRestoredBackupData({ entries: [] })'), false, 'empty backup should return false');
 });
 
 test('v13: double-tap widget row opens overlay edit & saves in place without duplicating', () => {
@@ -893,6 +972,174 @@ test('v13: scrollToToday aligns TODAY line at top & onRailScroll toggles pill', 
   sc.scrollTop = 180;
   run('onRailScroll();');
   assert.ok(getEl('scroll-today-pill').classList.contains('hidden'), 'Today pill should hide when at TODAY line');
+});
+
+
+test('v13.2: widget open-app icon button sits to the left of Auto pill', () => {
+  const openIdx = html.indexOf('id="widget-open-app-btn"');
+  const pillIdx = html.indexOf('id="widget-mode-pill"');
+  assert.ok(openIdx > 0 && pillIdx > openIdx, 'open-app button must appear before #widget-mode-pill');
+  assert.ok(html.slice(openIdx - 40, openIdx + 120).includes("setMobilePane('app')"), 'open-app button must open the app');
+});
+
+test('v13.2: compact widget undated To-Dos omit To-Do stamp text', () => {
+  run('db = defaultData();');
+  const u = run("db.entries.find(e => e.type === 'todo' && e.isDated === false)");
+  const rowHtml = run('renderRailRow(' + JSON.stringify(u) + ', 0, 1, { compact: true, isFuture: false })');
+  assert.ok(!rowHtml.includes('>To-Do<'), 'compact undated todo must not display To-Do stamp');
+});
+
+test('v13.2: widget renders thin divider between pinned To-Dos & log, scrollable Today + Yesterday', () => {
+  assert.ok(html.includes('overflow-y: auto;'), '#widget-list-viewport should scroll vertically');
+  run("db = defaultData(); db.settings.widgetRows = 2; db.settings.widgetUndatedCount = 2; state.activeWidgetTab = 'auto'; renderWidgetTimeline();");
+  const wHtml = getEl('widget-timeline-list').innerHTML;
+  assert.ok(wHtml.includes('data-widget-pinned-divider="1"'), 'missing thin divider between pinned To-Dos and dated entries');
+  assert.ok(wHtml.includes('Yesterday'), 'widget should include Yesterday section header');
+  // Verify widgetRows=2 does NOT truncate today+yesterday entries to just 2 items
+  const rowCount = (wHtml.match(/openOverlayForEdit\(/g) || []).length;
+  assert.ok(rowCount > 2, 'widget should render all pinned + today + yesterday rows for scrolling, got ' + rowCount);
+  // Ensure entries from 5 days ago are NOT included
+  const oldEntry = run("db.entries.find(e => e.id === 'd6a')");
+  if (oldEntry) assert.ok(!wHtml.includes(oldEntry.text.slice(0, 15)), 'older entries (>yesterday) must not appear in widget');
+});
+
+test('v13.2: overlay sheet is top-anchored above keyboard & ensureEditBoxVisible exists', () => {
+  const ovIdx = html.indexOf('id="capture-overlay"');
+  const ovBlock = html.slice(ovIdx, ovIdx + 500);
+  assert.ok(ovBlock.includes('justify-start'), '#capture-overlay should anchor sheet toward top above keyboard');
+  assert.ok(ovBlock.indexOf('id="overlay-sheet"') !== -1, '#overlay-sheet should come first inside #capture-overlay');
+  assert.strictEqual(run('typeof ensureEditBoxVisible'), 'function');
+  assert.ok(html.includes('#todo-scroll-container.is-editing-pad'), 'missing keyboard-safe padding for To-Do inline editing');
+});
+
+
+test('v14: autoRollMissedTodos setting defaults ON, CSS tokens & checkbox exist', () => {
+  const d = run('defaultData()');
+  assert.strictEqual(d.settings.autoRollMissedTodos, true);
+  assert.ok(html.includes('--ql-overdue:'), 'missing --ql-overdue token');
+  assert.ok(html.includes('.overdue-row'), 'missing .overdue-row style');
+  assert.ok(html.includes('id="setting-autoroll-missed"'), 'missing #setting-autoroll-missed checkbox');
+  const overdueTodos = d.entries.filter(e => e.id === 'm1' || e.id === 'm2');
+  assert.strictEqual(overdueTodos.length, 2, 'demo should include 2 missed past to-dos');
+});
+
+test('v14: isOverdueTodo distinguishes missed dated todos vs undated, archived, future, logs', () => {
+  run('db = defaultData();');
+  assert.strictEqual(run("isOverdueTodo(db.entries.find(e => e.id === 'm1'))"), true);
+  assert.strictEqual(run("isOverdueTodo(db.entries.find(e => e.id === 'm2'))"), true);
+  assert.strictEqual(run("isOverdueTodo(db.entries.find(e => e.id === 'u1'))"), false, 'undated todo not overdue');
+  assert.strictEqual(run("isOverdueTodo(db.entries.find(e => e.id === 'y4'))"), false, 'archived todo not overdue');
+  assert.strictEqual(run("isOverdueTodo(db.entries.find(e => e.id === 'f1'))"), false, 'future todo not overdue');
+  assert.strictEqual(run("isOverdueTodo(db.entries.find(e => e.id === 'y3'))"), false, 'past log not overdue');
+});
+
+test('v14: auto-roll ON vs OFF in timeline, widget, and To-Do tab (no duplicates)', () => {
+  run("db = defaultData(); db.settings.autoRollMissedTodos = true; state.appTab = 'timeline'; renderRailFeed();");
+  const railOn = getEl('timeline-list').innerHTML;
+  assert.ok(railOn.includes('data-overdue-rolled="1"'), 'overdue rolled block should render under TODAY when ON');
+  assert.ok(railOn.includes('overdue-row'), 'overdue rows should have soft highlight');
+  assert.strictEqual((railOn.match(/Return library books/g) || []).length, 1, 'm1 must not duplicate');
+  assert.strictEqual((railOn.match(/Send reimbursement receipt/g) || []).length, 1, 'm2 must not duplicate');
+
+  // Toggle OFF => no rolled block under TODAY, stays highlighted in past history
+  run("db.settings.autoRollMissedTodos = false; renderRailFeed();");
+  const railOff = getEl('timeline-list').innerHTML;
+  assert.ok(!railOff.includes('data-overdue-rolled="1"'), 'rolled block must hide when auto-roll is OFF');
+  assert.ok(railOff.includes('overdue-row'), 'soft overdue highlight should remain in past history');
+  assert.strictEqual((railOff.match(/Return library books/g) || []).length, 1, 'm1 must appear once under its original date');
+
+  // Widget ON vs OFF
+  run("db.settings.autoRollMissedTodos = true; state.activeWidgetTab = 'auto'; renderWidgetTimeline();");
+  const wOn = getEl('widget-timeline-list').innerHTML;
+  assert.ok(wOn.includes('data-widget-overdue-group="1"'), 'widget should show overdue group when ON');
+  assert.strictEqual((wOn.match(/Send reimbursement receipt/g) || []).length, 1, 'm2 rolled into widget once');
+
+  run("db.settings.autoRollMissedTodos = false; renderWidgetTimeline();");
+  const wOff = getEl('widget-timeline-list').innerHTML;
+  assert.ok(!wOff.includes('data-widget-overdue-group="1"'), 'widget overdue group should hide when OFF');
+  assert.ok(!wOff.includes('Send reimbursement receipt'), '2-day-old overdue todo should not roll into widget when OFF');
+
+  // To-Do tab floats overdue to top when ON
+  run("db.settings.autoRollMissedTodos = true; renderTodos();");
+  const tHtml = getEl('app-todo-active').innerHTML;
+  assert.ok(tHtml.includes('overdue-row'), 'active todo tab should highlight overdue items');
+  assert.ok(tHtml.indexOf('Return library books') < tHtml.indexOf('Reply to Maya'), 'overdue todo should sort above undated todos when ON');
+});
+
+
+test('v15: Alden branding applied across title, header, dock, GCal, exports', () => {
+  assert.ok(html.includes('<title>Alden — Minimal Personal Organizer</title>'));
+  assert.ok(html.includes('>Alden<'));
+  assert.ok(html.includes('title="Open Alden"'));
+  const url = run("buildGoogleCalendarURL({ type: 'todo', text: 'Gym', timestamp: new Date(Date.now()+86400000).toISOString(), hasTime: true, reminderTimes: ['07:00'], repeat: 'none', durationMinutes: 60, tags: [] })");
+  assert.ok(decodeURIComponent(url).includes('Alden'));
+  const mdFiles = run('groupEntriesByDayMarkdown()');
+  const firstMd = Object.values(mdFiles)[0];
+  assert.ok(firstMd.startsWith('# Alden · '));
+  // Backward-compatible restore of legacy QuickLog header
+  const legacyParsed = run("parseMarkdownBackup(" + JSON.stringify("# QuickLog · 2026-12-19\n- [ ] [TODO · All day] Old task") + ")");
+  assert.strictEqual(legacyParsed.length, 1);
+  assert.strictEqual(legacyParsed[0].text, 'Old task');
+});
+
+test('v15: overdue todos have NO stamp text in widget, show short date (never Yesterday/year) & NO redundant text in app', () => {
+  run('db = defaultData();');
+  const m1 = run("db.entries.find(e => e.id === 'm1')"); // yesterday overdue
+  const wRow = run('renderRailRow(' + JSON.stringify(m1) + ', 0, 1, { compact: true, isFuture: false })');
+  const stampMatch = wRow.match(/<span[^>]*leading-5 truncate[^>]*>([^<]*)<\/span>/);
+  assert.ok(stampMatch && stampMatch[1] === '', 'widget overdue row must have empty stamp, got ' + (stampMatch && stampMatch[1]));
+
+  const aRow = run('renderRailRow(' + JSON.stringify(m1) + ', 0, 1, { compact: false, isFuture: false })');
+  assert.ok(!aRow.includes('Yesterday'), 'app overdue row must show date, not Yesterday');
+  assert.ok(!aRow.includes('Overdue ·'), 'app overdue row must not show redundant Overdue text under entry');
+
+  // Future-year date formatting has no year overlap
+  const nextYear = { ...m1, id: 'fy1', isFuture: true, hasTime: true, timestamp: '2027-01-01T09:00:00.000Z' };
+  const fyShort = run('formatShortMonthDay(' + JSON.stringify(nextYear.timestamp) + ')');
+  assert.ok(!/2027|'27|\b27\b/.test(fyShort), 'future-year short date must omit year, got ' + fyShort);
+
+  // Also check To-Do tab active overdue row
+  run('db.settings.autoRollMissedTodos = true; renderTodos();');
+  const tHtml = getEl('app-todo-active').innerHTML;
+  const m1Idx = tHtml.indexOf('Return library books');
+  const m1Block = tHtml.slice(m1Idx, m1Idx + 240);
+  assert.ok(!m1Block.includes('Yesterday'), 'To-Do overdue row must not say Yesterday');
+  assert.ok(!m1Block.includes('Overdue ·'), 'To-Do overdue row must not have redundant Overdue text');
+});
+
+test('v15: To-Do tab has Search bar, Today pill, #todo-today-anchor, and scrollable container', () => {
+  assert.ok(html.includes('id="todo-search"'), 'missing #todo-search input');
+  assert.ok(html.includes('id="todo-scroll-today-pill"'), 'missing #todo-scroll-today-pill');
+  assert.ok(html.includes('id="todo-scroll-container"'), 'missing #todo-scroll-container');
+  assert.ok(html.includes('id="todo-today-anchor"'), 'missing #todo-today-anchor');
+  assert.strictEqual(run('typeof scrollTodoToToday'), 'function');
+  assert.strictEqual(run('typeof onTodoScroll'), 'function');
+  // Search filters To-Dos
+  run('db = defaultData();');
+  getEl('todo-search').value = 'prescription';
+  run('renderTodos();');
+  assert.ok(getEl('app-todo-active').innerHTML.includes('prescription'));
+  assert.ok(!getEl('app-todo-active').innerHTML.includes('Reply to Maya'));
+  getEl('todo-search').value = '';
+  run('renderTodos();');
+});
+
+test('v15: clearArchivedTodos only hides visually from To-Do archive (never deletes entries or logs)', () => {
+  run('db = defaultData();');
+  const totalBefore = run('db.entries.length');
+  const logsBefore = run("db.entries.filter(e => e.type === 'log').length");
+  const archTodosBefore = run("db.entries.filter(e => e.type === 'todo' && e.archived).length");
+  assert.ok(archTodosBefore > 0, 'need archived todos in demo');
+
+  run('clearArchivedTodos();');
+  assert.strictEqual(run('db.entries.length'), totalBefore, 'clearArchivedTodos must NOT delete entries from db.entries');
+  assert.strictEqual(run("db.entries.filter(e => e.type === 'log').length"), logsBefore, 'clearArchivedTodos must NOT touch log entries');
+  assert.strictEqual(String(getEl('archive-count').textContent), '0', 'visible archive count must be 0 after clearing');
+  assert.ok(getEl('app-todo-archived').innerHTML.includes('Empty.'), 'visible archive list should show Empty.');
+  // Restoring clears hiddenFromTodoArchive flag too
+  const oneArch = run("db.entries.find(e => e.type === 'todo' && e.archived)");
+  run('restoreTodo(' + JSON.stringify(oneArch.id) + ')');
+  assert.strictEqual(run('db.entries.find(e => e.id === ' + JSON.stringify(oneArch.id) + ').hiddenFromTodoArchive'), false);
 });
 
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);

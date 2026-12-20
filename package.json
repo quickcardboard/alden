@@ -1,0 +1,19 @@
+{
+  "name": "alden",
+  "version": "1.0.0",
+  "description": "Alden — minimal, local-first personal organizer",
+  "private": true,
+  "scripts": {
+    "test": "node tests/test_v13.js",
+    "web:sync": "cp index.html www/index.html && cp assets/alden-icon.png www/alden-icon.png",
+    "cap:sync": "npm run web:sync && npx cap sync android",
+    "build:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
+}

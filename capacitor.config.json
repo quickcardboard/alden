@@ -1,0 +1,8 @@
+{
+  "appId": "com.alden.app",
+  "appName": "Alden",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#4d7c6f"
+  }
+}

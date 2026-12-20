@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuickLog — Minimal Local-First Logger</title>
+  <title>Alden — Minimal Personal Organizer</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -21,6 +21,9 @@
       --ql-col-notes-soft: color-mix(in srgb, var(--ql-col-notes) 14%, transparent);
       --ql-col-todo-soft: color-mix(in srgb, var(--ql-col-todo) 14%, transparent);
       --ql-col-done-soft: color-mix(in srgb, var(--ql-col-done) 14%, transparent);
+      --ql-overdue: #c26157;
+      --ql-overdue-soft: color-mix(in srgb, var(--ql-overdue) 10%, transparent);
+      --ql-overdue-border: color-mix(in srgb, var(--ql-overdue) 26%, transparent);
       --ql-future-bg: color-mix(in srgb, var(--warning) 8%, var(--background));
       --ql-future-rail: color-mix(in srgb, var(--warning) 55%, transparent);
       --ql-future-dot: var(--warning);
@@ -84,7 +87,10 @@
 
     #widget-list-viewport {
       transition: max-height 0.34s var(--ease-out), opacity 0.24s ease;
-      overflow: hidden;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
     }
 
     /* Inline App +New Composer */
@@ -189,8 +195,13 @@
     #notes-fs-kbd-spacer.is-shown {
       height: 210px;
     }
-    .feed-scroll.is-editing-pad {
-      padding-bottom: 180px;
+    .feed-scroll.is-editing-pad,
+    #todo-scroll-container.is-editing-pad {
+      padding-bottom: 260px;
+    }
+    .overdue-row {
+      background: var(--ql-overdue-soft);
+      border-radius: var(--ql-pill-radius);
     }
 
     /* 2D Calendar cells & month rail chips */
@@ -540,9 +551,9 @@
 
     <!-- MINIMAL TOP BAR -->
     <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
-      <div class="flex items-center gap-1.5">
-        <span class="w-2.5 h-2.5 rounded-full theme-smooth" style="background: var(--ql-accent);"></span>
-        <span class="font-semibold text-sm tracking-tight">QuickLog</span>
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ql-accent)"/><path d="M9.5 23.5L16 7.5L22.5 23.5" stroke="#f7f5f0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="8.5" x2="16" y2="23.5" stroke="#f7f5f0" stroke-width="1.2" opacity="0.9"/><line x1="12.2" y1="16.5" x2="19.8" y2="16.5" stroke="#f7f5f0" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.6" fill="#c6834c"/></svg>
+        <span class="font-semibold text-sm tracking-tight">Alden</span>
       </div>
 
       <div class="flex items-center gap-1.5 text-xs">
@@ -607,6 +618,11 @@
             <div class="px-3 pt-1">
               <div class="relative ql-glass ql-card-radius border border-[var(--border)] shadow-sm theme-smooth">
                 <div class="p-2 flex items-center gap-1.5 relative">
+                  <!-- Open App Icon -->
+                  <button type="button" id="widget-open-app-btn" onclick="setMobilePane('app')" title="Open App" aria-label="Open App" class="tap-feel w-7 h-7 shrink-0 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] transition" style="color: var(--ql-accent);">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="3.5" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="3.5" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="3.5" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>
+                  </button>
+
                   <!-- Single Morphing Mode Pill -->
                   <div class="relative shrink-0">
                     <button id="widget-mode-pill"
@@ -675,14 +691,12 @@
             <div class="flex justify-center"><div class="w-9 h-9 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center text-[var(--muted-foreground)]"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div></div>
             <div class="flex justify-center"><div class="w-9 h-9 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center text-[var(--muted-foreground)]"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div></div>
             <div class="flex justify-center"><div class="w-9 h-9 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] flex items-center justify-center text-[var(--muted-foreground)]"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg></div></div>
-            <div class="flex justify-center"><button onclick="setMobilePane('app')" class="tap-feel w-9 h-9 ql-pill-radius flex items-center justify-center font-semibold text-xs shadow-sm theme-smooth" style="background: var(--ql-accent); color: var(--ql-accent-fg);" title="Open App">QL</button></div>
+            <div class="flex justify-center"><button onclick="setMobilePane('app')" class="tap-feel w-9 h-9 ql-pill-radius flex items-center justify-center font-semibold text-xs shadow-sm theme-smooth" style="background: var(--ql-accent); color: var(--ql-accent-fg);" title="Open Alden"><svg class="w-6 h-6" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8.5 24.5L16 6.5L23.5 24.5" stroke="#f7f5f0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="7.5" x2="16" y2="24.5" stroke="#f7f5f0" stroke-width="1.3" opacity="0.9"/><line x1="11.5" y1="16.8" x2="20.5" y2="16.8" stroke="#f7f5f0" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16.8" r="2.8" fill="#c6834c"/></svg></button></div>
           </div>
 
           <!-- TRANSPARENT QUICK-CAPTURE OVERLAY -->
-          <div id="capture-overlay" onclick="if (event.target === this) closeOverlay()" class="absolute inset-0 z-20 flex flex-col justify-end p-3">
-            <div class="flex-1" onclick="closeOverlay()"></div>
-
-            <div id="overlay-sheet" onclick="event.stopPropagation()" class="relative ql-card-radius border border-[var(--border)] bg-[var(--card)] shadow-xl p-3 space-y-2 theme-smooth">
+          <div id="capture-overlay" onclick="if (event.target === this) closeOverlay()" class="absolute inset-0 z-20 flex flex-col justify-start pt-8 p-3 overflow-y-auto">
+            <div id="overlay-sheet" onclick="event.stopPropagation()" class="relative shrink-0 ql-card-radius border border-[var(--border)] bg-[var(--card)] shadow-xl p-3 space-y-2 theme-smooth">
 
               <!-- Clean Header: Morphing Pill + Smart Now (Hold for 2D Cal, Tap for Time / Reset) + Separate Repeat -->
               <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -768,6 +782,7 @@
                 <span>Hold <strong>Now</strong>: 2D Cal (-1m · +5m)</span>
               </div>
             </div>
+            <div class="flex-1 min-h-[48px]" onclick="closeOverlay()"></div>
           </div>
         </div>
       </div>
@@ -892,28 +907,43 @@
         </div>
 
         <!-- TO-DO VIEW -->
-        <div id="app-view-todos" class="hidden space-y-3">
+        <div id="app-view-todos" class="hidden space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[var(--muted-foreground)]">Tap or swipe → to archive.</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden tap-feel inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+                <span>Today</span>
+              </button>
               <button id="todo-date-pill" onclick="clearDateFilter()" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
                 <span id="todo-date-text">Viewing: Today</span>
                 <span>✕</span>
               </button>
             </div>
+            <div class="relative flex-1 max-w-[200px] ml-auto">
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-2 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="todo-swipe-hint" class="text-[var(--muted-foreground)]">Tap or swipe → to archive.</span>
             <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
               <input id="setting-autolog-todo" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
               <span class="text-[var(--muted-foreground)]">Auto-log completed</span>
             </label>
           </div>
-          <div id="app-todo-future"></div>
-          <div id="app-todo-active"></div>
-          <div class="pt-2 border-t border-[var(--card-border)] space-y-1">
-            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
-              <span class="font-medium">Archived (<span id="archive-count" class="font-mono">0</span>)</span>
-              <button onclick="clearArchivedTodos()" class="hover:text-[var(--error)] transition">Clear</button>
+          <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1 space-y-2">
+            <div id="app-todo-future"></div>
+            <div id="todo-today-anchor" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none">
+              <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent);">TODAY</span>
+              <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
             </div>
-            <div id="app-todo-archived"></div>
+            <div id="app-todo-active"></div>
+            <div class="pt-2 border-t border-[var(--card-border)] space-y-1">
+              <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+                <span class="font-medium">Archived (<span id="archive-count" class="font-mono">0</span>)</span>
+                <button onclick="clearArchivedTodos()" class="hover:text-[var(--error)] transition">Clear</button>
+              </div>
+              <div id="app-todo-archived"></div>
+            </div>
           </div>
         </div>
 
@@ -963,6 +993,20 @@
                 </div>
               </div>
             </div>
+            <div class="pt-1 space-y-0.5">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input id="setting-gestures-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                <span>Enable swipe gestures</span>
+              </label>
+              <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Swipe → right on a to-do to complete &amp; archive · Swipe ← left on any entry to delete.</p>
+            </div>
+            <div class="pt-1 space-y-0.5">
+              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                <input id="setting-autoroll-missed" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                <span>Auto-roll missed to-dos to today</span>
+              </label>
+              <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Brings overdue dated to-dos up under Today with a soft overdue highlight.</p>
+            </div>
           </div>
 
           <!-- Notifications & Morning Reminder -->
@@ -978,7 +1022,7 @@
                 <span>Morning reminder for non-dated to-dos</span>
               </label>
               <div class="flex items-center gap-1.5">
-                <button type="button" id="setting-morning-time-btn" onclick="openSettingsTimeDrum(event)" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
+                <button type="button" id="setting-morning-time-btn" onpointerdown="onSettingsMorningTimeDown(event)" title="Hold &amp; drag to scroll from 9:00 AM · Release to set" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
                 <button type="button" onclick="triggerMorningTodoReminder()" class="tap-feel px-2 py-0.5 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Preview</button>
               </div>
             </div>
@@ -1004,7 +1048,11 @@
                 <span class="font-medium text-sm block">Local Markdown Backup</span>
                 <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
               </div>
-              <button type="button" onclick="backupToLocalMarkdownFolder()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="restoreFromBackup()" class="tap-feel px-3 py-1.5 ql-pill-radius text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)]">Restore backup</button>
+                <button type="button" onclick="backupToLocalMarkdownFolder()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
+                <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
+              </div>
             </div>
           </div>
 
@@ -1016,7 +1064,7 @@
             </div>
             <label class="inline-flex items-center gap-2 cursor-pointer select-none">
               <input id="setting-gcal-connected" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-              <span>Connect Google Calendar (device calendar API / zero QuickLog server)</span>
+              <span>Connect Google Calendar (device calendar API / zero Alden server)</span>
             </label>
             <div id="gcal-options-panel" class="hidden pl-5 space-y-2 pt-1 view-enter">
               <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
@@ -1071,7 +1119,6 @@
           <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="tap-feel inline-flex items-center justify-center w-8 h-8 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <span id="app-footer-hint" class="text-[var(--muted-foreground)] opacity-65 hidden sm:inline">Swipe → to complete · ← to delete</span>
           <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="tap-feel ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>Go to date</span>
@@ -1151,12 +1198,9 @@
     </div>
     <div class="drum-shell">
       <div class="drum-highlight"></div>
-      <div id="settings-time-drum-scroll" class="drum-viewport cursor-ns-resize select-none touch-none" onpointerdown="onSettingsDrumPointerDown(event)" onwheel="onSettingsDrumWheel(event)"></div>
+      <div id="settings-time-drum-scroll" class="drum-viewport select-none touch-none"></div>
     </div>
-    <div class="flex items-center justify-between pt-0.5 text-[11px]">
-      <span class="text-[var(--muted-foreground)] opacity-75">Drag or scroll</span>
-      <button type="button" onclick="closeSettingsTimeDrum()" class="tap-feel px-2.5 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Done</button>
-    </div>
+    <div class="text-[11px] text-center text-[var(--muted-foreground)] opacity-75">Slide up/down from 9:00 AM · release</div>
   </div>
 
   <!-- FLOATING REPEAT POPOVER (Symmetrical 3x2 grid, frosted accent theme, bottom-right Done) -->
@@ -1328,7 +1372,7 @@
   <div id="toast" class="fixed bottom-3 left-1/2 z-50 px-3.5 py-2 ql-pill-radius text-xs font-medium shadow-lg" style="background: var(--foreground); color: var(--background);"></div>
 
   <script>
-    const STORAGE_KEY = 'quicklog_mvp_v13';
+    const STORAGE_KEY = 'alden_mvp_v15';
     const TAB_ORDER = ['timeline', 'log', 'notes', 'todos', 'export'];
     const MODES = ['auto', 'log', 'notes', 'todo'];
     const MODE_LABELS = { auto: 'Auto', log: 'Log', notes: 'Notes', todo: 'To-Do' };
@@ -1383,6 +1427,11 @@
       if (d.toDateString() === new Date(Date.now() - 86400000).toDateString()) return 'Yesterday';
       if (d.toDateString() === new Date(Date.now() + 86400000).toDateString()) return 'Tomorrow';
       return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() !== today.getFullYear() ? '2-digit' : undefined });
+    }
+
+    function formatShortMonthDay(iso) {
+      const d = new Date(iso);
+      return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
     }
 
     function ordinal(n) {
@@ -1494,6 +1543,8 @@
           defaultNotify: true,
           morningTodoReminder: false,
           morningTodoTime: '08:00',
+          gesturesEnabled: true,
+          autoRollMissedTodos: true,
           lastBackupAt: null,
           gcal: { connected: true, syncFutureTodos: true, hashtagFilter: '' }
         },
@@ -1519,12 +1570,14 @@
           makeDemoEntry({ id: 'td1', type: 'todo', text: 'Water indoor plants #home', timestamp: nowISO(-5.0), archived: true, completedAt: nowISO(-2.5), isDated: true }),
 
           // --- YESTERDAY ---
+          makeDemoEntry({ id: 'm1', type: 'todo', text: 'Return library books #personal', timestamp: dayOffsetISO(-1, 17, 0), hasTime: false, isDated: true }),
           makeDemoEntry({ id: 'y4', type: 'todo', text: 'Pay electric bill #finance', timestamp: dayOffsetISO(-1, 9, 0), archived: true, completedAt: dayOffsetISO(-1, 14, 20) }),
           makeDemoEntry({ id: 'y3', type: 'log', text: 'Had dinner at a cozy ramen spot downtown #food', timestamp: dayOffsetISO(-1, 19, 15), durationMinutes: 60 }),
           makeDemoEntry({ id: 'y2', type: 'notes', text: 'Reading takeaways: Atomic Habits #books\n1. Reduce friction to under 2 seconds.\n2. Track consistency visually on a calendar.\n3. Reward completion immediately.', timestamp: dayOffsetISO(-1, 21, 10) }),
           makeDemoEntry({ id: 'y1', type: 'log', text: 'Afternoon run along the seawall #health', timestamp: dayOffsetISO(-1, 16, 30), durationMinutes: 45 }),
 
           // --- 2 DAYS AGO ---
+          makeDemoEntry({ id: 'm2', type: 'todo', text: 'Send reimbursement receipt #work', timestamp: dayOffsetISO(-2, 14, 0), hasTime: false, isDated: true }),
           makeDemoEntry({ id: 'd2b', type: 'log', text: 'Paired with Maya on calendar grid layout #work', timestamp: dayOffsetISO(-2, 11, 0), durationMinutes: 60 }),
           makeDemoEntry({ id: 'd2a', type: 'todo', text: 'Renew car insurance quote #finance', timestamp: dayOffsetISO(-2, 9, 0), archived: true, completedAt: dayOffsetISO(-2, 15, 0) }),
 
@@ -1609,6 +1662,7 @@
       modeHoldTimer: null,
       modeHoldTriggered: false,
       initialScrollDone: false,
+      todoInitialScrollDone: false,
       // Smooth GPU Drum pickers state
       drumBuilt: false,
       drumActiveMin: 540,
@@ -1670,12 +1724,19 @@
       renderRailFeed();
     }
 
+    function isOverdueTodo(entry) {
+      if (!entry || entry.type !== 'todo' || entry.archived || entry.isFuture || entry.isDated === false) return false;
+      return toLocalDateKey(entry.timestamp) < toLocalDateKey(new Date());
+    }
+
     function saveSettings() {
       const g = id => document.getElementById(id);
       if (g('setting-autolog-todo')) db.settings.autoLogTodo = g('setting-autolog-todo').checked;
       if (g('setting-strip-title')) db.settings.stripTitle = g('setting-strip-title').checked;
       if (g('setting-default-notify')) db.settings.defaultNotify = g('setting-default-notify').checked;
       if (g('setting-morning-reminder')) db.settings.morningTodoReminder = g('setting-morning-reminder').checked;
+      if (g('setting-gestures-enabled')) db.settings.gesturesEnabled = g('setting-gestures-enabled').checked;
+      if (g('setting-autoroll-missed')) db.settings.autoRollMissedTodos = g('setting-autoroll-missed').checked;
       const logsEl = g('setting-gcal-logs');
       db.settings.gcal = {
         connected: g('setting-gcal-connected') ? g('setting-gcal-connected').checked : false,
@@ -1826,6 +1887,7 @@
       const heights = { 1: '0px', 2: '84px', 3: '164px', 4: '244px' };
       vp.style.maxHeight = heights[rows];
       vp.style.opacity = rows === 1 ? '0' : '1';
+      vp.style.overflowY = rows === 1 ? 'hidden' : 'auto';
       document.getElementById('widget-size-readout').textContent = `4×${rows}`;
       document.querySelectorAll('.wsize-btn').forEach(btn => {
         const active = parseInt(btn.dataset.wsize, 10) === rows;
@@ -2255,64 +2317,47 @@
       scrollSettingsTimeDrumTo(mins, false);
     }
 
-    function openSettingsTimeDrum(e) {
-      if (e) e.stopPropagation();
+    function onSettingsMorningTimeDown(e) {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
       const pop = document.getElementById('settings-time-drum-pop');
       if (!pop) return;
-      const wasOpen = pop.classList.contains('is-open');
       closeAllFloatingPopovers();
-      if (wasOpen) return;
       buildSettingsTimeDrum();
-      const mins = parseHHMMToMinutes(db.settings.morningTodoTime || '08:00');
-      scrollSettingsTimeDrumTo(mins, true);
+
+      const anchorMins = 540; // Anchored to 9:00 AM, matching composer time pickers
+      let currentMins = anchorMins;
+      const startY = e ? e.clientY : 0;
+
+      scrollSettingsTimeDrumTo(anchorMins, true);
       const btn = document.getElementById('setting-morning-time-btn');
-      if (btn) positionFloatingEl(pop, btn, false, true);
+      if (btn) positionFloatingEl(pop, btn, true, true);
       pop.classList.add('is-open');
+
+      const onMove = (ev) => {
+        const steps = Math.round((ev.clientY - startY) / 18);
+        const nextMins = Math.max(0, Math.min(1410, anchorMins + steps * 30));
+        if (nextMins !== currentMins) {
+          currentMins = nextMins;
+          scrollSettingsTimeDrumTo(currentMins, false);
+        }
+      };
+
+      const finish = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+        scrollSettingsTimeDrumTo(currentMins, false);
+        setTimeout(() => pop.classList.remove('is-open'), 120);
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', finish);
+      window.addEventListener('pointercancel', finish);
     }
 
     function closeSettingsTimeDrum() {
       const pop = document.getElementById('settings-time-drum-pop');
       if (pop) pop.classList.remove('is-open');
-    }
-
-    function onSettingsDrumPointerDown(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      buildSettingsTimeDrum();
-      const startY = e.clientY;
-      const startMin = state.settingsDrumMin ?? parseHHMMToMinutes(db.settings.morningTodoTime || '08:00');
-      let moved = false;
-      let curMin = startMin;
-      const onMove = (ev) => {
-        const dy = ev.clientY - startY;
-        if (Math.abs(dy) > 4) moved = true;
-        const steps = Math.round(-dy / 20);
-        const nextMin = Math.max(0, Math.min(1410, startMin + steps * 30));
-        if (nextMin !== curMin) {
-          curMin = nextMin;
-          scrollSettingsTimeDrumTo(curMin, false);
-        }
-      };
-      const onUp = (ev) => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', onUp);
-        window.removeEventListener('pointercancel', onUp);
-        if (!moved) {
-          const item = ev.target && ev.target.closest ? ev.target.closest('[data-sdrum-min]') : null;
-          if (item) scrollSettingsTimeDrumTo(parseInt(item.dataset.sdrumMin, 10), false);
-        }
-      };
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', onUp);
-      window.addEventListener('pointercancel', onUp);
-    }
-
-    function onSettingsDrumWheel(e) {
-      e.preventDefault();
-      e.stopPropagation();
-      const cur = state.settingsDrumMin ?? parseHHMMToMinutes(db.settings.morningTodoTime || '08:00');
-      const delta = e.deltaY > 0 ? 30 : -30;
-      scrollSettingsTimeDrumTo(Math.max(0, Math.min(1410, cur + delta)), false);
     }
 
     function resetPresetBtnStyles() {
@@ -3615,7 +3660,7 @@
         action: 'TEMPLATE',
         text: entry.text,
         dates: datesParam,
-        details: `Created in QuickLog (${MODE_LABELS[entry.type]})`
+        details: `Created in Alden (${MODE_LABELS[entry.type]})`
       });
 
       if (entry.repeat && entry.repeat !== 'none') {
@@ -3846,7 +3891,7 @@
       setMobilePane('home');
       document.getElementById('capture-overlay').classList.add('is-open');
       updateComposerLive('overlay');
-      setTimeout(() => document.getElementById('overlay-input').focus(), 80);
+      setTimeout(() => { const inp = document.getElementById('overlay-input'); if (inp) { inp.focus(); ensureEditBoxVisible(inp); } }, 80);
     }
 
     function openOverlayForEdit(id) {
@@ -3889,6 +3934,7 @@
         inp.focus();
         const len = inp.value.length;
         if (typeof inp.setSelectionRange === 'function') inp.setSelectionRange(len, len);
+        ensureEditBoxVisible(inp);
       }, 80);
     }
 
@@ -3900,7 +3946,7 @@
     function closeOverlay() {
       state.overlayEditId = null;
       stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
-      document.getElementById('capture-overlay').classList.remove('is-open');
+      const ov = document.getElementById('capture-overlay'); ov.classList.remove('is-open'); ov.style.paddingBottom = '';
     }
 
     function toggleInlineComposer() {
@@ -4416,8 +4462,10 @@
     }
 
     function attachSwipe(el, id, isTodo) {
+      if (db.settings.gesturesEnabled === false) return;
       let startX = 0, dx = 0, swiping = false;
       el.addEventListener('pointerdown', (e) => {
+        if (db.settings.gesturesEnabled === false) return;
         if (e.target.closest('button, input, textarea, a, [data-rowedit-box]')) return;
         startX = e.clientX; dx = 0; swiping = true;
         el.classList.add('is-swiping');
@@ -4510,14 +4558,18 @@
     function restoreTodo(id) {
       const item = db.entries.find(e => e.id === id);
       if (!item) return;
-      item.archived = false; delete item.completedAt;
+      item.archived = false;
+      item.hiddenFromTodoArchive = false;
+      delete item.completedAt;
       state.lastAddedId = item.id;
       saveDB(); renderAll(); showToast('Restored');
     }
 
     function clearArchivedTodos() {
-      db.entries = db.entries.filter(e => !(e.type === 'todo' && e.archived));
-      saveDB(); renderAll(); showToast('Archive cleared');
+      db.entries.forEach(e => {
+        if (e.type === 'todo' && e.archived) e.hiddenFromTodoArchive = true;
+      });
+      saveDB(); renderAll(); showToast('Archive list cleared');
     }
 
     function deleteEntry(id) {
@@ -4526,10 +4578,27 @@
     }
 
     // --- INLINE ENTRY EDITING (Uses the exact same composer box as + New, inline inside the row!) ---
+    function ensureEditBoxVisible(el) {
+      const kbdH = (window.visualViewport)
+        ? Math.max(0, window.innerHeight - window.visualViewport.height)
+        : 0;
+      const overlay = document.getElementById('capture-overlay');
+      if (overlay && overlay.classList.contains('is-open')) {
+        overlay.style.paddingBottom = kbdH > 80 ? `${kbdH + 16}px` : '';
+      }
+      document.querySelectorAll('.is-editing-pad').forEach(box => {
+        box.style.paddingBottom = kbdH > 80 ? `${kbdH + 64}px` : '';
+      });
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
     function autoGrowTextarea(el) {
       if (!el) return;
       el.style.height = 'auto';
       el.style.height = `${Math.max(72, el.scrollHeight)}px`;
+      ensureEditBoxVisible(el);
     }
 
     function renderInlineEditComposer(e) {
@@ -4638,7 +4707,9 @@
       state.editingEntryId = id;
 
       const sc = document.getElementById('rail-scroll-container');
+      const td = document.getElementById('todo-scroll-container');
       if (sc) sc.classList.add('is-editing-pad');
+      if (td) td.classList.add('is-editing-pad');
       renderRailFeed();
       renderTodos();
       requestAnimationFrame(() => {
@@ -4649,7 +4720,7 @@
           ta.focus();
           const len = ta.value.length;
           if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(len, len);
-          if (typeof ta.scrollIntoView === 'function') ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          ensureEditBoxVisible(ta);
         }
       });
     }
@@ -4661,7 +4732,9 @@
       closeAllFloatingPopovers();
       state.editingEntryId = null;
       const sc = document.getElementById('rail-scroll-container');
-      if (sc) sc.classList.remove('is-editing-pad');
+      const td = document.getElementById('todo-scroll-container');
+      if (sc) { sc.classList.remove('is-editing-pad'); sc.style.paddingBottom = ''; }
+      if (td) { td.classList.remove('is-editing-pad'); td.style.paddingBottom = ''; }
       renderRailFeed();
       renderTodos();
     }
@@ -4702,7 +4775,9 @@
       closeModeMenus();
       closeAllFloatingPopovers();
       const sc = document.getElementById('rail-scroll-container');
-      if (sc) sc.classList.remove('is-editing-pad');
+      const td = document.getElementById('todo-scroll-container');
+      if (sc) { sc.classList.remove('is-editing-pad'); sc.style.paddingBottom = ''; }
+      if (td) { td.classList.remove('is-editing-pad'); td.style.paddingBottom = ''; }
       saveDB();
       renderAll();
       showToast('Updated');
@@ -4819,8 +4894,6 @@
       todoEl.classList.toggle('hidden', tab !== 'todos');
       expEl.classList.toggle('hidden', !isSettings);
 
-      const hintEl = document.getElementById('app-footer-hint');
-      if (hintEl) hintEl.classList.toggle('hidden', !isRail);
       const gotoBtn = document.getElementById('app-goto-date-btn');
       if (gotoBtn) gotoBtn.classList.toggle('hidden', isSettings);
 
@@ -4877,6 +4950,36 @@
       todayPill.classList.toggle('hidden', !movedAway);
     }
 
+    function scrollTodoToToday() {
+      if (state.activeDateFilter) {
+        state.activeDateFilter = null;
+        renderRailFeed();
+        renderTodos();
+      }
+      requestAnimationFrame(() => {
+        const sc = document.getElementById('todo-scroll-container');
+        const anchor = document.getElementById('todo-today-anchor');
+        if (sc && anchor) sc.scrollTo({ top: Math.max(0, anchor.offsetTop), behavior: 'smooth' });
+        else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+        const todayPill = document.getElementById('todo-scroll-today-pill');
+        if (todayPill) todayPill.classList.add('hidden');
+      });
+    }
+
+    function onTodoScroll() {
+      const sc = document.getElementById('todo-scroll-container');
+      const todayPill = document.getElementById('todo-scroll-today-pill');
+      if (!sc || !todayPill) return;
+      if (state.activeDateFilter) {
+        todayPill.classList.remove('hidden');
+        return;
+      }
+      const anchor = document.getElementById('todo-today-anchor');
+      const targetTop = anchor ? Math.max(0, anchor.offsetTop) : 0;
+      const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
+      todayPill.classList.toggle('hidden', !movedAway);
+    }
+
     // --- LOCAL MARKDOWN FOLDER BACKUP ("Back up now") ---
     function groupEntriesByDayMarkdown() {
       const byDay = {};
@@ -4896,7 +4999,7 @@
             const meta = `[${e.type.toUpperCase()}${e.isFuture ? ' UPCOMING' : ''} · ${tLabel}${rep ? ` · ↻ ${rep}` : ''}]`;
             return `${prefix}${meta} ${e.text}`;
           });
-        files[`${dayKey}.md`] = `# QuickLog · ${dayKey}\n\n${lines.join('\n')}\n`;
+        files[`${dayKey}.md`] = `# Alden · ${dayKey}\n\n${lines.join('\n')}\n`;
       });
       return files;
     }
@@ -4917,6 +5020,10 @@
             await writable.write(files[fname]);
             await writable.close();
           }
+          const jsonFh = await state.backupDirHandle.getFileHandle('_alden_backup.json', { create: true });
+          const jsonWriter = await jsonFh.createWritable();
+          await jsonWriter.write(JSON.stringify({ version: 13, exportedAt: stamp, settings: db.settings, entries: db.entries }, null, 2));
+          await jsonWriter.close();
           db.settings.lastBackupAt = stamp;
           saveDB();
           renderExportStats();
@@ -4930,7 +5037,7 @@
       // Fallback when directory picker isn't supported or is sandboxed (e.g. iframe preview)
       const combined = fileNames.map(k => files[k]).join('\n---\n\n');
       const todayKey = toLocalDateKey(new Date());
-      const outName = `quicklog-backup-${todayKey}.md`;
+      const outName = `alden-backup-${todayKey}.md`;
       try {
         const blob = new Blob([combined], { type: 'text/markdown' });
         const url = URL.createObjectURL(blob);
@@ -4941,6 +5048,195 @@
       saveDB();
       renderExportStats();
       showToast(`Backup downloaded (${outName})`);
+    }
+
+    // --- RESTORE BACKUP (Folder _quicklog_backup.json / per-day .md OR file picker) ---
+    function parseMarkdownBackup(mdText, fallbackDateKey = null) {
+      const lines = String(mdText || '').split(/\r?\n/);
+      let currentDay = fallbackDateKey || toLocalDateKey(new Date());
+      const entries = [];
+      let current = null;
+
+      const flush = () => {
+        if (current) {
+          current.text = current.text.trim();
+          if (current.text) entries.push(current);
+          current = null;
+        }
+      };
+
+      const parseClockToHM = (label) => {
+        if (!label || /all\s*day/i.test(label)) return null;
+        const m = label.trim().match(/^(\d{1,2}):(\d{2})(?:\s*([ap]m))?$/i);
+        if (!m) return null;
+        let h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        const mer = (m[3] || '').toLowerCase();
+        if (mer === 'pm' && h < 12) h += 12;
+        if (mer === 'am' && h === 12) h = 0;
+        if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+        return [h, min];
+      };
+
+      for (const raw of lines) {
+        const line = raw.replace(/\r$/, '');
+        const dayMatch = line.match(/^#\s+(?:(?:Alden|QuickLog)\s*·\s*)?(\d{4}-\d{2}-\d{2})\b/);
+        if (dayMatch) {
+          flush();
+          currentDay = dayMatch[1];
+          continue;
+        }
+        if (/^---+$/.test(line.trim())) {
+          flush();
+          continue;
+        }
+        const itemMatch = line.match(/^-\s+(?:\[([ xX])\]\s+)?\[([A-Z-]+)(?:\s+(UPCOMING))?\s*·\s*([^\]]+)\]\s*(.*)$/);
+        if (itemMatch) {
+          flush();
+          const check = itemMatch[1];
+          const typeTok = itemMatch[2].toLowerCase();
+          const isFuture = !!itemMatch[3];
+          const metaTail = itemMatch[4].split('·')[0].trim();
+          const text = itemMatch[5] || '';
+          const [y, mo, d] = currentDay.split('-').map(Number);
+          const hm = parseClockToHM(metaTail);
+          const tsDate = new Date(y, mo - 1, d, hm ? hm[0] : 9, hm ? hm[1] : 0, 0, 0);
+          const type = typeTok === 'to-do' || typeTok === 'todo' ? 'todo' : (typeTok === 'notes' || typeTok === 'note' ? 'notes' : 'log');
+          current = makeDemoEntry({
+            id: 'res_' + Date.now() + '_' + entries.length + '_' + Math.random().toString(36).slice(2, 6),
+            type,
+            text,
+            timestamp: tsDate.toISOString(),
+            hasTime: !!hm,
+            isFuture,
+            isDated: true,
+            archived: type === 'todo' && !!check && check.toLowerCase() === 'x',
+            completedAt: type === 'todo' && !!check && check.toLowerCase() === 'x' ? tsDate.toISOString() : null
+          });
+          continue;
+        }
+        if (current && line.trim() !== '') {
+          current.text += '\n' + line;
+        }
+      }
+      flush();
+      return entries;
+    }
+
+    function applyRestoredBackupData(payload) {
+      let incomingEntries = null;
+      let incomingSettings = null;
+      if (Array.isArray(payload)) {
+        incomingEntries = payload;
+      } else if (payload && typeof payload === 'object' && Array.isArray(payload.entries)) {
+        incomingEntries = payload.entries;
+        if (payload.settings && typeof payload.settings === 'object') incomingSettings = payload.settings;
+      }
+      if (!incomingEntries || !incomingEntries.length) {
+        showToast('No entries found in backup');
+        return false;
+      }
+
+      const nowMs = Date.now();
+      const normalized = incomingEntries.map((raw, i) => {
+        const type = raw.type === 'notes' ? 'notes' : (raw.type === 'todo' ? 'todo' : 'log');
+        const ts = raw.timestamp && !isNaN(new Date(raw.timestamp).getTime()) ? raw.timestamp : new Date().toISOString();
+        const isFuture = typeof raw.isFuture === 'boolean' ? (raw.isFuture && type === 'todo') : (type === 'todo' && !raw.archived && new Date(ts).getTime() > nowMs + 60000);
+        return makeDemoEntry({
+          id: raw.id || ('res_' + nowMs + '_' + i),
+          type,
+          text: String(raw.text || ''),
+          timestamp: ts,
+          hasTime: raw.hasTime !== false,
+          isFuture,
+          isDated: raw.isDated !== false,
+          notify: !!raw.notify,
+          repeat: raw.repeat || 'none',
+          repeatDays: Array.isArray(raw.repeatDays) ? raw.repeatDays : [],
+          repeatMonthDays: Array.isArray(raw.repeatMonthDays) ? raw.repeatMonthDays : [],
+          repeatInterval: raw.repeatInterval || 1,
+          repeatByDay: raw.repeatByDay || null,
+          repeatCount: raw.repeatCount || null,
+          repeatUntil: raw.repeatUntil || null,
+          repeatExcludeDays: Array.isArray(raw.repeatExcludeDays) ? raw.repeatExcludeDays : [],
+          durationMinutes: raw.durationMinutes || null,
+          reminderTimes: Array.isArray(raw.reminderTimes) ? raw.reminderTimes : [],
+          archived: !!raw.archived,
+          completedAt: raw.completedAt || null,
+          photo: raw.photo || null
+        });
+      });
+
+      const def = defaultData();
+      if (incomingSettings) {
+        db.settings = Object.assign(def.settings, db.settings, incomingSettings);
+        db.settings.gcal = Object.assign(def.settings.gcal, incomingSettings.gcal || {});
+      }
+      db.entries = normalized;
+      saveDB();
+      applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
+      renderAll();
+      showToast(`Restored ${normalized.length} entr${normalized.length === 1 ? 'y' : 'ies'}`);
+      return true;
+    }
+
+    async function restoreFromBackup() {
+      if (typeof window.showDirectoryPicker === 'function') {
+        try {
+          const dir = await window.showDirectoryPicker({ mode: 'read' });
+          state.backupDirHandle = dir;
+          try {
+            let jh;
+            try { jh = await dir.getFileHandle('_alden_backup.json'); }
+            catch (_) { jh = await dir.getFileHandle('_quicklog_backup.json'); }
+            const jf = await jh.getFile();
+            const parsed = JSON.parse(await jf.text());
+            if (applyRestoredBackupData(parsed)) return;
+          } catch (e) {}
+
+          const mdEntries = [];
+          for await (const [name, handle] of dir.entries()) {
+            if (handle.kind === 'file' && /\.md$/i.test(name)) {
+              const f = await handle.getFile();
+              const dk = (name.match(/^(\d{4}-\d{2}-\d{2})\.md$/) || [])[1] || null;
+              mdEntries.push(...parseMarkdownBackup(await f.text(), dk));
+            }
+          }
+          if (mdEntries.length) {
+            applyRestoredBackupData(mdEntries);
+            return;
+          }
+          showToast('No backup files found in folder');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      const inp = document.getElementById('restore-backup-input');
+      if (inp) { inp.value = ''; inp.click(); }
+    }
+
+    async function handleRestoreBackupFiles(e) {
+      const files = Array.from((e && e.target && e.target.files) || []);
+      if (!files.length) return;
+      try {
+        const jsonFile = files.find(f => /\.json$/i.test(f.name));
+        if (jsonFile) {
+          const parsed = JSON.parse(await jsonFile.text());
+          applyRestoredBackupData(parsed);
+          return;
+        }
+        const mdEntries = [];
+        for (const f of files) {
+          const dk = (f.name.match(/^(\d{4}-\d{2}-\d{2})\.md$/) || [])[1] || null;
+          mdEntries.push(...parseMarkdownBackup(await f.text(), dk));
+        }
+        applyRestoredBackupData(mdEntries);
+      } catch (err) {
+        showToast('Could not read backup file');
+      } finally {
+        if (e && e.target) e.target.value = '';
+      }
     }
 
     // --- MORNING NON-DATED TO-DO REMINDER ---
@@ -4978,6 +5274,8 @@
       if (g('setting-default-notify')) g('setting-default-notify').checked = db.settings.defaultNotify !== false;
       if (g('setting-morning-reminder')) g('setting-morning-reminder').checked = !!db.settings.morningTodoReminder;
       if (g('setting-morning-time-label')) g('setting-morning-time-label').textContent = formatHHMM(db.settings.morningTodoTime || '08:00');
+      if (g('setting-gestures-enabled')) g('setting-gestures-enabled').checked = db.settings.gesturesEnabled !== false;
+      if (g('setting-autoroll-missed')) g('setting-autoroll-missed').checked = db.settings.autoRollMissedTodos !== false;
       const bk = g('backup-status-text');
       if (bk) {
         bk.textContent = db.settings.lastBackupAt
@@ -4988,14 +5286,14 @@
     }
 
     function exportData(fmt) {
-      let content = '', mime = 'text/plain', filename = `quicklog-export.${fmt}`;
+      let content = '', mime = 'text/plain', filename = `alden-export.${fmt}`;
       if (fmt === 'json') { content = JSON.stringify(db.entries, null, 2); mime = 'application/json'; }
       else if (fmt === 'csv') {
         const rows = [['id', 'type', 'timestamp', 'hasTime', 'isFuture', 'repeat', 'repeatCount', 'notify', 'archived', 'text']];
         db.entries.forEach(e => rows.push([e.id, e.type, e.timestamp, e.hasTime !== false, e.isFuture, e.repeat || 'none', e.repeatCount || '', !!e.notify, e.archived, `"${(e.text || '').replace(/"/g, '""')}"`]));
         content = rows.map(r => r.join(',')).join('\n'); mime = 'text/csv';
       } else {
-        content = '# QuickLog Export\n\n' + db.entries.map(e => {
+        content = '# Alden Export\n\n' + db.entries.map(e => {
           const dtLabel = e.hasTime === false ? formatDate(e.timestamp) : `${formatDate(e.timestamp)} ${formatTime(e.timestamp)}`;
           return `- **[${e.isFuture ? 'FUTURE ' : ''}${e.type.toUpperCase()}]** (${dtLabel}${e.repeat && e.repeat !== 'none' ? ` · ↻ ${repeatSummary(e)}` : ''}) ${e.type === 'todo' ? (e.archived ? '[x] ' : '[ ] ') : ''}${e.text}`;
         }).join('\n');
@@ -5097,13 +5395,14 @@
         ? (isFuture ? 'border-left: 1.5px dashed var(--ql-future-rail);' : 'border-left: 1.5px solid var(--border);') : '';
       const hasEntryTime = e.hasTime !== false;
       const canComplete = e.type === 'todo';
+      const overdue = isOverdueTodo(e);
 
       if (compact) {
         const firstLine = (e.text || '').split('\n')[0];
-        const stamp = e.isDated === false ? 'To-Do' : (hasEntryTime ? formatShortTime(e.timestamp) : formatDate(e.timestamp).slice(0, 6));
+        const stamp = (e.isDated === false || overdue) ? '' : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp));
         return `
-          <div ${canComplete ? `data-todo-id="${e.id}"` : ''} class="todo-row relative grid grid-cols-[36px_16px_1fr] gap-x-2.5 items-center py-1.5 text-xs ${state.lastAddedId === e.id ? 'entry-new' : ''}">
-            <span class="font-mono text-[var(--muted-foreground)] text-right leading-5 truncate">${stamp}</span>
+          <div ${canComplete ? `data-todo-id="${e.id}"` : ''} class="todo-row relative grid grid-cols-[36px_16px_1fr] gap-x-2.5 items-center py-1.5 text-xs ${overdue ? 'overdue-row px-1' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+            <span class="font-mono ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} text-right leading-5 truncate" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${stamp}</span>
             <div class="relative h-full flex items-center justify-center">
               ${connectTop ? `<span class="absolute top-[-6px] bottom-1/2 left-1/2 -translate-x-1/2" style="${railTopStyle}"></span>` : ''}
               ${connectBottom ? `<span class="absolute top-1/2 bottom-[-6px] left-1/2 -translate-x-1/2" style="${railBotStyle}"></span>` : ''}
@@ -5139,15 +5438,15 @@
       const hasGCal = isGCalSynced(e);
       const leftStampText = e.isDated === false
         ? ''
-        : (isFuture ? formatDate(e.timestamp) : (hasEntryTime ? formatShortTime(e.timestamp) : formatDate(e.timestamp)));
+        : ((isFuture || overdue) ? formatShortMonthDay(e.timestamp) : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp)));
 
       return `
-        <div data-swipe-id="${e.id}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${e.id}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${e.id}')"` : ''} class="todo-row group grid grid-cols-[54px_16px_1fr] gap-x-3 px-1.5 py-2 ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+        <div data-swipe-id="${e.id}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${e.id}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${e.id}')"` : ''} class="todo-row group grid grid-cols-[54px_16px_1fr] gap-x-3 px-1.5 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
           <!-- Column 1: Timestamp (Clickable in accent color ONLY when synced to Google Calendar) -->
           <div class="text-right">
             ${leftStampText ? (hasGCal
               ? `<button onclick="event.stopPropagation(); openInGoogleCalendar('${e.id}')" title="Open in Google Calendar" class="h-5 leading-5 font-mono text-xs hover:underline font-medium cursor-pointer block w-full text-right" style="color: var(--ql-accent);">${leftStampText}</button>`
-              : `<span class="h-5 leading-5 font-mono text-xs text-[var(--muted-foreground)] block w-full text-right">${leftStampText}</span>`)
+              : `<span class="h-5 leading-5 font-mono text-xs ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} block w-full text-right" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${leftStampText}</span>`)
               : `<span class="h-5 leading-5 font-mono text-[10px] text-[var(--muted-foreground)] opacity-55 block w-full text-right">—</span>`}
             ${isFuture && hasEntryTime ? (hasGCal
               ? `<div onclick="event.stopPropagation(); openInGoogleCalendar('${e.id}')" title="Open in Google Calendar" class="font-mono text-xs leading-4 cursor-pointer hover:underline" style="color: var(--ql-accent); opacity: 0.9;">${formatShortTime(e.timestamp)}</div>`
@@ -5187,7 +5486,7 @@
 
             ${(schedBits.length || (isNote && isExpanded)) ? `
               <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-[var(--muted-foreground)]">
-                ${schedBits.length ? `<span style="color: ${isFuture ? 'var(--ql-col-todo)' : 'var(--ql-accent)'};">${schedBits.join(' · ')}</span>` : ''}
+                ${schedBits.length ? `<span style="color: ${overdue ? 'var(--ql-overdue)' : (isFuture ? 'var(--ql-col-todo)' : 'var(--ql-accent)')};">${schedBits.join(' · ')}</span>` : ''}
                 ${isNote && isExpanded ? `<span>${formatDate(e.timestamp)}</span><button type="button" onclick="event.stopPropagation(); startInlineEdit('${e.id}')" class="hover:underline" style="color: var(--ql-accent);">Edit full screen</button><span class="ml-auto opacity-60">Tap to collapse ▴</span>` : ''}
               </div>
             ` : ''}
@@ -5201,39 +5500,77 @@
 
     function renderWidgetTimeline() {
       const rows = db.settings.widgetRows || 3;
-      const maxItems = rows === 1 ? 0 : rows === 2 ? 2 : rows === 3 ? 4 : 6;
       const list = document.getElementById('widget-timeline-list');
-      if (maxItems === 0) { list.innerHTML = ''; return; }
+      if (rows === 1) { list.innerHTML = ''; return; }
 
       const mode = state.activeWidgetTab;
-      let items = [];
+      const now = new Date();
+      const todayKey = toLocalDateKey(now);
+      const yDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const yesterdayKey = toLocalDateKey(yDate);
+
+      let undatedTodos = [];
+      let undatedIds = new Set();
       if (mode === 'auto' || mode === 'todo') {
-        const pinnedLimit = Math.max(0, Math.min(maxItems, db.settings.widgetUndatedCount ?? 3));
-        const undatedTodos = db.entries
+        const pinnedLimit = Math.max(0, Math.min(6, db.settings.widgetUndatedCount ?? 3));
+        undatedTodos = db.entries
           .filter(e => e.type === 'todo' && !e.isFuture && !e.archived && e.isDated === false)
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
           .slice(0, pinnedLimit);
-        const undatedIds = new Set(undatedTodos.map(e => e.id));
-        const rest = db.entries
-          .filter(e => !e.isFuture && !e.archived && !undatedIds.has(e.id))
-          .filter(e => mode === 'auto' || e.type === mode)
-          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-        items = [...undatedTodos, ...rest].slice(0, maxItems);
-      } else {
-        items = db.entries
-          .filter(e => !e.isFuture && !e.archived && e.type === mode)
-          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
-          .slice(0, maxItems);
+        undatedIds = new Set(undatedTodos.map(e => e.id));
       }
 
-      if (!items.length) {
-        list.innerHTML = `<div class="py-3 text-center text-xs text-[var(--muted-foreground)]">No recent ${MODE_LABELS[mode].toLowerCase()} entries.</div>`;
+      const rollOverdue = db.settings.autoRollMissedTodos !== false && (mode === 'auto' || mode === 'todo');
+      const rolledMissed = rollOverdue
+        ? db.entries
+            .filter(e => isOverdueTodo(e))
+            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+        : [];
+      const rolledIds = new Set(rolledMissed.map(e => e.id));
+
+      const datedItems = db.entries
+        .filter(e => !e.isFuture && !e.archived && !undatedIds.has(e.id) && !rolledIds.has(e.id))
+        .filter(e => mode === 'auto' || e.type === mode)
+        .filter(e => {
+          const dk = toLocalDateKey(e.timestamp);
+          return dk === todayKey || dk === yesterdayKey;
+        })
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      if (!undatedTodos.length && !rolledMissed.length && !datedItems.length) {
+        list.innerHTML = `<div class="py-3 text-center text-xs text-[var(--muted-foreground)]">No ${MODE_LABELS[mode].toLowerCase()} entries for today or yesterday.</div>`;
         return;
       }
 
-      list.innerHTML = items.map((e, i) =>
-        renderRailRow(e, i, items.length, { compact: true, isFuture: false, connectTop: i > 0, connectBottom: i < items.length - 1 })
-      ).join('');
+      let html = '';
+      if (undatedTodos.length) {
+        html += undatedTodos.map((e, i) =>
+          renderRailRow(e, i, undatedTodos.length, { compact: true, isFuture: false, connectTop: false, connectBottom: false })
+        ).join('');
+      }
+      if (undatedTodos.length && (rolledMissed.length || datedItems.length)) {
+        html += `<div data-widget-pinned-divider="1" class="my-1.5 border-t border-[var(--card-border)]"></div>`;
+      }
+      if (rolledMissed.length) {
+        html += `<div data-widget-overdue-group="1" class="space-y-0.5 mb-1">` + rolledMissed.map((e, i) =>
+          renderRailRow(e, i, rolledMissed.length, { compact: true, isFuture: false, connectTop: false, connectBottom: false })
+        ).join('') + `</div>`;
+      }
+      if (datedItems.length) {
+        let shownYesterdayHeader = false;
+        datedItems.forEach((e, i) => {
+          const dk = toLocalDateKey(e.timestamp);
+          if (dk === yesterdayKey && !shownYesterdayHeader) {
+            shownYesterdayHeader = true;
+            html += `<div class="flex items-center gap-2 pt-1.5 pb-0.5 text-[10px] font-mono font-medium select-none"><span style="color: var(--ql-accent);">Yesterday</span><span class="flex-1 h-[1px]" style="background: var(--card-border);"></span></div>`;
+          }
+          const prevSameDay = i > 0 && toLocalDateKey(datedItems[i - 1].timestamp) === dk;
+          const nextSameDay = i < datedItems.length - 1 && toLocalDateKey(datedItems[i + 1].timestamp) === dk;
+          html += renderRailRow(e, i, datedItems.length, { compact: true, isFuture: false, connectTop: prevSameDay, connectBottom: nextSameDay });
+        });
+      }
+
+      list.innerHTML = html;
     }
 
     // --- FULL-SCREEN SCROLLABLE CALENDAR (Go to Date + Daily Entry Summaries) ---
@@ -5685,13 +6022,21 @@
       }
       const pinnedIds = new Set(pinnedTodos.map(e => e.id));
 
+      const rollOverdue = db.settings.autoRollMissedTodos !== false && tab === 'timeline' && !dateFilter;
+      const rolledMissed = rollOverdue
+        ? db.entries
+            .filter(e => isOverdueTodo(e) && filterByTag(e) && (!q || e.text.toLowerCase().includes(q)))
+            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+        : [];
+      const rolledIds = new Set(rolledMissed.map(e => e.id));
+
       const past = db.entries
-        .filter(e => !e.isFuture && !e.archived && !pinnedIds.has(e.id) && filterByTab(e) && filterByTag(e) && filterByDate(e))
+        .filter(e => !e.isFuture && !e.archived && !pinnedIds.has(e.id) && !rolledIds.has(e.id) && filterByTab(e) && filterByTag(e) && filterByDate(e))
         .filter(e => !q || e.text.toLowerCase().includes(q))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
       const el = document.getElementById('timeline-list');
-      if (!futures.length && !pinnedTodos.length && !past.length) {
+      if (!futures.length && !rolledMissed.length && !pinnedTodos.length && !past.length) {
         if (dateFilter) {
           const lbl = formatDateKeyLabel(dateFilter);
           el.innerHTML = `
@@ -5721,6 +6066,16 @@
           <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
         </div>
       `;
+
+      // Rolled-over missed To-Dos directly under TODAY (when autoRollMissedTodos is ON)
+      if (rolledMissed.length) {
+        html += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
+        html += `<div class="px-1.5 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${rolledMissed.length}</div>`;
+        html += rolledMissed.map((e, i) =>
+          renderRailRow(e, i, rolledMissed.length, { isFuture: false, connectTop: false, connectBottom: false })
+        ).join('');
+        html += `</div>`;
+      }
 
       // Pinned non-dated To-Dos block directly under TODAY
       if (pinnedTodos.length) {
@@ -5784,7 +6139,9 @@
 
     function renderTodos() {
       const dateFilter = state.activeDateFilter;
+      const q = ((document.getElementById('todo-search') && document.getElementById('todo-search').value) || '').toLowerCase().trim();
       const filterByDate = (e, useCompleted = false) => !dateFilter || toLocalDateKey(useCompleted ? (e.completedAt || e.timestamp) : e.timestamp) === dateFilter;
+      const filterByQ = (e) => !q || (e.text || '').toLowerCase().includes(q);
 
       const todoDatePill = document.getElementById('todo-date-pill');
       if (todoDatePill) {
@@ -5796,13 +6153,24 @@
         }
       }
 
-      const futureTodos = db.entries.filter(e => e.type === 'todo' && e.isFuture && !e.archived && filterByDate(e)).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      const active = db.entries.filter(e => e.type === 'todo' && !e.isFuture && !e.archived && filterByDate(e));
-      const archived = db.entries.filter(e => e.type === 'todo' && e.archived && filterByDate(e, true));
+      const futureTodos = db.entries.filter(e => e.type === 'todo' && e.isFuture && !e.archived && filterByDate(e) && filterByQ(e)).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+      const active = db.entries
+        .filter(e => e.type === 'todo' && !e.isFuture && !e.archived && filterByDate(e) && filterByQ(e))
+        .sort((a, b) => {
+          if (db.settings.autoRollMissedTodos !== false) {
+            const ao = isOverdueTodo(a) ? 1 : 0;
+            const bo = isOverdueTodo(b) ? 1 : 0;
+            if (ao !== bo) return bo - ao;
+          }
+          return new Date(b.timestamp) - new Date(a.timestamp);
+        });
+      const archived = db.entries.filter(e => e.type === 'todo' && e.archived && !e.hiddenFromTodoArchive && filterByDate(e, true) && filterByQ(e));
 
       document.getElementById('tab-todo-count').textContent = active.length ? `${active.length}` : '';
       document.getElementById('archive-count').textContent = archived.length;
       document.getElementById('setting-autolog-todo').checked = !!db.settings.autoLogTodo;
+      const tHint = document.getElementById('todo-swipe-hint');
+      if (tHint) tHint.textContent = db.settings.gesturesEnabled !== false ? 'Tap or swipe → to archive.' : 'Tap circle to archive.';
 
       const futEl = document.getElementById('app-todo-future');
       futEl.innerHTML = futureTodos.length ? `
@@ -5823,8 +6191,8 @@
                   <div ondblclick="event.stopPropagation(); event.preventDefault(); startInlineEdit('${f.id}')" class="text-sm break-words">${renderTextWithHashtags(f.text)}</div>
                   <div class="font-mono text-[var(--muted-foreground)]">
                     ${isGCalSynced(f)
-                      ? `<span onclick="event.stopPropagation(); event.preventDefault(); openInGoogleCalendar('${f.id}')" title="Open in Google Calendar" class="cursor-pointer hover:underline font-medium" style="color: var(--ql-accent);">${formatDate(f.timestamp)}${timeTxt}</span>`
-                      : `<span>${formatDate(f.timestamp)}${timeTxt}</span>`}${repeatSummary(f) ? ` · ↻ ${repeatSummary(f)}` : ''}
+                      ? `<span onclick="event.stopPropagation(); event.preventDefault(); openInGoogleCalendar('${f.id}')" title="Open in Google Calendar" class="cursor-pointer hover:underline font-medium" style="color: var(--ql-accent);">${formatShortMonthDay(f.timestamp)}${timeTxt}</span>`
+                      : `<span>${formatShortMonthDay(f.timestamp)}${timeTxt}</span>`}${repeatSummary(f) ? ` · ↻ ${repeatSummary(f)}` : ''}
                   </div>
                 </div>
               </button>
@@ -5841,16 +6209,17 @@
       actEl.innerHTML = active.length ? active.map(t => {
         const isEditing = state.editingEntryId === t.id;
         if (isEditing) return `<div class="py-1">${renderInlineEditComposer(t)}</div>`;
+        const overdue = isOverdueTodo(t);
         return `
-        <div data-swipe-id="${t.id}" data-swipe-todo="1" data-todo-id="${t.id}" class="todo-row group flex items-center justify-between gap-2 py-2 px-1 ${state.lastAddedId === t.id ? 'entry-new' : ''}">
+        <div data-swipe-id="${t.id}" data-swipe-todo="1" data-todo-id="${t.id}" class="todo-row group flex items-center justify-between gap-2 py-2 ${overdue ? 'overdue-row px-2 my-0.5' : 'px-1'} ${state.lastAddedId === t.id ? 'entry-new' : ''}">
           <button onclick="completeEntryAnimated('${t.id}')" class="flex items-center gap-3 flex-1 text-left min-w-0">
-            <span class="check-box w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 hover:scale-110 transition-transform" style="border-color: var(--ql-col-todo);">
+            <span class="check-box w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 hover:scale-110 transition-transform" style="border-color: ${overdue ? 'var(--ql-overdue)' : 'var(--ql-col-todo)'};">
               <span class="check-ring absolute inset-0 rounded-full border-2 pointer-events-none opacity-0" style="border-color: var(--ql-col-done);"></span>
               <svg class="check-svg w-2.5 h-2.5" style="color: var(--ql-accent-fg);" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg>
             </span>
             <div class="min-w-0">
               <div ondblclick="event.stopPropagation(); event.preventDefault(); startInlineEdit('${t.id}')" class="text-sm break-words">${renderTextWithHashtags(t.text)}</div>
-              <div class="text-xs text-[var(--muted-foreground)] font-mono">${t.isDated === false ? 'No date' : (t.hasTime === false ? formatDate(t.timestamp) : `${formatDate(t.timestamp)} · ${formatTime(t.timestamp)}`)}</div>
+              <div class="text-xs font-mono ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'}" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${t.isDated === false ? 'No date' : (overdue ? formatShortMonthDay(t.timestamp) : (t.hasTime === false ? formatShortMonthDay(t.timestamp) : `${formatShortMonthDay(t.timestamp)} · ${formatTime(t.timestamp)}`))}</div>
             </div>
           </button>
           <div class="flex items-center gap-0.5 shrink-0">
@@ -5877,6 +6246,18 @@
           <button onclick="restoreTodo('${t.id}')" class="hover:underline shrink-0" style="color: var(--ql-accent);">Restore</button>
         </div>
       `).join('') : `<div class="py-2 text-xs text-[var(--muted-foreground)]">Empty.</div>`;
+
+      if (!state.todoInitialScrollDone && futureTodos.length && state.appTab === 'todos') {
+        state.todoInitialScrollDone = true;
+        requestAnimationFrame(() => {
+          const sc = document.getElementById('todo-scroll-container');
+          const anchor = document.getElementById('todo-today-anchor');
+          if (sc && anchor) sc.scrollTop = Math.max(0, anchor.offsetTop);
+          onTodoScroll();
+        });
+      } else {
+        requestAnimationFrame(onTodoScroll);
+      }
     }
 
     function renderAll() {
@@ -5923,13 +6304,17 @@
 
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
-        const modal = document.getElementById('notes-fullscreen-modal');
-        if (!modal || !modal.classList.contains('is-open')) return;
         const kbdH = Math.max(0, window.innerHeight - window.visualViewport.height);
-        const spacer = document.getElementById('notes-fs-kbd-spacer');
-        if (spacer && kbdH > 80) {
-          spacer.style.height = `${kbdH}px`;
+        const modal = document.getElementById('notes-fullscreen-modal');
+        if (modal && modal.classList.contains('is-open')) {
+          const spacer = document.getElementById('notes-fs-kbd-spacer');
+          if (spacer && kbdH > 80) spacer.style.height = `${kbdH}px`;
+          return;
         }
+        const activeTarget = document.getElementById('rowedit-input')
+          || (document.getElementById('capture-overlay')?.classList.contains('is-open') ? document.getElementById('overlay-input') : null)
+          || (document.getElementById('app-inline-composer')?.classList.contains('is-open') ? document.getElementById('inline-input') : null);
+        ensureEditBoxVisible(activeTarget);
       });
     }
 
