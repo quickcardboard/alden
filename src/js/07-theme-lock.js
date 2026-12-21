@@ -99,12 +99,7 @@
       document.documentElement.style.fontSize = FONT_SCALE_PX[key];
       const wrap = document.getElementById('font-scale-controls');
       if (wrap) {
-        wrap.querySelectorAll('[data-fscale]').forEach(btn => {
-          const active = btn.dataset.fscale === key;
-          btn.style.background = active ? 'var(--ql-accent)' : 'var(--background)';
-          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
-          btn.style.borderColor = active ? 'var(--ql-accent)' : 'var(--card-border)';
-        });
+        setSegActive(wrap.querySelectorAll('[data-fscale]'), btn => btn.dataset.fscale === key);
       }
     }
 
@@ -125,11 +120,7 @@
       });
       const wrap = document.getElementById('color-mode-controls');
       if (wrap) {
-        wrap.querySelectorAll('[data-cmode]').forEach(btn => {
-          const active = btn.dataset.cmode === m;
-          btn.style.background = active ? 'var(--ql-accent)' : 'transparent';
-          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
-        });
+        setSegActive(wrap.querySelectorAll('[data-cmode]'), btn => btn.dataset.cmode === m);
       }
     }
 
@@ -164,22 +155,12 @@
       const tf = db.settings.timeFormat === '24h' ? '24h' : '12h';
       const tfWrap = document.getElementById('time-format-controls');
       if (tfWrap) {
-        tfWrap.querySelectorAll('[data-tfmt]').forEach(btn => {
-          const active = btn.dataset.tfmt === tf;
-          btn.style.background = active ? 'var(--ql-accent)' : 'var(--card)';
-          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
-          btn.style.borderColor = active ? 'var(--ql-accent)' : 'var(--card-border)';
-        });
+        setSegActive(tfWrap.querySelectorAll('[data-tfmt]'), btn => btn.dataset.tfmt === tf);
       }
       const ws = db.settings.weekStart === 1 ? 1 : 0;
       const wsWrap = document.getElementById('week-start-controls');
       if (wsWrap) {
-        wsWrap.querySelectorAll('[data-wstart]').forEach(btn => {
-          const active = parseInt(btn.dataset.wstart, 10) === ws;
-          btn.style.background = active ? 'var(--ql-accent)' : 'var(--card)';
-          btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
-          btn.style.borderColor = active ? 'var(--ql-accent)' : 'var(--card-border)';
-        });
+        setSegActive(wsWrap.querySelectorAll('[data-wstart]'), btn => parseInt(btn.dataset.wstart, 10) === ws);
       }
       const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
       const mEl = document.getElementById('setting-hour-morning-label');

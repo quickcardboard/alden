@@ -41,27 +41,156 @@
       text-overflow: ellipsis;
     }
 
-    /* Buttons. Same metrics as the "+ New" action pill. */
+    /* ---------------------------------------------------------------
+       Buttons: the "Track" style. A capsule that carries a node, like the
+       timeline rail. Pressing slides the node along its groove.
+         .ql-btn + .ql-btn-primary | -quiet | -soft | -danger   (+ .ql-btn-sm)
+         <span class="ql-btn-icon"><svg/></span> replaces the node with an icon
+         .ql-btn-hold      destructive: fills while held (see holdToConfirm)
+         .ql-icon-btn      round icon-only button
+         .ql-seg > button  choice group; the selected one has .is-active
+       --------------------------------------------------------------- */
+    :root { --ql-btn-radius: 999px; }
+    :root[data-feel="sharp"], #ql-root[data-feel="sharp"] { --ql-btn-radius: 4px; }
+
     .ql-btn {
-      min-height: 2.25rem;
-      padding: 0 14px;
+      --node: 10px;
+      position: relative;
+      overflow: hidden;
+      min-height: 2.5rem;
+      padding: 0 16px 0 12px;
       font-size: 0.9rem;
       line-height: 1;
       font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 8px;
       white-space: nowrap;
-      border-radius: var(--ql-pill-radius);
+      border-radius: var(--ql-btn-radius);
       border: 1px solid transparent;
+      -webkit-tap-highlight-color: transparent;
       transition: transform 0.14s var(--spring), opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
     }
-    .ql-btn:active { transform: scale(0.95); }
+    .ql-btn::before {
+      content: '';
+      flex-shrink: 0;
+      width: var(--node);
+      height: var(--node);
+      box-sizing: border-box;
+      border-radius: 999px;
+      transition: transform 0.2s var(--spring);
+    }
+    .ql-btn:active { transform: translateY(1px); }
+    .ql-btn:active::before, .ql-btn:active > .ql-btn-icon { transform: translateX(4px) scale(1.12); }
+    .ql-btn:has(> .ql-btn-icon) { padding-left: 5px; }
+    .ql-btn:has(> .ql-btn-icon)::before { display: none; }
+    .ql-btn-icon {
+      flex-shrink: 0;
+      width: 1.9rem;
+      height: 1.9rem;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s var(--spring);
+    }
+    .ql-btn-icon > svg { width: 0.95rem; height: 0.95rem; }
+    .ql-btn-sm { --node: 8px; min-height: 2rem; padding: 0 12px 0 9px; gap: 6px; font-size: 0.75rem; }
+    .ql-btn-sm:has(> .ql-btn-icon) { padding-left: 4px; }
+    .ql-btn-sm > .ql-btn-icon { width: 1.5rem; height: 1.5rem; }
+    .ql-btn-sm > .ql-btn-icon > svg { width: 0.75rem; height: 0.75rem; }
+
     .ql-btn-primary { background: var(--ql-accent); color: var(--ql-accent-fg); }
-    .ql-btn-primary:hover { opacity: 0.9; }
-    .ql-btn-quiet { background: transparent; color: var(--muted-foreground); border-color: var(--card-border); }
-    .ql-btn-quiet:hover { color: var(--foreground); background: var(--ql-accent-soft); }
+    .ql-btn-primary::before { background: var(--ql-accent-fg); }
+    .ql-btn-primary > .ql-btn-icon { background: var(--ql-accent-fg); color: var(--ql-accent); }
+
+    .ql-btn-quiet { background: var(--background); color: var(--muted-foreground); border-color: var(--card-border); }
+    .ql-btn-quiet::before { border: 2px solid color-mix(in srgb, var(--muted-foreground) 70%, transparent); background: var(--card); }
+    .ql-btn-quiet:hover { color: var(--foreground); }
+
+    .ql-btn-soft {
+      background: color-mix(in srgb, var(--ql-accent) 12%, var(--card));
+      color: color-mix(in srgb, var(--ql-accent) 72%, var(--foreground));
+      border-color: var(--ql-accent-border);
+    }
+    .ql-btn-soft::before { border: 2px solid var(--ql-accent); background: var(--card); }
+    .ql-btn-soft > .ql-btn-icon { background: var(--card); border: 1.5px solid var(--ql-accent-border); }
+
+    .ql-btn-danger { background: var(--error); color: #fff; }
+    .ql-btn-danger::before { background: #fff; }
+
+    /* Hold to confirm: the track fills while held; releasing early cancels. */
+    .ql-btn-hold { background: color-mix(in srgb, var(--error) 78%, #000); color: #fff; isolation: isolate; }
+    .ql-btn-hold::before { background: #fff; }
+    .ql-btn-hold::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: var(--error);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.2s ease;
+    }
+    .ql-btn-hold.is-holding::after { transform: scaleX(1); transition: transform var(--hold-ms, 1000ms) linear; }
+
+    .ql-icon-btn {
+      width: 2.75rem;
+      height: 2.75rem;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: var(--ql-btn-radius);
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      color: var(--muted-foreground);
+      transition: transform 0.14s var(--spring), color 0.14s ease;
+    }
+    .ql-icon-btn:hover { color: var(--foreground); }
+    .ql-icon-btn:active { transform: scale(0.94); }
+
+    /* Choice group: a groove; the chosen option rides in it as an accent capsule. */
+    .ql-seg {
+      display: inline-flex;
+      align-items: stretch;
+      gap: 2px;
+      padding: 3px;
+      border-radius: var(--ql-btn-radius);
+      background: var(--secondary);
+      border: 1px solid var(--card-border);
+    }
+    .ql-seg.grid { display: grid; }
+    .ql-seg > button {
+      min-height: 1.75rem;
+      padding: 0 10px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      border-radius: var(--ql-btn-radius);
+      font-weight: 500;
+      color: var(--muted-foreground);
+      background: transparent;
+      transition: background-color 0.18s ease, color 0.18s ease, transform 0.14s var(--spring);
+    }
+    .ql-seg > button:active { transform: scale(0.96); }
+    .ql-seg > button.is-active {
+      font-weight: 700;
+      color: var(--ql-accent-fg);
+      background: var(--ql-accent);
+      box-shadow: 0 2px 8px -3px color-mix(in srgb, var(--ql-accent) 70%, transparent);
+    }
+    .ql-seg > button.is-active::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      flex-shrink: 0;
+      border-radius: 999px;
+      background: currentColor;
+    }
 
     /* Toast: themed card with a short accent rail and node, echoing the timeline. */
     .ql-toast {
@@ -148,3 +277,9 @@
     .ql-swipe-lane.is-armed .ql-swipe-label { display: inline; }
     /* Dragging a row must not start a text selection. */
     [data-swipe-id] { -webkit-user-select: none; user-select: none; }
+
+    /* Choice groups that wrap onto rows, and tight ones (weekday letters). */
+    .ql-seg.grid { border-radius: min(var(--ql-btn-radius), 14px); }
+    .ql-seg-compact > button { padding: 0 2px; }
+    .ql-seg-compact > button.is-active::before { display: none; }
+    .ql-seg > input { flex-shrink: 0; }

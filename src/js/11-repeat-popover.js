@@ -17,19 +17,14 @@
       const c = state.composers[state.activeComposer];
       const freq = c.repeat || 'none';
       document.getElementById('repeat-pop-hint').textContent = freq === 'none' ? '' : repeatSummary({ ...c, timestamp: c.manualDateISO || new Date().toISOString() });
-      document.querySelectorAll('#repeat-freq-grid .rchip').forEach(b => {
-        const act = b.dataset.rfreq === freq;
-        b.style.background = act ? 'var(--ql-accent)' : 'var(--ql-accent-soft)';
-        b.style.color = act ? 'var(--ql-accent-fg)' : 'var(--foreground)';
-        b.style.borderColor = act ? 'var(--ql-accent)' : 'transparent';
-      });
+      setSegActive(document.querySelectorAll('#repeat-freq-grid .rchip'), b => b.dataset.rfreq === freq);
 
       const wdRow = document.getElementById('repeat-weekdays-row');
       wdRow.classList.toggle('hidden', freq !== 'weekly');
       if (freq === 'weekly') {
         document.getElementById('repeat-day-chips').innerHTML = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((lbl, idx) => {
           const act = (c.repeatDays || []).includes(idx);
-          return `<button type="button" onclick="toggleRepeatDay(${idx})" class="tap-feel py-1 rounded-md font-medium" style="${act ? 'background: var(--ql-accent); color: var(--ql-accent-fg);' : 'background: var(--ql-accent-soft); color: var(--foreground);'}">${lbl}</button>`;
+          return `<button type="button" onclick="toggleRepeatDay(${idx})" class="${act ? 'is-active' : ''}" aria-pressed="${act}">${lbl}</button>`;
         }).join('');
       }
 
@@ -40,13 +35,7 @@
       const afterBtn = document.getElementById('repeat-end-after-btn');
       const countInput = document.getElementById('repeat-end-count');
 
-      neverBtn.style.background = !hasCount ? 'var(--ql-accent)' : 'transparent';
-      neverBtn.style.color = !hasCount ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
-      neverBtn.style.borderColor = 'transparent';
-
-      afterBtn.style.background = hasCount ? 'var(--ql-accent)' : 'transparent';
-      afterBtn.style.color = hasCount ? 'var(--ql-accent-fg)' : 'var(--muted-foreground)';
-      afterBtn.style.borderColor = 'transparent';
+      setSegActive([neverBtn, afterBtn], b => (b === afterBtn) === hasCount);
 
       if (document.activeElement !== countInput) {
         countInput.value = hasCount ? c.repeatCount : '';

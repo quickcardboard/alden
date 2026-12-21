@@ -8,34 +8,34 @@
       <span id="repeat-pop-hint" class="font-mono text-[11px] truncate max-w-[110px]" style="color: var(--ql-accent);"></span>
     </div>
 
-    <div class="grid grid-cols-3 gap-1.5" id="repeat-freq-grid">
-      <button type="button" onclick="setActiveRepeat('none')" data-rfreq="none" class="rchip tap-feel py-1.5 ql-pill-radius font-medium border border-transparent">None</button>
-      <button type="button" onclick="setActiveRepeat('daily')" data-rfreq="daily" class="rchip tap-feel py-1.5 ql-pill-radius font-medium border border-transparent">Daily</button>
-      <button type="button" onclick="setActiveRepeat('weekdays')" data-rfreq="weekdays" class="rchip tap-feel py-1.5 ql-pill-radius font-medium border border-transparent">Weekdays</button>
-      <button type="button" onclick="setActiveRepeat('weekly')" data-rfreq="weekly" class="rchip tap-feel py-1.5 ql-pill-radius font-medium border border-transparent">Weekly</button>
-      <button type="button" onclick="setActiveRepeat('monthly')" data-rfreq="monthly" class="rchip tap-feel py-1.5 ql-pill-radius font-medium border border-transparent">Monthly</button>
-      <button type="button" onclick="setActiveRepeat('yearly')" data-rfreq="yearly" class="rchip tap-feel py-1.5 ql-pill-radius font-medium border border-transparent">Yearly</button>
+    <div class="ql-seg grid grid-cols-3" id="repeat-freq-grid">
+      <button type="button" onclick="setActiveRepeat('none')" data-rfreq="none" class="rchip">None</button>
+      <button type="button" onclick="setActiveRepeat('daily')" data-rfreq="daily" class="rchip">Daily</button>
+      <button type="button" onclick="setActiveRepeat('weekdays')" data-rfreq="weekdays" class="rchip">Weekdays</button>
+      <button type="button" onclick="setActiveRepeat('weekly')" data-rfreq="weekly" class="rchip">Weekly</button>
+      <button type="button" onclick="setActiveRepeat('monthly')" data-rfreq="monthly" class="rchip">Monthly</button>
+      <button type="button" onclick="setActiveRepeat('yearly')" data-rfreq="yearly" class="rchip">Yearly</button>
     </div>
 
     <!-- Multi-Weekday Picker (Shown when Weekly is selected) -->
     <div id="repeat-weekdays-row" class="hidden space-y-1">
       <span class="text-[var(--muted-foreground)]">On days</span>
-      <div class="grid grid-cols-7 gap-1 font-mono" id="repeat-day-chips"></div>
+      <div class="ql-seg ql-seg-compact grid grid-cols-7 font-mono" id="repeat-day-chips"></div>
     </div>
 
     <!-- End Condition: Explicit ∞ No end | After [ N ] events (Auto-highlights number on tap) -->
     <div id="repeat-end-row" class="hidden pt-1.5 space-y-1.5" style="border-top: 1px solid var(--ql-accent-border);">
       <span class="text-[var(--muted-foreground)] block">Ends</span>
-      <div class="flex items-center gap-1 p-1 ql-pill-radius" style="background: var(--ql-accent-soft); border: 1px solid var(--ql-accent-border);">
-        <button type="button" id="repeat-end-never-btn" onclick="setRepeatEndMode('never')" class="tap-feel flex-1 py-1 px-2 ql-pill-radius font-medium border border-transparent">No end</button>
-        <button type="button" id="repeat-end-after-btn" onclick="setRepeatEndMode('after')" class="tap-feel py-1 px-2 ql-pill-radius font-medium border border-transparent">After</button>
+      <div class="ql-seg flex items-center">
+        <button type="button" id="repeat-end-never-btn" onclick="setRepeatEndMode('never')" class="flex-1">No end</button>
+        <button type="button" id="repeat-end-after-btn" onclick="setRepeatEndMode('after')">After</button>
         <input id="repeat-end-count" type="number" inputmode="numeric" min="1" max="365" placeholder="5" onfocus="onRepeatCountFocus(this)" onclick="this.select()" oninput="setActiveRepeatCount(this.value)" class="no-spinner w-11 bg-[var(--card)] text-[var(--foreground)] ql-pill-radius px-1 py-1 font-mono text-xs text-center focus:outline-none" style="border: 1px solid var(--ql-accent-border);" />
         <span class="text-[var(--muted-foreground)] shrink-0 pr-1">evts</span>
       </div>
     </div>
 
     <div class="flex items-center justify-end pt-1" style="border-top: 1px solid var(--ql-accent-border);">
-      <button type="button" onclick="closeAllFloatingPopovers()" class="tap-feel px-3.5 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Done</button>
+      <button type="button" onclick="closeAllFloatingPopovers()" class="ql-btn ql-btn-primary ql-btn-sm">Done</button>
     </div>
   </div>
 

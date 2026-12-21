@@ -278,8 +278,18 @@ These exist because past changes repeatedly fixed one thing and broke another.
   `.ql-btn-primary` (Save/Done) so every editor looks the same.
 * Toasts (`.ql-toast`) are theme cards with a short accent rail and node, like
   the timeline. Call `showToast(msg, onUndo, {duration})`.
-* The button style itself (rail-derived options) is still being chosen; when
-  it is, change `.ql-btn-*` in `07-components.css` and every editor follows.
+* Buttons use the **Track** style (`07-components.css`): a capsule carrying a
+  node, like the timeline rail.
+  * `.ql-btn` + `.ql-btn-primary` (main action), `.ql-btn-quiet` (Cancel,
+    secondary), `.ql-btn-soft` (accent secondary), `.ql-btn-danger`;
+    `.ql-btn-sm` for compact rows. Put an icon in `<span class="ql-btn-icon">`
+    to replace the node.
+  * `.ql-btn-hold` for destructive actions: wire it with `holdToConfirm()` /
+    `holdToConfirmClick()` and follow up with an Undo toast.
+  * `.ql-icon-btn` for icon-only buttons (always give an `aria-label`).
+  * `.ql-seg` for a choice group; mark the chosen option with
+    `setSegActive(buttons, predicate)`, never by painting inline colours.
+  * Corners follow the Soft/Sharp setting via `--ql-btn-radius`.
 
 ---
 

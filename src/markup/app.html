@@ -10,7 +10,7 @@
             <button onclick="setAppTab('notes')" data-atab="notes" class="pb-2.5 font-medium transition">Notes</button>
             <button onclick="setAppTab('todos')" data-atab="todos" class="pb-2.5 font-medium transition">To-Do <span id="tab-todo-count" class="font-mono opacity-65"></span></button>
           </div>
-          <button id="app-new-btn" onclick="toggleInlineComposer()" class="tap-feel mb-2 shrink-0 ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ New</button>
+          <button id="app-new-btn" onclick="toggleInlineComposer()" class="mb-2 shrink-0 ql-btn ql-btn-primary"><span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>New</button>
         </div>
 
         <!-- INLINE +NEW COMPOSER -->
@@ -86,8 +86,8 @@
               </button>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="closeInlineComposer()" class="tap-feel h-8 inline-flex items-center px-3 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-              <button type="button" onclick="saveComposerEntry('inline')" class="tap-feel h-8 inline-flex items-center px-4 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+              <button type="button" onclick="closeInlineComposer()" class="ql-btn ql-btn-quiet ql-btn-sm">Cancel</button>
+              <button type="button" onclick="saveComposerEntry('inline')" class="ql-btn ql-btn-primary ql-btn-sm">Save</button>
             </div>
           </div>
         </div>
@@ -96,7 +96,7 @@
         <div id="app-view-rail" class="space-y-1">
           <div id="rail-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="scroll-today-pill" onclick="scrollToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+              <button id="scroll-today-pill" onclick="scrollToToday()" class="hidden ql-btn ql-btn-primary ql-btn-sm">
                 <span>Today</span>
               </button>
               <button id="active-hashtag-pill" onclick="setHashtagFilter(null)" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
@@ -124,7 +124,7 @@
         <div id="app-view-todos" class="hidden space-y-1">
           <div id="todo-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+              <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden ql-btn ql-btn-primary ql-btn-sm">
                 <span>Today</span>
               </button>
               <button id="todo-date-pill" onclick="clearDateFilter()" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
@@ -164,12 +164,12 @@
             </summary>
             <div class="settings-acc-body space-y-2.5">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div id="color-mode-controls" class="inline-flex items-center rounded-lg border border-[var(--card-border)] bg-[var(--background)] p-0.5 text-[11px]">
-                  <button type="button" data-cmode="system" onclick="setColorMode('system')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Auto</button>
-                  <button type="button" data-cmode="light" onclick="setColorMode('light')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Light</button>
-                  <button type="button" data-cmode="dark" onclick="setColorMode('dark')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Dark</button>
+                <div id="color-mode-controls" class="ql-seg text-[11px]">
+                  <button type="button" data-cmode="system" onclick="setColorMode('system')">Auto</button>
+                  <button type="button" data-cmode="light" onclick="setColorMode('light')">Light</button>
+                  <button type="button" data-cmode="dark" onclick="setColorMode('dark')">Dark</button>
                 </div>
-                <button type="button" onclick="toggleCornerFeel()" id="feel-toggle-btn" class="tap-feel px-2.5 py-0.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Corners: Soft</button>
+                <button type="button" onclick="toggleCornerFeel()" id="feel-toggle-btn" class="ql-btn ql-btn-quiet ql-btn-sm">Corners: Soft</button>
               </div>
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -189,11 +189,11 @@
               <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
                 <div class="space-y-1.5">
                   <span class="text-[var(--muted-foreground)] font-medium block">Text size</span>
-                  <div id="font-scale-controls" class="grid grid-cols-4 gap-1.5 w-full">
-                    <button type="button" data-fscale="sm" onclick="setFontScale('sm')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Small</button>
-                    <button type="button" data-fscale="md" onclick="setFontScale('md')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Default</button>
-                    <button type="button" data-fscale="lg" onclick="setFontScale('lg')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Large</button>
-                    <button type="button" data-fscale="xl" onclick="setFontScale('xl')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">XL</button>
+                  <div id="font-scale-controls" class="ql-seg grid grid-cols-4 w-full">
+                    <button type="button" data-fscale="sm" onclick="setFontScale('sm')" class="text-xs">Small</button>
+                    <button type="button" data-fscale="md" onclick="setFontScale('md')" class="text-xs">Default</button>
+                    <button type="button" data-fscale="lg" onclick="setFontScale('lg')" class="text-xs">Large</button>
+                    <button type="button" data-fscale="xl" onclick="setFontScale('xl')" class="text-xs">XL</button>
                   </div>
                 </div>
                 <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2 overflow-hidden">
@@ -283,16 +283,16 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
                     <span class="text-[var(--muted-foreground)]">Clock format</span>
-                    <div id="time-format-controls" class="inline-flex items-center gap-1">
-                      <button type="button" data-tfmt="12h" onclick="setTimeFormat('12h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">12h</button>
-                      <button type="button" data-tfmt="24h" onclick="setTimeFormat('24h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">24h</button>
+                    <div id="time-format-controls" class="ql-seg text-[11px]">
+                      <button type="button" data-tfmt="12h" onclick="setTimeFormat('12h')">12h</button>
+                      <button type="button" data-tfmt="24h" onclick="setTimeFormat('24h')">24h</button>
                     </div>
                   </div>
                   <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
                     <span class="text-[var(--muted-foreground)]">Week starts</span>
-                    <div id="week-start-controls" class="inline-flex items-center gap-1">
-                      <button type="button" data-wstart="0" onclick="setWeekStart(0)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Sun</button>
-                      <button type="button" data-wstart="1" onclick="setWeekStart(1)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Mon</button>
+                    <div id="week-start-controls" class="ql-seg text-[11px]">
+                      <button type="button" data-wstart="0" onclick="setWeekStart(0)">Sun</button>
+                      <button type="button" data-wstart="1" onclick="setWeekStart(1)">Mon</button>
                     </div>
                   </div>
                 </div>
@@ -393,7 +393,7 @@
                   <div class="space-y-1 pt-0.5">
                     <div class="flex items-center justify-between gap-2">
                       <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Calendars to sync</span>
-                      <button type="button" id="gcal-sync-now-btn" onclick="syncNowGoogleCalendar()" class="tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Sync now</button>
+                      <button type="button" id="gcal-sync-now-btn" onclick="syncNowGoogleCalendar()" class="ql-btn ql-btn-soft ql-btn-sm">Sync now</button>
                     </div>
                     <div id="gcal-calendar-list" class="space-y-1 text-xs"></div>
                   </div>
@@ -424,7 +424,7 @@
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Security</span>
-                  <button type="button" id="lock-now-btn" onclick="lockApp()" class="hidden tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Lock now</button>
+                  <button type="button" id="lock-now-btn" onclick="lockApp()" class="hidden ql-btn ql-btn-soft ql-btn-sm">Lock now</button>
                 </div>
                 <label class="inline-flex items-center gap-2 cursor-pointer select-none">
                   <input id="setting-biometric-lock" type="checkbox" onchange="onBiometricToggleChange(this)" style="accent-color: var(--ql-accent);" />
@@ -450,9 +450,9 @@
                     <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" id="backup-change-folder-btn" onclick="backupToLocalMarkdownFolder(true)" class="tap-feel px-2.5 py-1.5 ql-pill-radius text-xs border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Change folder</button>
-                    <button type="button" onclick="restoreFromBackup()" class="tap-feel px-3 py-1.5 ql-pill-radius text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)]">Restore backup</button>
-                    <button type="button" onclick="backupToLocalMarkdownFolder(false)" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
+                    <button type="button" id="backup-change-folder-btn" onclick="backupToLocalMarkdownFolder(true)" class="ql-btn ql-btn-quiet ql-btn-sm">Change folder</button>
+                    <button type="button" onclick="restoreFromBackup()" class="ql-btn ql-btn-soft ql-btn-sm">Restore backup</button>
+                    <button type="button" onclick="backupToLocalMarkdownFolder(false)" class="ql-btn ql-btn-primary ql-btn-sm">Back up now</button>
                     <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
                   </div>
                 </div>
@@ -489,7 +489,7 @@
 
               <div class="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between">
                 <span class="text-[var(--muted-foreground)]">Clear all local entries on this device</span>
-                <button type="button" onclick="clearAllLocalData()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--error)] hover:bg-[var(--secondary)]">Clear Data</button>
+                <button type="button" onpointerdown="holdToConfirm(event, this, clearAllLocalData)" onclick="holdToConfirmClick(event, this, clearAllLocalData)" class="ql-btn ql-btn-hold ql-btn-sm">Hold to clear</button>
               </div>
             </div>
           </details>
@@ -497,11 +497,11 @@
 
         <!-- Unified Bottom App Bar: Settings Cog (left) · Go to Date (right) -->
         <div id="app-bottom-bar" class="flex items-center justify-between gap-3 pt-2.5 border-t border-[var(--card-border)] text-xs">
-          <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="tap-feel inline-flex items-center justify-center w-11 h-11 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+          <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="ql-icon-btn">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="tap-feel ml-auto inline-flex items-center gap-2 h-11 px-4 text-sm font-medium ql-action-pill ql-pill-radius" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="ml-auto ql-btn ql-btn-soft">
+            <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
             <span>Go to date</span>
           </button>
         </div>

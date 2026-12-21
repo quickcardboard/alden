@@ -121,3 +121,40 @@
       }
     }
 
+
+    // Marks the selected option of a .ql-seg choice group.
+    function setSegActive(buttons, isActive) {
+      buttons.forEach(btn => {
+        const on = !!isActive(btn);
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    // .ql-btn-hold: runs `action` only after the button is held for `ms`.
+    // Usage: <button class="ql-btn ql-btn-hold" onpointerdown="holdToConfirm(event, this, fn)"
+    //                onclick="holdToConfirmClick(event, this, fn)">
+    function holdToConfirm(e, btn, action, ms = 1000) {
+      if (e.button > 0) return;
+      btn.style.setProperty('--hold-ms', ms + 'ms');
+      btn.classList.add('is-holding');
+      triggerHaptic('light');
+      const stop = () => {
+        clearTimeout(btn._holdTimer);
+        btn.classList.remove('is-holding');
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.removeEventListener(t, stop));
+      };
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(t => btn.addEventListener(t, stop));
+      btn._holdTimer = setTimeout(() => {
+        stop();
+        btn._holdDone = Date.now();
+        triggerHaptic('heavy');
+        action();
+      }, ms);
+    }
+    function holdToConfirmClick(e, btn, action) {
+      // Keyboard activation (detail 0) can't hold; it acts directly (an Undo toast follows).
+      if (e.detail === 0) { action(); return; }
+      if (btn._holdDone && Date.now() - btn._holdDone < 600) return;
+      showToast('Hold to confirm');
+    }

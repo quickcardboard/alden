@@ -7,11 +7,11 @@
       <h2 id="lock-screen-title" class="text-base font-semibold tracking-tight">Alden is locked</h2>
       <p id="lock-screen-subtitle" class="text-xs text-[var(--muted-foreground)]">Verify your identity to view your entries.</p>
     </div>
-    <button type="button" onclick="unlockWithBiometrics()" class="tap-feel inline-flex items-center gap-2 px-5 py-2.5 ql-pill-radius text-xs font-medium shadow hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
-      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.5 1 4.5 2.5 6"/><path d="M15 14a3 3 0 0 0-3-3"/><path d="M6.5 14a5.5 5.5 0 0 1 11 0c0 2-.5 3.5-1.2 5"/><path d="M4 11.5a8 8 0 0 1 16 0"/></svg>
+    <button type="button" onclick="unlockWithBiometrics()" class="ql-btn ql-btn-primary">
+      <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.5 1 4.5 2.5 6"/><path d="M15 14a3 3 0 0 0-3-3"/><path d="M6.5 14a5.5 5.5 0 0 1 11 0c0 2-.5 3.5-1.2 5"/><path d="M4 11.5a8 8 0 0 1 16 0"/></svg></span>
       <span id="lock-screen-btn-label">Unlock with Biometrics</span>
     </button>
-    <button type="button" id="lock-screen-cancel-btn" onclick="cancelBiometricPrompt()" class="hidden tap-feel px-4 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+    <button type="button" id="lock-screen-cancel-btn" onclick="cancelBiometricPrompt()" class="hidden ql-btn ql-btn-quiet ql-btn-sm">Cancel</button>
     <p id="lock-screen-status" class="text-[11px] text-[var(--muted-foreground)] min-h-[16px]"></p>
   </div>
 

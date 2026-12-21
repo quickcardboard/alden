@@ -116,10 +116,7 @@
       stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
       document.getElementById('app-inline-composer').classList.remove('is-open');
       const newBtn = document.getElementById('app-new-btn');
-      if (newBtn) {
-        newBtn.textContent = '+ New';
-        newBtn.classList.toggle('hidden', state.appTab === 'export');
-      }
+      if (newBtn) newBtn.classList.toggle('hidden', state.appTab === 'export');
     }
 
     function setComposerMode(scope, mode) {

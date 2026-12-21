@@ -14,8 +14,8 @@
         <canvas id="markup-draw-canvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none" onpointerdown="onMarkupPointerDown(event)"></canvas>
         <div id="markup-crop-rect" class="hidden absolute border-2 border-dashed pointer-events-none" style="border-color: var(--ql-accent); background: color-mix(in srgb, var(--ql-accent) 16%, transparent);"></div>
       </div>
-      <button type="button" id="markup-apply-crop-btn" onclick="applyMarkupCrop()" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 tap-feel inline-flex items-center gap-1 px-3 py-1.5 ql-pill-radius text-xs font-medium shadow-md" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
-        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+      <button type="button" id="markup-apply-crop-btn" onclick="applyMarkupCrop()" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 ql-btn ql-btn-primary ql-btn-sm shadow-md">
+        <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
         <span>Apply Crop</span>
       </button>
     </div>

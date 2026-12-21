@@ -42,3 +42,13 @@ test('an open sheet is pinned to the visual viewport', () => {
   shrinkViewport(app);
   assert.strictEqual(app.getEl('notes-fullscreen-modal').style.height, '400px');
 });
+
+test('setSegActive marks exactly the chosen option', () => {
+  const app = loadApp();
+  app.run(`__btns = ['a', 'b', 'c'].map(k => { const set = new Set(); const attrs = {};
+    return { k, classList: { toggle: (c, on) => on ? set.add(c) : set.delete(c), contains: c => set.has(c) },
+             setAttribute: (n, v) => { attrs[n] = v; }, attrs }; });
+    setSegActive(__btns, b => b.k === 'b');`);
+  assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(__btns.map(b => b.classList.contains('is-active')))")), [false, true, false]);
+  assert.deepStrictEqual(JSON.parse(app.run("JSON.stringify(__btns.map(b => b.attrs['aria-pressed']))")), ['false', 'true', 'false']);
+});

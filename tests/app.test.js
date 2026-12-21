@@ -656,14 +656,14 @@ test('v13: Settings moved to bottom-left cog button, removed from top tabs', () 
 
 test('v13: Cancel button on overlay & inline +New composer, never Close', () => {
   assert.ok(!html.includes("textContent = 'Close'"), 'should never rename + New to Close');
-  assert.ok(html.includes('onclick="closeOverlay()" class="tap-feel h-8 inline-flex items-center px-3'), 'overlay Cancel button missing');
-  assert.ok(html.includes('onclick="closeInlineComposer()" class="tap-feel h-8 inline-flex items-center px-3'), 'inline Cancel button missing');
+  assert.ok(html.includes('onclick="closeOverlay()" class="ql-btn ql-btn-quiet'), 'overlay Cancel button missing');
+  assert.ok(html.includes('onclick="closeInlineComposer()" class="ql-btn ql-btn-quiet'), 'inline Cancel button missing');
   run("setAppTab('timeline'); document.getElementById('app-inline-composer').classList.remove('is-open'); toggleInlineComposer();");
   assert.ok(getEl('app-inline-composer').classList.contains('is-open'));
   assert.ok(getEl('app-new-btn').classList.contains('hidden'), '+ New should hide when inline composer is open');
   run('closeInlineComposer();');
   assert.ok(!getEl('app-new-btn').classList.contains('hidden'), '+ New should reappear after cancel');
-  assert.strictEqual(getEl('app-new-btn').textContent, '+ New');
+  assert.ok(!getEl('app-new-btn').classList.contains('hidden'), '+ New is back after closing');
 });
 
 test('v13: stepPinnedTodos clamps timeline 0..10 and widget 0..6', () => {
@@ -1344,11 +1344,11 @@ test('v16.1: photo markup modal uses compact icon-only controls with no text lab
 });
 
 // ---------- G. v17 Feature Tests (Unified Pills, 4-Group Settings, Auto-Tag Rules, Go-to-Date Jump) ----------
-test('v17: Today, + New, and Go to date share .ql-action-pill sizing class', () => {
+test('v17: Today, + New, and Go to date share the .ql-btn component', () => {
   for (const id of ['app-new-btn', 'scroll-today-pill', 'todo-scroll-today-pill', 'app-goto-date-btn']) {
     const tagMatch = html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>`));
     assert.ok(tagMatch, `missing button #${id}`);
-    assert.ok(tagMatch[0].includes('ql-action-pill'), `#${id} missing ql-action-pill class: ${tagMatch[0]}`);
+    assert.ok(tagMatch[0].includes('ql-btn '), `#${id} missing ql-btn class: ${tagMatch[0]}`);
   }
 });
 
@@ -1458,7 +1458,7 @@ test('v17.1: leftover testing/demo UI strings removed from production HTML', () 
   assert.ok(!html.includes('System keyboard area'), 'simulated keyboard label should be removed');
   assert.ok(!html.includes('triggerMorningTodoReminder()"'), 'reminder Preview button should be removed');
   assert.ok(html.includes('id="playground-controls"'), 'playground controls wrapper ID missing');
-  assert.ok(html.includes('Clear Data'), 'Clear Data button missing');
+  assert.ok(html.includes('holdToConfirm(event, this, clearAllLocalData)'), 'hold-to-clear button missing');
 });
 
 test('v17.1: clearAllLocalData empties entries and supports Undo toast restore', () => {
@@ -1841,8 +1841,8 @@ test('v17.6: icon-only dictate buttons, enlarged pinned bottom bar, and unified 
   assert.ok(html.includes('id="app-bottom-bar"'), 'missing #app-bottom-bar');
   const cog = html.match(/<button[^>]*id="app-settings-cog-btn"[^>]*>/);
   const goBtn = html.match(/<button[^>]*id="app-goto-date-btn"[^>]*>/);
-  assert.ok(cog && cog[0].includes('w-11 h-11'), 'settings cog should be enlarged to w-11 h-11');
-  assert.ok(goBtn && goBtn[0].includes('h-11'), 'Go to date button should be enlarged to h-11');
+  assert.ok(cog && cog[0].includes('ql-icon-btn'), 'settings cog should be a 44px ql-icon-btn');
+  assert.ok(goBtn && goBtn[0].includes('ql-btn '), 'Go to date button should use the ql-btn component');
   assert.ok(html.includes('id="setting-autolog-todo"') && html.indexOf('id="setting-autolog-todo"') > html.indexOf('data-settings-group="behavior"'), 'Auto-log completed should live in Settings > Behavior');
   run("db = defaultData(); state.editingEntryId = null; renderTodos();");
   const activeHtml = getEl('app-todo-active').innerHTML;
@@ -2132,7 +2132,7 @@ test('v17.11: Full-width layout, search clear X, safe-area Notes bar, bigger hea
   const mainJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/MainActivity.java'), 'utf8');
   assert.ok(mainJava.includes('WindowInsetsCompat.Type.ime()') && mainJava.includes('--alden-kb-bottom'), 'MainActivity must inject IME inset');
   assert.ok(qcJava.includes('WindowInsetsCompat.Type.ime()') && qcJava.includes('--alden-kb-bottom'), 'QuickCaptureActivity must inject IME inset');
-  assert.ok(html.includes('--alden-kb-bottom') && html.includes('id="font-scale-controls" class="grid grid-cols-4'), 'missing --alden-kb-bottom or grid-cols-4 font-scale-controls');
+  assert.ok(html.includes('--alden-kb-bottom') && html.includes('id="font-scale-controls" class="ql-seg grid grid-cols-4'), 'missing --alden-kb-bottom or grid-cols-4 font-scale-controls');
 });
 
 async function runAsyncV177Tests() {
