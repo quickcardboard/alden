@@ -1948,6 +1948,8 @@
 
   <script>
     const STORAGE_KEY = 'alden_mvp_v15';
+    let _entrySeq = 0;
+    function nextEntryId(prefix = 'id') { _entrySeq = (_entrySeq + 1) % 100000; return `${prefix}_${Date.now()}_${_entrySeq}`; }
     const TAB_ORDER = ['timeline', 'log', 'notes', 'todos', 'export'];
     const MODES = ['auto', 'log', 'notes', 'todo'];
     const MODE_LABELS = { auto: 'Auto', log: 'Log', notes: 'Notes', todo: 'To-Do' };
@@ -2748,7 +2750,7 @@
               const nextTs = typeof advanceRecurringDate === 'function' ? advanceRecurringDate(item) : null;
               if (db.settings.autoLogTodo) {
                 db.entries.unshift({
-                  id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                  id: nextEntryId('log'),
                   type: 'log', text: `Completed: ${item.text}`,
                   timestamp: nowStr, hasTime: true, isDated: true, isFuture: false, notify: false,
                   repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
@@ -2773,7 +2775,7 @@
                 item.completedAt = nowStr;
                 if (db.settings.autoLogTodo) {
                   db.entries.unshift({
-                    id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                    id: nextEntryId('log'),
                     type: 'log', text: `Completed: ${item.text}`,
                     timestamp: nowStr, hasTime: true, isDated: true, isFuture: false, notify: false,
                     repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
@@ -5926,7 +5928,7 @@
         showToast('Note updated');
       } else {
         const entry = makeDemoEntry({
-          id: 'id_' + Date.now(),
+          id: nextEntryId('id'),
           type: 'notes',
           text: text || 'Note attachment',
           timestamp: new Date().toISOString(),
@@ -6325,7 +6327,7 @@
       }
 
       const entry = {
-        id: 'id_' + Date.now(),
+        id: nextEntryId('id'),
         type: parsed.type,
         text: finalText,
         timestamp: parsed.timestamp,
@@ -6484,7 +6486,7 @@
         const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
         const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
         const entry = {
-          id: 'id_' + Date.now(), type: parsed.type,
+          id: nextEntryId('id'), type: parsed.type,
           text: (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected) ? parsed.cleanText : transcript,
           timestamp: parsed.timestamp, hasTime: entryHasTime, isDated: entryIsDated, isFuture: parsed.isFuture, notify: parsed.isFuture && !!db.settings.defaultNotify,
           repeat: parsed.repeat, repeatDays: parsed.repeatDays, repeatMonthDays: parsed.repeatMonthDays,
@@ -6641,7 +6643,7 @@
         if (action === 'log') {
           if (item.repeat && item.repeat !== 'none') {
             const logged = {
-              id: 'log_' + Date.now(), type: item.type, text: item.text,
+              id: nextEntryId('log'), type: item.type, text: item.text,
               timestamp: new Date().toISOString(), hasTime: true, isFuture: false, notify: false,
               repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null, repeatCount: null, repeatUntil: null, reminderTimes: [], archived: false, photo: item.photo
             };
@@ -6757,7 +6759,7 @@
 
         if (db.settings.autoLogTodo) {
           const logEntry = {
-            id: 'log_' + Date.now(), type: 'log', text: `Completed: ${item.text}`,
+            id: nextEntryId('log'), type: 'log', text: `Completed: ${item.text}`,
             timestamp: nowStr, hasTime: true, isFuture: false, notify: false,
             repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null, repeatCount: null, repeatUntil: null, repeatExcludeDays: [], durationMinutes: item.durationMinutes || null, reminderTimes: [], archived: false, photo: null
           };
