@@ -1350,7 +1350,15 @@
                       <button type="button" id="setting-widget-undated-inc" onclick="stepPinnedTodos('widget', 1)" aria-label="Increase widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
                     </div>
                   </div>
-                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] sm:col-span-2">
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Timeline upcoming events</span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-timeline-future-dec" onclick="stepPinnedTodos('timelineFuture', -1)" aria-label="Decrease timeline upcoming events" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-timeline-future-val" class="w-6 text-center font-mono text-xs font-semibold">10</span>
+                      <button type="button" id="setting-timeline-future-inc" onclick="stepPinnedTodos('timelineFuture', 1)" aria-label="Increase timeline upcoming events" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
                     <span class="text-[var(--muted-foreground)]">Widget upcoming to-dos <span class="opacity-70">(scroll up)</span></span>
                     <div class="inline-flex items-center gap-1 select-none">
                       <button type="button" id="setting-widget-future-dec" onclick="stepPinnedTodos('widgetFuture', -1)" aria-label="Decrease widget upcoming to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
@@ -2132,6 +2140,7 @@
           feel: 'soft',
           widgetRows: 3,
           timelineUndatedCount: 3,
+          timelineFutureCount: 10,
           widgetUndatedCount: 3,
           widgetFutureCount: 3,
           defaultNotify: true,
@@ -3241,6 +3250,9 @@
       } else if (target === 'widget') {
         const cur = db.settings.widgetUndatedCount ?? 3;
         db.settings.widgetUndatedCount = Math.max(0, Math.min(6, cur + delta));
+      } else if (target === 'timelineFuture') {
+        const cur = db.settings.timelineFutureCount ?? 10;
+        db.settings.timelineFutureCount = Math.max(0, Math.min(20, cur + delta));
       } else if (target === 'widgetFuture') {
         const cur = db.settings.widgetFutureCount ?? 3;
         db.settings.widgetFutureCount = Math.max(0, Math.min(10, cur + delta));
@@ -7500,7 +7512,6 @@
         const todayKey = toLocalDateKey(new Date());
         const jumpedKey = state.jumpedDateKey;
         const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
-        const nearTop = sc.scrollTop < 100;
         if (nearBottom) {
           state._extendingTimeline = true;
           state._suppressExtendUntil = Date.now() + 180;
@@ -7510,19 +7521,6 @@
             state.timelineBottomDays = (state.timelineBottomDays || 30) + 21;
           }
           renderRailFeed();
-          state._extendingTimeline = false;
-        } else if (nearTop) {
-          state._extendingTimeline = true;
-          state._suppressExtendUntil = Date.now() + 180;
-          const prevHeight = sc.scrollHeight;
-          const prevTop = sc.scrollTop;
-          if (jumpedKey && jumpedKey > todayKey && diffDaysDateKey(jumpedKey, addDaysToDateKey(todayKey, state.timelineTopDays)) > 0) {
-            state.jumpedTopExtra = (state.jumpedTopExtra || 0) + 14;
-          } else {
-            state.timelineTopDays = (state.timelineTopDays || 14) + 21;
-          }
-          renderRailFeed();
-          sc.scrollTop = prevTop + (sc.scrollHeight - prevHeight);
           state._extendingTimeline = false;
         }
       }
@@ -7910,16 +7908,21 @@
       const g = id => document.getElementById(id);
       if (g('setting-strip-title')) g('setting-strip-title').checked = !!db.settings.stripTitle;
       const tlCount = db.settings.timelineUndatedCount ?? 3;
+      const tfCount = db.settings.timelineFutureCount ?? 10;
       const wgCount = db.settings.widgetUndatedCount ?? 3;
       const wfCount = db.settings.widgetFutureCount ?? 3;
       if (g('setting-timeline-undated-val')) g('setting-timeline-undated-val').textContent = String(tlCount);
+      if (g('setting-timeline-future-val')) g('setting-timeline-future-val').textContent = String(tfCount);
       if (g('setting-widget-undated-val')) g('setting-widget-undated-val').textContent = String(wgCount);
       if (g('setting-widget-future-val')) g('setting-widget-future-val').textContent = String(wfCount);
       const tlDec = g('setting-timeline-undated-dec'), tlInc = g('setting-timeline-undated-inc');
+      const tfDec = g('setting-timeline-future-dec'), tfInc = g('setting-timeline-future-inc');
       const wgDec = g('setting-widget-undated-dec'), wgInc = g('setting-widget-undated-inc');
       const wfDec = g('setting-widget-future-dec'), wfInc = g('setting-widget-future-inc');
       if (tlDec) { tlDec.disabled = tlCount <= 0; tlDec.style.opacity = tlCount <= 0 ? '0.35' : '1'; }
       if (tlInc) { tlInc.disabled = tlCount >= 10; tlInc.style.opacity = tlCount >= 10 ? '0.35' : '1'; }
+      if (tfDec) { tfDec.disabled = tfCount <= 0; tfDec.style.opacity = tfCount <= 0 ? '0.35' : '1'; }
+      if (tfInc) { tfInc.disabled = tfCount >= 20; tfInc.style.opacity = tfCount >= 20 ? '0.35' : '1'; }
       if (wgDec) { wgDec.disabled = wgCount <= 0; wgDec.style.opacity = wgCount <= 0 ? '0.35' : '1'; }
       if (wgInc) { wgInc.disabled = wgCount >= 6; wgInc.style.opacity = wgCount >= 6 ? '0.35' : '1'; }
       if (wfDec) { wfDec.disabled = wfCount <= 0; wfDec.style.opacity = wfCount <= 0 ? '0.35' : '1'; }
@@ -8891,9 +8894,20 @@
       const isFiltered = !!(q || state.hashtagFilter || dateFilter);
       let html = '';
 
+      let hasRenderedFutures = false;
       if (!isFiltered) {
+        const futLimit = Math.max(0, Math.min(20, db.settings.timelineFutureCount ?? 10));
+        let visibleFutures = futLimit > 0 ? futures.slice(-futLimit) : [];
+        if (jumpedKey && jumpedKey > todayKey) {
+          const visIds = new Set(visibleFutures.map(e => e.id));
+          const extraJumped = futures.filter(e => toLocalDateKey(e.timestamp) === jumpedKey && !visIds.has(e.id));
+          if (extraJumped.length) {
+            visibleFutures = visibleFutures.concat(extraJumped).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+          }
+        }
+
         const futureByDay = new Map();
-        for (const e of futures) {
+        for (const e of visibleFutures) {
           const k = toLocalDateKey(e.timestamp);
           if (!futureByDay.has(k)) futureByDay.set(k, []);
           futureByDay.get(k).push(e);
@@ -8905,22 +8919,13 @@
           pastByDay.get(k).push(e);
         }
 
-        const topDays = Math.max(1, state.timelineTopDays || 14);
         const bottomDays = Math.max(1, state.timelineBottomDays || 30);
-        const futureDaySet = new Set();
-        const pastDaySet = new Set();
+        const futureDaySet = new Set(futureByDay.keys());
+        if (jumpedKey && jumpedKey > todayKey) futureDaySet.add(jumpedKey);
 
-        for (let d = 1; d <= topDays; d++) futureDaySet.add(addDaysToDateKey(todayKey, d));
+        const pastDaySet = new Set();
         for (let d = 1; d <= bottomDays; d++) pastDaySet.add(addDaysToDateKey(todayKey, -d));
 
-        const topEdge = addDaysToDateKey(todayKey, topDays);
-        for (const k of futureByDay.keys()) {
-          futureDaySet.add(k);
-          const gap = diffDaysDateKey(k, topEdge);
-          if (gap > 0 && gap <= 45) {
-            for (let g = 1; g < gap; g++) futureDaySet.add(addDaysToDateKey(topEdge, g));
-          }
-        }
         const bottomEdge = addDaysToDateKey(todayKey, -bottomDays);
         for (const k of pastByDay.keys()) {
           if (k === todayKey) continue;
@@ -8931,20 +8936,14 @@
           }
         }
 
-        if (jumpedKey) {
+        if (jumpedKey && jumpedKey < todayKey) {
           const jTop = 14 + (state.jumpedTopExtra || 0);
           const jBot = 14 + (state.jumpedBottomExtra || 0);
           for (let d = -jBot; d <= jTop; d++) {
             const k = addDaysToDateKey(jumpedKey, d);
-            if (k > todayKey) futureDaySet.add(k);
-            else if (k < todayKey) pastDaySet.add(k);
+            if (k < todayKey) pastDaySet.add(k);
           }
-          if (jumpedKey > topEdge) {
-            const gap = diffDaysDateKey(jumpedKey, topEdge);
-            if (gap > 0 && gap <= 60) {
-              for (let g = 1; g < gap; g++) futureDaySet.add(addDaysToDateKey(topEdge, g));
-            }
-          } else if (jumpedKey < bottomEdge) {
+          if (jumpedKey < bottomEdge) {
             const gap = diffDaysDateKey(bottomEdge, jumpedKey);
             if (gap > 0 && gap <= 60) {
               for (let g = 1; g < gap; g++) pastDaySet.add(addDaysToDateKey(jumpedKey, g));
@@ -8954,6 +8953,7 @@
 
         const futureDayKeys = Array.from(futureDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
         const pastDayKeys = Array.from(pastDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+        hasRenderedFutures = futureDayKeys.length > 0;
 
         if (futureDayKeys.length) {
           html += `<div class="future-zone py-1 mb-1">`;
@@ -9112,7 +9112,7 @@
         attachSwipe(row, row.dataset.swipeId, row.dataset.swipeTodo === '1');
       });
 
-      if (!state.initialScrollDone && !isFiltered) {
+      if (!state.initialScrollDone && !isFiltered && hasRenderedFutures) {
         state.initialScrollDone = true;
         requestAnimationFrame(() => {
           const sc = document.getElementById('rail-scroll-container');

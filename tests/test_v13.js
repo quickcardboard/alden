@@ -2165,7 +2165,7 @@ test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circle
   assert.ok(html.includes('No archived to-dos yet.'));
 });
 
-test('v17.10: Continuous empty days, top-aligned Go-to-Date, todo-day-anchor prefix, and clean search', () => {
+test('v17.10: Empty past days continuous, empty future dates hidden, timelineFutureCount setting, top-aligned Go-to-Date, todo-day-anchor prefix, clean search', () => {
   run(`
     db = defaultData();
     state.appTab = 'timeline';
@@ -2179,15 +2179,27 @@ test('v17.10: Continuous empty days, top-aligned Go-to-Date, todo-day-anchor pre
   `);
   const todayKey = run('toLocalDateKey(new Date())');
   const yestKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, -1)`);
-  const tomKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, 1)`);
-  const emptyFutKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, 12)`);
+  const emptyFutKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, 19)`);
   const emptyPastKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, -28)`);
   const railHtml = getEl('timeline-list').innerHTML;
   assert.ok(railHtml.includes(`id="day-anchor-${yestKey}"`), 'missing yesterday divider');
-  assert.ok(railHtml.includes(`id="day-anchor-${tomKey}"`), 'missing tomorrow divider');
-  assert.ok(railHtml.includes(`id="day-anchor-${emptyFutKey}"`), 'missing continuous empty future day');
+  assert.ok(!railHtml.includes(`id="day-anchor-${emptyFutKey}"`), 'empty future date must be hidden');
   assert.ok(railHtml.includes(`id="day-anchor-${emptyPastKey}"`), 'missing continuous empty past day');
   assert.ok(railHtml.includes('h-[55vh]'), 'missing bottom spacer so lower days can scroll to top');
+
+  // timelineFutureCount setting (0..20) caps visible future events & hides future zone at 0
+  assert.ok(html.includes('id="setting-timeline-future-dec"') && html.includes('id="setting-timeline-future-val"') && html.includes('id="setting-timeline-future-inc"'), 'missing timeline future count stepper');
+  run("db.settings.timelineFutureCount = 2; renderExportStats(); renderRailFeed();");
+  assert.strictEqual(getEl('setting-timeline-future-val').textContent, '2');
+  const limitedHtml = getEl('timeline-list').innerHTML;
+  assert.ok(limitedHtml.includes('Exercise &amp; stretch'), 'soonest future event should be visible');
+  assert.ok(!limitedHtml.includes('Weekend cabin trip prep'), 'farther future event beyond cap should be hidden');
+  run("stepPinnedTodos('timelineFuture', -10);");
+  assert.strictEqual(run('db.settings.timelineFutureCount'), 0, 'timelineFutureCount must clamp at 0');
+  assert.ok(!getEl('timeline-list').innerHTML.includes('class="future-zone'), 'future zone should hide when timelineFutureCount is 0');
+  run("stepPinnedTodos('timelineFuture', 99);");
+  assert.strictEqual(run('db.settings.timelineFutureCount'), 20, 'timelineFutureCount must clamp at 20');
+  run("db.settings.timelineFutureCount = 10;");
 
   // pickGotoDate renders neighboring empty days around 2025-05-10 and marks initialScrollDone = true
   run("state.initialScrollDone = false; pickGotoDate('2025-05-10');");
