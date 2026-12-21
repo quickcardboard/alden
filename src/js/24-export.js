@@ -54,10 +54,14 @@
       const bk = g('backup-status-text');
       if (bk) {
         const folderLabel = db.settings.backupFolderName ? ` (${db.settings.backupFolderName})` : '';
-        bk.textContent = db.settings.lastBackupAt
-          ? `Last backed up ${formatDate(db.settings.lastBackupAt)} · ${formatTime(db.settings.lastBackupAt)}${folderLabel}`
-          : 'Not backed up yet · Saves per-day .md files locally';
+        bk.textContent = state.backupNeedsFolder
+          ? 'Folder access was lost · tap Change folder to pick it again'
+          : db.settings.lastBackupAt
+            ? `Last backed up ${formatDate(db.settings.lastBackupAt)} · ${formatTime(db.settings.lastBackupAt)}${folderLabel}`
+            : 'Not backed up yet · entries, photos and per-day .md files';
+        bk.style.color = state.backupNeedsFolder ? 'var(--error)' : '';
       }
+      if (g('setting-auto-backup')) g('setting-auto-backup').checked = db.settings.autoBackup !== false;
       renderGCalSettingsUI();
       syncAutoTagCountUI();
     }

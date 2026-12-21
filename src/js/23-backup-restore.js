@@ -22,7 +22,191 @@
       return files;
     }
 
+    // ---------------------------------------------------------------
+    // Backup folder (Android). Layout of the folder the user picked:
+    //   _alden_backup.json   entries + settings (format 14: photos are
+    //                        "file:photos/<name>" references)
+    //   photos/<name>.jpg    one image file per photo
+    //   YYYY-MM-DD.md        one readable file per day
+    // Photos are written before the JSON, so the JSON never points at a
+    // photo that is not there. A photo is only rewritten when it changed.
+    // ---------------------------------------------------------------
+    const BACKUP_FORMAT = 14;
+
+    function backupPhotoName(entry, dataUrl) {
+      const mime = (String(dataUrl).match(/^data:([^;,]+)/) || [])[1] || 'image/jpeg';
+      const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : mime === 'image/gif' ? 'gif' : 'jpg';
+      return `${String(entry.id).replace(/[^A-Za-z0-9_-]/g, '_')}.${ext}`;
+    }
+
+    // Cheap fingerprint of a photo; cached per string so unchanged photos cost nothing.
+    const _photoHashCache = new Map();
+    function photoFingerprint(id, dataUrl) {
+      const hit = _photoHashCache.get(id);
+      if (hit && hit.src === dataUrl) return hit.hash;
+      let h = 5381;
+      for (let i = 0; i < dataUrl.length; i++) h = ((h * 33) ^ dataUrl.charCodeAt(i)) >>> 0;
+      const hash = `${dataUrl.length}:${h.toString(36)}`;
+      _photoHashCache.set(id, { src: dataUrl, hash });
+      return hash;
+    }
+
+    function readBackupPhotoIndex() {
+      try { return JSON.parse(localStorage.getItem('alden_backup_photos_v1') || '{}') || {}; } catch (e) { return {}; }
+    }
+    function writeBackupPhotoIndex(index) {
+      try { localStorage.setItem('alden_backup_photos_v1', JSON.stringify(index)); } catch (e) {}
+    }
+
+    // Writes the whole backup through the native plugin.
+    // opts.silent: never open a folder picker (automatic backups).
+    // Resolves { ok, needsFolder, cancelled, written, folderName }.
+    async function writeNativeBackup(plugin, { silent = false, forcePick = false } = {}) {
+      let needPick = forcePick;
+      if (!needPick) {
+        const current = await plugin.getBackupFolder();
+        if (!current || !current.uri) {
+          if (silent) return { needsFolder: true };
+          needPick = true;
+        }
+      }
+      if (needPick) {
+        const picked = await plugin.pickBackupFolder();
+        if (!picked || picked.cancelled || !picked.uri) return { cancelled: true };
+        writeBackupPhotoIndex({}); // a new folder needs every photo
+      }
+      await idbHydratePhotos();
+      const index = readBackupPhotoIndex();
+      const entries = [];
+      const toWrite = [];
+      for (const e of db.entries) {
+        const src = getEntryPhotoSrc(e);
+        if (src && src.startsWith('data:')) {
+          const name = backupPhotoName(e, src);
+          const hash = photoFingerprint(e.id, src);
+          if (index[name] !== hash) toWrite.push({ name, hash, base64: src.slice(src.indexOf(',') + 1) });
+          entries.push(Object.assign({}, e, { photo: `file:photos/${name}` }));
+        } else {
+          entries.push(e);
+        }
+      }
+
+      // Photos first, in batches that stay well under the bridge's message size.
+      let photosWritten = 0;
+      for (let i = 0; i < toWrite.length;) {
+        const batch = {};
+        let bytes = 0;
+        const names = [];
+        while (i < toWrite.length && (names.length === 0 || bytes + toWrite[i].base64.length < 3e6)) {
+          batch[toWrite[i].name] = toWrite[i].base64;
+          bytes += toWrite[i].base64.length;
+          names.push(toWrite[i]);
+          i++;
+        }
+        const res = await plugin.writeBackupPhotos({ photosJson: JSON.stringify(batch) });
+        if (res && res.needsFolder) return { needsFolder: true };
+        names.forEach(p => { index[p.name] = p.hash; });
+        writeBackupPhotoIndex(index);
+        photosWritten += names.length;
+      }
+
+      const stamp = new Date().toISOString();
+      const files = Object.assign({}, groupEntriesByDayMarkdown(), {
+        '_alden_backup.json': JSON.stringify({ version: BACKUP_FORMAT, exportedAt: stamp, settings: db.settings, entries }, null, 2)
+      });
+      // Always silent: the folder was settled above, and the JSON must land next to the photos.
+      const res = await plugin.writeBackupFiles({ filesJson: JSON.stringify(files), forcePick: false, silent: true });
+      if (res && res.needsFolder) return { needsFolder: true };
+      if (res && res.cancelled) return { cancelled: true };
+      state.backupStatusSaving = true;
+      try {
+        db.settings.lastBackupAt = stamp;
+        if (res && res.folderName) db.settings.backupFolderName = String(res.folderName);
+        saveDB();
+      } finally {
+        state.backupStatusSaving = false;
+      }
+      try { localStorage.removeItem('alden_backup_pending'); } catch (e) {}
+      state.backupNeedsFolder = false;
+      renderExportStats();
+      return { ok: true, written: (res && res.written) || 0, photosWritten, folderName: res && res.folderName };
+    }
+
+    // --- Automatic backup -------------------------------------------------
+    // saveDB() calls noteDataChanged(). The main app backs up ~20 s after the
+    // last change and right away when it goes to the background. The widget
+    // overlay only marks the backup as pending; the app picks it up later.
+    function autoBackupPlugin() {
+      const p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
+      return (p && typeof p.writeBackupPhotos === 'function') ? p : null;
+    }
+    function autoBackupEnabled() {
+      return isNativeApp() && !state.isOverlayOnly && db.settings.autoBackup !== false
+        && !!db.settings.backupFolderName && !!autoBackupPlugin();
+    }
+    function noteDataChanged() {
+      if (state.backupStatusSaving) return;
+      try { localStorage.setItem('alden_backup_pending', '1'); } catch (e) {}
+      scheduleAutoBackup();
+    }
+    function scheduleAutoBackup(delayMs = 20000) {
+      if (!autoBackupEnabled()) return;
+      clearTimeout(state.autoBackupTimer);
+      state.autoBackupTimer = setTimeout(runAutoBackup, delayMs);
+    }
+    function autoBackupPending() {
+      try { return localStorage.getItem('alden_backup_pending') === '1'; } catch (e) { return false; }
+    }
+    async function runAutoBackup() {
+      clearTimeout(state.autoBackupTimer);
+      if (!autoBackupEnabled() || state.autoBackupRunning || !autoBackupPending()) return;
+      state.autoBackupRunning = true;
+      try {
+        const res = await writeNativeBackup(autoBackupPlugin(), { silent: true });
+        if (res.needsFolder) {
+          state.backupNeedsFolder = true;
+          renderExportStats();
+          if (!state.backupWarned) {
+            state.backupWarned = true;
+            showToast('Auto backup paused: choose the backup folder again in Settings', null, { duration: 6000 });
+          }
+        }
+      } catch (err) {
+        if (!state.backupWarned) {
+          state.backupWarned = true;
+          showToast('Auto backup failed. Your entries are safe on this phone.', null, { duration: 6000 });
+        }
+      } finally {
+        state.autoBackupRunning = false;
+      }
+    }
+    function setAutoBackup(on) {
+      db.settings.autoBackup = !!on;
+      saveDB();
+      renderExportStats();
+      if (on) scheduleAutoBackup(1000);
+    }
+
     async function backupToLocalMarkdownFolder(forcePick = false) {
+      const nativePlugin = autoBackupPlugin();
+      if (nativePlugin) {
+        try {
+          const res = await writeNativeBackup(nativePlugin, { forcePick });
+          if (res.cancelled) return;
+          if (res.needsFolder) {
+            state.backupNeedsFolder = true;
+            renderExportStats();
+            showToast('Backup folder is not available — tap Change folder', null, { duration: 6000 });
+            return;
+          }
+          const photoNote = res.photosWritten ? `, ${res.photosWritten} photo${res.photosWritten === 1 ? '' : 's'}` : '';
+          showToast(`Backed up${res.folderName ? ` to ${res.folderName}` : ''}${photoNote}`);
+        } catch (err) {
+          showToast('Backup failed — check folder permissions');
+        }
+        return;
+      }
+
       const files = groupEntriesByDayMarkdown();
       const fileNames = Object.keys(files);
       const stamp = new Date().toISOString();
@@ -203,7 +387,7 @@
         reminderTimes: arr(raw.reminderTimes),
         archived: !!raw.archived,
         completedAt: raw.completedAt || null,
-        photo: raw.photo || null
+        photo: (typeof raw.photo === 'string' && raw.photo && !raw.photo.startsWith('file:')) ? raw.photo : null
       }));
     }
 
@@ -245,7 +429,8 @@
       restored.forEach(e => {
         let idx = byId.has(e.id) ? byId.get(e.id) : bySig.get(entrySignature(e));
         if (idx !== undefined) {
-          merged[idx] = Object.assign({}, merged[idx], e, { id: merged[idx].id });
+          const keepPhoto = !e.photo && merged[idx].photo ? { photo: merged[idx].photo } : {};
+          merged[idx] = Object.assign({}, merged[idx], e, { id: merged[idx].id }, keepPhoto);
           updated++;
         } else {
           merged.push(e);
@@ -277,6 +462,24 @@
       return true;
     }
 
+    // Format 14 backups keep photos as files: swap each "file:photos/x" reference
+    // for the image itself. Returns how many photos could not be found.
+    async function loadBackupPhotos(payload, plugin, uri) {
+      const list = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.entries) ? payload.entries : []);
+      let missing = 0;
+      for (const e of list) {
+        if (!e || typeof e.photo !== 'string' || !e.photo.startsWith('file:photos/')) continue;
+        const name = e.photo.slice('file:photos/'.length);
+        let res = null;
+        try {
+          if (plugin && typeof plugin.readBackupPhoto === 'function') res = await plugin.readBackupPhoto({ name, uri: uri || '' });
+        } catch (err) {}
+        if (res && res.found && res.base64) e.photo = `data:${res.mime || 'image/jpeg'};base64,${res.base64}`;
+        else { e.photo = null; missing++; }
+      }
+      return missing;
+    }
+
     async function restoreFromBackup() {
       const storagePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
       if (storagePlugin && typeof storagePlugin.readBackupFolder === 'function') {
@@ -288,10 +491,15 @@
             saveDB();
           }
           if (res && res.jsonText) {
-            try {
-              const parsed = JSON.parse(res.jsonText);
-              if (applyRestoredBackupData(parsed)) return;
-            } catch (e) {}
+            let parsed = null;
+            try { parsed = JSON.parse(res.jsonText); } catch (e) {}
+            if (parsed) {
+              const missing = await loadBackupPhotos(parsed, storagePlugin, res.uri);
+              if (applyRestoredBackupData(parsed)) {
+                if (missing) setTimeout(() => showToast(`${missing} photo${missing === 1 ? '' : 's'} not found in the backup folder`, null, { duration: 6000 }), 8200);
+                return;
+              }
+            }
           }
           if (res && res.mdFilesJson) {
             const mdMap = JSON.parse(res.mdFilesJson || '{}');

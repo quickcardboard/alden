@@ -127,6 +127,17 @@ tab, picker positions, etc. It is never saved.
   to a `alden_recovery_<time>` key and saving is blocked until the copy exists.
   See §6 rule 3.
 
+**Backup folder** (`23-backup-restore.js`, `AldenStoragePlugin`). The user
+picks a folder once; it survives uninstalling the app. Layout:
+`_alden_backup.json` (format 14; photos are `file:photos/<name>` references),
+`photos/<entry-id>.jpg`, and one `YYYY-MM-DD.md` per day. Photos are written
+before the JSON and only when changed (index in
+`localStorage['alden_backup_photos_v1']`). Every `saveDB()` marks a backup
+pending; the main app writes it ~20 s later or when it goes to the
+background. Automatic backups never open a folder picker; if access is lost,
+Settings says so. Restore reads format 13 (photos inline) and 14, and a
+backup that lacks a photo never removes the one on the phone.
+
 **Two WebViews share this storage on Android:** the main app
 (`MainActivity`) and the widget overlay (`QuickCaptureActivity`) each run a
 full copy of the page. Whenever a page becomes visible again it must re-read

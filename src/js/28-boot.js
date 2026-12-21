@@ -20,6 +20,8 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         state.hiddenAt = Date.now();
+        // Leaving the app: back up now rather than in 20 s, when it may be gone.
+        if (typeof runAutoBackup === 'function') runAutoBackup();
       } else {
         if (isNativeApp() && !state.isOverlayOnly) {
           db = loadDB();
@@ -27,6 +29,7 @@
           consumeNativeWidgetToggles();
           pullNativeCalendarEvents();
           renderAll();
+          if (autoBackupPending()) scheduleAutoBackup();
         }
         if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
       }
@@ -50,6 +53,7 @@
         syncNativeNotifications();
         loadDeviceCalendars();
         pullNativeCalendarEvents();
+        if (autoBackupPending()) scheduleAutoBackup(5000);
       }
       setTimeout(moveAppUnderline, 60);
     }

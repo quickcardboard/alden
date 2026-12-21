@@ -446,7 +446,7 @@
               <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="min-w-0">
-                    <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Local Markdown Backup</span>
+                    <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Backup folder</span>
                     <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
@@ -456,6 +456,13 @@
                     <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
                   </div>
                 </div>
+                <label class="flex items-start gap-2 cursor-pointer">
+                  <input id="setting-auto-backup" type="checkbox" checked onchange="setAutoBackup(this.checked)" class="mt-0.5" style="accent-color: var(--ql-accent);" />
+                  <span>
+                    <span class="block">Back up automatically</span>
+                    <span class="block text-[11px] text-[var(--muted-foreground)]">Saves entries and photos to the folder after changes. The folder stays if the app is uninstalled; pick it in Restore backup to get everything back.</span>
+                  </span>
+                </label>
               </div>
 
               <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">

@@ -240,6 +240,7 @@
       }
       syncNativeWidget();
       syncNativeNotifications();
+      if (typeof noteDataChanged === 'function') noteDataChanged();
     }
 
     // The one in-memory database. Loaded here, after everything loadDB() uses is declared.

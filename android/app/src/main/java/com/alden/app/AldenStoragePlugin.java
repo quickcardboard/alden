@@ -9,6 +9,7 @@ import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
+import android.util.Base64;
 
 import androidx.activity.result.ActivityResult;
 
@@ -22,6 +23,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -36,6 +38,7 @@ public class AldenStoragePlugin extends Plugin {
 
     public static final String PREFS_NAME = "alden_storage_prefs";
     public static final String KEY_TREE_URI = "backup_tree_uri";
+    private static final String PHOTOS_DIR = "photos";
 
     private String pendingSaveContent = null;
     private String pendingSaveFilename = null;
@@ -138,6 +141,132 @@ public class AldenStoragePlugin extends Plugin {
         return children;
     }
 
+    /** Name -> document id of the children of a directory (files and folders). */
+    private Map<String, String> listChildIds(ContentResolver cr, Uri treeUri, String parentDocId) {
+        Map<String, String> out = new HashMap<>();
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId);
+        try (Cursor c = cr.query(childrenUri, new String[] {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME }, null, null, null)) {
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String name = c.getString(1);
+                    if (name != null) out.put(name, c.getString(0));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Document id of the "photos" folder inside the backup folder, created if needed. */
+    private String photosDirId(ContentResolver cr, Uri treeUri, boolean create) throws Exception {
+        String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+        String existing = listChildIds(cr, treeUri, rootId).get(PHOTOS_DIR);
+        if (existing != null || !create) return existing;
+        Uri rootDoc = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId);
+        Uri created = DocumentsContract.createDocument(cr, rootDoc, DocumentsContract.Document.MIME_TYPE_DIR, PHOTOS_DIR);
+        if (created == null) throw new Exception("Could not create photos folder");
+        return DocumentsContract.getDocumentId(created);
+    }
+
+    private String mimeForImage(String name) {
+        String lower = name.toLowerCase();
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".gif")) return "image/gif";
+        return "image/jpeg";
+    }
+
+    private Uri treeFromCallOrPrefs(PluginCall call) {
+        String raw = call.getString("uri", "");
+        if (raw != null && !raw.isEmpty()) return Uri.parse(raw);
+        return getPersistedTreeUri(getContext());
+    }
+
+    /**
+     * Writes photos into photos/ in the backup folder. photosJson: {"name.jpg": "<base64>"}.
+     * Never opens a picker: resolves {needsFolder: true} when there is no usable folder.
+     */
+    @PluginMethod
+    public void writeBackupPhotos(PluginCall call) {
+        Context ctx = getContext();
+        Uri treeUri = getPersistedTreeUri(ctx);
+        JSObject ret = new JSObject();
+        if (treeUri == null) {
+            ret.put("needsFolder", true);
+            ret.put("written", 0);
+            call.resolve(ret);
+            return;
+        }
+        try {
+            ContentResolver cr = ctx.getContentResolver();
+            JSONObject photos = new JSONObject(call.getString("photosJson", "{}"));
+            String dirId = photosDirId(cr, treeUri, true);
+            Map<String, String> existing = listChildIds(cr, treeUri, dirId);
+            Uri dirDoc = DocumentsContract.buildDocumentUriUsingTree(treeUri, dirId);
+            int written = 0;
+            Iterator<String> names = photos.keys();
+            while (names.hasNext()) {
+                String name = names.next();
+                byte[] bytes = Base64.decode(photos.optString(name, ""), Base64.DEFAULT);
+                String docId = existing.get(name);
+                Uri fileUri = docId != null
+                        ? DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                        : DocumentsContract.createDocument(cr, dirDoc, mimeForImage(name), name);
+                if (fileUri == null) continue;
+                try (OutputStream os = cr.openOutputStream(fileUri, "wt")) {
+                    if (os == null) continue;
+                    os.write(bytes);
+                    os.flush();
+                    written++;
+                }
+            }
+            ret.put("written", written);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Photo backup failed: " + e.getMessage());
+        }
+    }
+
+    /** Reads photos/<name> from a backup folder as base64. Resolves {found: false} if missing. */
+    @PluginMethod
+    public void readBackupPhoto(PluginCall call) {
+        String name = call.getString("name", "");
+        JSObject ret = new JSObject();
+        ret.put("found", false);
+        Uri treeUri = treeFromCallOrPrefs(call);
+        if (treeUri == null || name == null || name.isEmpty() || name.contains("/")) {
+            call.resolve(ret);
+            return;
+        }
+        try {
+            ContentResolver cr = getContext().getContentResolver();
+            String dirId = photosDirId(cr, treeUri, false);
+            String docId = dirId == null ? null : listChildIds(cr, treeUri, dirId).get(name);
+            if (docId == null) {
+                call.resolve(ret);
+                return;
+            }
+            Uri fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId);
+            ByteArrayOutputStream buf = new ByteArrayOutputStream();
+            try (InputStream is = cr.openInputStream(fileUri)) {
+                if (is == null) {
+                    call.resolve(ret);
+                    return;
+                }
+                byte[] chunk = new byte[16384];
+                int n;
+                while ((n = is.read(chunk)) > 0) buf.write(chunk, 0, n);
+            }
+            ret.put("found", true);
+            ret.put("mime", mimeForImage(name));
+            ret.put("base64", Base64.encodeToString(buf.toByteArray(), Base64.NO_WRAP));
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("Could not read photo: " + e.getMessage());
+        }
+    }
+
     private String readTextFromUri(ContentResolver cr, Uri uri) {
         StringBuilder sb = new StringBuilder();
         try (InputStream is = cr.openInputStream(uri)) {
@@ -232,8 +361,17 @@ public class AldenStoragePlugin extends Plugin {
     public void writeBackupFiles(PluginCall call) {
         String filesJson = call.getString("filesJson", "{}");
         boolean forcePick = call.getBoolean("forcePick", false);
+        // silent: automatic backups never open a picker; they report needsFolder instead.
+        boolean silent = call.getBoolean("silent", false);
         Context ctx = getContext();
         Uri treeUri = forcePick ? null : getPersistedTreeUri(ctx);
+        if (treeUri == null && silent) {
+            JSObject ret = new JSObject();
+            ret.put("needsFolder", true);
+            ret.put("written", 0);
+            call.resolve(ret);
+            return;
+        }
         if (treeUri == null) {
             pendingFilesJson = filesJson;
             try {
@@ -251,6 +389,10 @@ public class AldenStoragePlugin extends Plugin {
             ret.put("folderName", getFolderDisplayName(ctx, treeUri));
             call.resolve(ret);
         } catch (Exception e) {
+            if (silent) {
+                call.reject("Backup write failed: " + e.getMessage());
+                return;
+            }
             // Permission may have been revoked — re-prompt user cleanly
             pendingFilesJson = filesJson;
             try {
@@ -324,6 +466,7 @@ public class AldenStoragePlugin extends Plugin {
         ret.put("jsonText", jsonText);
         ret.put("mdFilesJson", mdFiles.toString());
         ret.put("folderName", getFolderDisplayName(ctx, treeUri));
+        ret.put("uri", treeUri.toString());
         return ret;
     }
 
