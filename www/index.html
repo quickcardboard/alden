@@ -748,6 +748,7 @@
       display: flex;
       flex-direction: column;
     }
+    body.is-native-app #ql-top-bar,
     body.is-native-app #playground-controls,
     body.is-native-app #pane-home,
     body.is-native-app #notes-fs-kbd-btn,
@@ -1121,7 +1122,12 @@
             <button onclick="setAppTab('notes')" data-atab="notes" class="pb-2.5 font-medium transition">Notes</button>
             <button onclick="setAppTab('todos')" data-atab="todos" class="pb-2.5 font-medium transition">To-Do <span id="tab-todo-count" class="font-mono opacity-65"></span></button>
           </div>
-          <button id="app-new-btn" onclick="toggleInlineComposer()" class="tap-feel mb-2 shrink-0 ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ New</button>
+          <div class="flex items-center gap-1.5 mb-2 shrink-0">
+            <button type="button" id="app-search-toggle-btn" onclick="toggleAppSearch()" title="Search" aria-label="Search" class="tap-feel inline-flex items-center justify-center w-8 h-8 ql-pill-radius text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </button>
+            <button id="app-new-btn" onclick="toggleInlineComposer()" class="tap-feel shrink-0 ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ New</button>
+          </div>
         </div>
 
         <!-- INLINE +NEW COMPOSER -->
@@ -1205,7 +1211,7 @@
 
         <!-- RAIL VIEW -->
         <div id="app-view-rail" class="space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="rail-toolbar" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="scroll-today-pill" onclick="scrollToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
                 <span>Today</span>
@@ -1219,9 +1225,10 @@
                 <span>✕</span>
               </button>
             </div>
-            <div class="relative flex-1 max-w-[200px] ml-auto">
+            <div id="rail-search-wrap" class="hidden relative flex-1 min-w-[140px] max-w-[240px] ml-auto">
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="timeline-search" type="text" oninput="renderRailFeed()" placeholder="Search or #tag..." class="w-full pl-7 pr-2 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <input id="timeline-search" type="text" oninput="renderRailFeed()" placeholder="Search or #tag..." class="w-full pl-7 pr-6 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <button type="button" onclick="toggleAppSearch(false)" aria-label="Close search" class="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
             </div>
           </div>
 
@@ -1232,7 +1239,7 @@
 
         <!-- TO-DO VIEW -->
         <div id="app-view-todos" class="hidden space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div id="todo-toolbar" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
               <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
                 <span>Today</span>
@@ -1242,9 +1249,10 @@
                 <span>✕</span>
               </button>
             </div>
-            <div class="relative flex-1 max-w-[200px] ml-auto">
+            <div id="todo-search-wrap" class="hidden relative flex-1 min-w-[140px] max-w-[240px] ml-auto">
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-2 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-6 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <button type="button" onclick="toggleAppSearch(false)" aria-label="Close search" class="absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
             </div>
           </div>
           <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1">
@@ -2242,6 +2250,7 @@
       settingsDrumBuilt: false,
       settingsDrumMin: 480,
       settingsDrumSlot: 'morningTodo',
+      searchOpen: false,
       hashtagFilter: null,
       activeDateFilter: null,
       jumpedDateKey: null,
@@ -2950,6 +2959,10 @@
       const inlineBox = document.getElementById('app-inline-composer');
       if (inlineBox && inlineBox.classList.contains('is-open')) {
         if (typeof closeInlineComposer === 'function') closeInlineComposer();
+        return;
+      }
+      if (state.searchOpen) {
+        if (typeof toggleAppSearch === 'function') toggleAppSearch(false);
         return;
       }
       if (state.appTab === 'export') {
@@ -7430,6 +7443,8 @@
       }
 
       const inlineOpen = document.getElementById('app-inline-composer')?.classList.contains('is-open');
+      const searchBtn = document.getElementById('app-search-toggle-btn');
+      if (searchBtn) searchBtn.classList.toggle('hidden', isSettings);
       const newBtn = document.getElementById('app-new-btn');
       if (newBtn) newBtn.classList.toggle('hidden', isSettings || !!inlineOpen);
       if (isSettings) closeInlineComposer();
@@ -7437,6 +7452,62 @@
       if (isRail) renderRailFeed();
       if (tab === 'todos') renderTodos();
       if (isSettings) renderExportStats();
+      syncToolbarVisibility();
+    }
+
+    function syncToolbarVisibility() {
+      const railSearchEl = document.getElementById('timeline-search');
+      const todoSearchEl = document.getElementById('todo-search');
+      const hasRailQuery = !!(railSearchEl && railSearchEl.value && railSearchEl.value.trim());
+      const hasTodoQuery = !!(todoSearchEl && todoSearchEl.value && todoSearchEl.value.trim());
+
+      const railPillIds = ['scroll-today-pill', 'active-hashtag-pill', 'active-date-pill'];
+      const anyRailPill = railPillIds.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      const showRailSearch = !!(state.searchOpen || hasRailQuery);
+      const railSearchWrap = document.getElementById('rail-search-wrap');
+      if (railSearchWrap) railSearchWrap.classList.toggle('hidden', !showRailSearch);
+      const railToolbar = document.getElementById('rail-toolbar');
+      if (railToolbar) railToolbar.classList.toggle('hidden', !(anyRailPill || showRailSearch));
+
+      const todoPillIds = ['todo-scroll-today-pill', 'todo-date-pill'];
+      const anyTodoPill = todoPillIds.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+      });
+      const showTodoSearch = !!(state.searchOpen || hasTodoQuery);
+      const todoSearchWrap = document.getElementById('todo-search-wrap');
+      if (todoSearchWrap) todoSearchWrap.classList.toggle('hidden', !showTodoSearch);
+      const todoToolbar = document.getElementById('todo-toolbar');
+      if (todoToolbar) todoToolbar.classList.toggle('hidden', !(anyTodoPill || showTodoSearch));
+
+      const searchBtn = document.getElementById('app-search-toggle-btn');
+      if (searchBtn) {
+        const active = !!(state.searchOpen || hasRailQuery || hasTodoQuery);
+        searchBtn.style.background = active ? 'var(--ql-accent-soft)' : '';
+        searchBtn.style.color = active ? 'var(--ql-accent)' : '';
+      }
+    }
+
+    function toggleAppSearch(forceState) {
+      const next = typeof forceState === 'boolean' ? forceState : !state.searchOpen;
+      state.searchOpen = next;
+      if (!next) {
+        const railSearchEl = document.getElementById('timeline-search');
+        const todoSearchEl = document.getElementById('todo-search');
+        if (railSearchEl) railSearchEl.value = '';
+        if (todoSearchEl) todoSearchEl.value = '';
+        renderRailFeed();
+        renderTodos();
+      }
+      syncToolbarVisibility();
+      if (next) {
+        const targetId = state.appTab === 'todos' ? 'todo-search' : 'timeline-search';
+        const input = document.getElementById(targetId);
+        if (input && typeof input.focus === 'function') input.focus();
+      }
     }
 
     function scrollToFuture() {
@@ -7458,6 +7529,7 @@
         else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
         const todayPill = document.getElementById('scroll-today-pill');
         if (todayPill) todayPill.classList.add('hidden');
+        syncToolbarVisibility();
       });
     }
 
@@ -7467,12 +7539,14 @@
       if (!sc || !todayPill) return;
       if (state.activeDateFilter) {
         todayPill.classList.remove('hidden');
+        syncToolbarVisibility();
         return;
       }
       const anchor = document.getElementById('today-anchor');
       const targetTop = anchor ? Math.max(0, anchor.offsetTop) : 0;
       const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
       todayPill.classList.toggle('hidden', !movedAway);
+      syncToolbarVisibility();
     }
 
     function scrollTodoToToday() {
@@ -7489,6 +7563,7 @@
         else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
         const todayPill = document.getElementById('todo-scroll-today-pill');
         if (todayPill) todayPill.classList.add('hidden');
+        syncToolbarVisibility();
       });
     }
 
@@ -7498,12 +7573,14 @@
       if (!sc || !todayPill) return;
       if (state.activeDateFilter) {
         todayPill.classList.remove('hidden');
+        syncToolbarVisibility();
         return;
       }
       const anchor = document.getElementById('todo-today-anchor');
       const targetTop = anchor ? Math.max(0, anchor.offsetTop) : 0;
       const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
       todayPill.classList.toggle('hidden', !movedAway);
+      syncToolbarVisibility();
     }
 
     // --- LOCAL MARKDOWN FOLDER BACKUP ("Back up now") ---
@@ -8741,6 +8818,7 @@
           datePill.classList.add('hidden');
         }
       }
+      syncToolbarVisibility();
 
       const futures = db.entries
         .filter(e => e.isFuture && !e.archived && filterByTab(e) && filterByTag(e) && filterByDate(e))
@@ -8910,6 +8988,7 @@
           todoDatePill.classList.add('hidden');
         }
       }
+      syncToolbarVisibility();
 
       const futureTodos = db.entries
         .filter(e => e.type === 'todo' && e.isFuture && !e.archived && filterByDate(e) && filterByQ(e))

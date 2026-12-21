@@ -2123,10 +2123,30 @@ test('v17.9: native Android audit fixes (RRULE DURATION, SAF restore write flag,
   assert.ok(manifest.includes('AldenNotificationReceiver') && manifest.includes('POST_NOTIFICATIONS') && manifest.includes('USE_BIOMETRIC'), 'manifest missing notification/biometric entries');
 });
 
-test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circles, tap-to-expand, warmer empty states, brand/search preserved)', () => {
-  // Explicitly preserve Alden brand bar and Today/Search bar
-  assert.ok(html.includes('id="ql-top-bar"'), 'Alden brand bar must be preserved');
-  assert.ok(html.includes('id="timeline-search"') && html.includes('id="scroll-today-pill"'), 'Today/Search bar must be preserved');
+test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circles, tap-to-expand, warmer empty states, brand/search trims)', () => {
+  // Brand bar hidden in native app / Android preview; Today/Search toolbar collapsed until needed
+  assert.ok(html.includes('body.is-native-app #ql-top-bar,'), 'Alden brand bar must be hidden on Android');
+  assert.ok(html.includes('id="app-search-toggle-btn"'), 'missing #app-search-toggle-btn');
+  assert.ok(html.includes('id="rail-toolbar"') && html.includes('id="todo-toolbar"'), 'missing collapsible toolbars');
+  assert.strictEqual(run('typeof toggleAppSearch'), 'function', 'missing toggleAppSearch');
+  assert.strictEqual(run('typeof syncToolbarVisibility'), 'function', 'missing syncToolbarVisibility');
+
+  run(`
+    state.searchOpen = false;
+    state.hashtagFilter = null;
+    state.activeDateFilter = null;
+    document.getElementById('timeline-search').value = '';
+    document.getElementById('scroll-today-pill').classList.add('hidden');
+    document.getElementById('active-hashtag-pill').classList.add('hidden');
+    document.getElementById('active-date-pill').classList.add('hidden');
+    syncToolbarVisibility();
+  `);
+  assert.ok(getEl('rail-toolbar').classList.contains('hidden'), '#rail-toolbar should be hidden at Today with no filters/search');
+  run('toggleAppSearch(true);');
+  assert.ok(!getEl('rail-toolbar').classList.contains('hidden'), '#rail-toolbar should show when search is opened');
+  assert.ok(!getEl('rail-search-wrap').classList.contains('hidden'), '#rail-search-wrap should show when search is opened');
+  run('toggleAppSearch(false);');
+  assert.ok(getEl('rail-toolbar').classList.contains('hidden'), '#rail-toolbar should hide again when search is closed');
 
   // IndexedDB helpers + quota protection + notification scheduling
   for (const fn of ['openPhotoIDB', 'idbPutPhoto', 'idbHydratePhotos', 'getEntryPhotoSrc', 'syncNativeNotifications', 'handleNativeAppBack', 'toggleRowExpand']) {
