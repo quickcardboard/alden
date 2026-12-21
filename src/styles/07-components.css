@@ -1,0 +1,65 @@
+    /* ---------------------------------------------------------------
+       Shared components. Use these instead of one-off button styles
+       (see DEVELOPMENT.md, "Design system").
+       --------------------------------------------------------------- */
+
+    /* Header of every full-screen sheet/editor: [left action] [title] [primary].
+       Pads itself below the Android status bar. */
+    .ql-sheet-header {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: minmax(4.5rem, auto) 1fr minmax(4.5rem, auto);
+      align-items: center;
+      gap: 10px;
+      padding: max(10px, var(--alden-safe-top), env(safe-area-inset-top)) 12px 10px;
+      background: var(--card);
+      border-bottom: 1px solid var(--card-border);
+    }
+    .ql-sheet-header > :last-child { justify-self: end; }
+    .ql-sheet-title {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      line-height: 1.2;
+    }
+    .ql-sheet-title-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .ql-sheet-title-sub {
+      max-width: 100%;
+      font-size: 11px;
+      color: var(--muted-foreground);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Buttons. Same metrics as the "+ New" action pill. */
+    .ql-btn {
+      min-height: 2.25rem;
+      padding: 0 14px;
+      font-size: 0.9rem;
+      line-height: 1;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      border-radius: var(--ql-pill-radius);
+      border: 1px solid transparent;
+      transition: transform 0.14s var(--spring), opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+    }
+    .ql-btn:active { transform: scale(0.95); }
+    .ql-btn-primary { background: var(--ql-accent); color: var(--ql-accent-fg); }
+    .ql-btn-primary:hover { opacity: 0.9; }
+    .ql-btn-quiet { background: transparent; color: var(--muted-foreground); border-color: var(--card-border); }
+    .ql-btn-quiet:hover { color: var(--foreground); background: var(--ql-accent-soft); }
+

@@ -34,9 +34,7 @@
     html.alden-booting body { background: transparent !important; }
     html.alden-booting body { visibility: hidden; }
     body.is-native-app { background: var(--background) !important; }
-    #notes-fs-topbar,
-    #goto-date-modal > div:first-child,
-    #photo-markup-modal > div:first-child {
+    #goto-date-modal > div:first-child {
       padding-top: max(12px, var(--alden-safe-top), env(safe-area-inset-top));
     }
     #notes-fs-formatbar {

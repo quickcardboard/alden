@@ -1,16 +1,15 @@
   <!-- FULL-SCREEN NOTES EDITOR (Opens full screen minus system keyboard; hiding keyboard shows full note) -->
   <div id="notes-fullscreen-modal" class="fixed inset-0 z-50 flex flex-col bg-[var(--background)] text-[var(--foreground)] theme-smooth">
     <!-- Top Bar -->
-    <div id="notes-fs-topbar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-notes);"></span>
-        <span class="font-semibold text-sm">Note</span>
-        <span id="notes-fs-date" class="font-mono text-xs text-[var(--muted-foreground)] truncate"></span>
+    <div id="notes-fs-topbar" class="ql-sheet-header">
+      <button type="button" onclick="closeFullscreenNoteEditor()" class="ql-btn ql-btn-quiet">Cancel</button>
+      <div class="ql-sheet-title">
+        <span class="ql-sheet-title-main"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-notes);"></span>Note</span>
+        <span id="notes-fs-date" class="ql-sheet-title-sub font-mono"></span>
       </div>
-      <div class="flex items-center gap-1.5 text-xs">
-        <button type="button" id="notes-fs-kbd-btn" onclick="toggleNotesFsKeyboard()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Hide Keyboard</button>
-        <button type="button" onclick="closeFullscreenNoteEditor()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-        <button type="button" onclick="saveFullscreenNote()" class="tap-feel px-3.5 py-1 ql-pill-radius font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="notes-fs-kbd-btn" onclick="toggleNotesFsKeyboard()" class="ql-btn ql-btn-quiet">Hide Keyboard</button>
+        <button type="button" onclick="saveFullscreenNote()" class="ql-btn ql-btn-primary">Save</button>
       </div>
     </div>
 

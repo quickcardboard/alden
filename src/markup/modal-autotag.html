@@ -1,11 +1,12 @@
   <!-- AUTO-TAG RULES MODAL (coherent slide-up sheet) -->
   <div id="autotag-rules-modal" class="fixed inset-0 z-[65] flex flex-col bg-[var(--background)] text-[var(--foreground)]">
-    <div class="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
-      <div class="min-w-0">
-        <div class="text-sm font-semibold tracking-tight">Auto-Tag Rules</div>
-        <div class="text-[11px] text-[var(--muted-foreground)] truncate">Auto-add #hashtags when keywords match</div>
+    <div class="ql-sheet-header">
+      <span aria-hidden="true"></span>
+      <div class="ql-sheet-title">
+        <span class="ql-sheet-title-main">Auto-Tag Rules</span>
+        <span class="ql-sheet-title-sub">Auto-add #hashtags when keywords match</span>
       </div>
-      <button type="button" onclick="closeAutoTagRulesModal()" class="tap-feel ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Done</button>
+      <button type="button" onclick="closeAutoTagRulesModal()" class="ql-btn ql-btn-primary">Done</button>
     </div>
 
     <div class="flex-1 min-h-0 overflow-y-auto p-4 max-w-xl w-full mx-auto space-y-3 text-xs">
