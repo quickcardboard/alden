@@ -92,7 +92,8 @@
       } catch (e) {}
     }
 
-    function showToast(msg, onUndo = null) {
+    // opts.duration: milliseconds to keep the toast up (default 2s, 4.5s with Undo).
+    function showToast(msg, onUndo = null, opts = {}) {
       const t = document.getElementById('toast');
       const mEl = document.getElementById('toast-msg');
       const uBtn = document.getElementById('toast-undo-btn');
@@ -105,7 +106,7 @@
       t._timer = setTimeout(() => {
         t.classList.remove('is-shown');
         state.lastUndoFn = null;
-      }, state.lastUndoFn ? 4500 : 2000);
+      }, opts.duration || (state.lastUndoFn ? 4500 : 2000));
     }
 
     function triggerToastUndo() {

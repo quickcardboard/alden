@@ -2,33 +2,69 @@
       return !!(typeof window !== 'undefined' && window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
     }
 
-    function loadDB() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          const defSettings = defaultData().settings;
-          parsed.settings = Object.assign(defSettings, parsed.settings || {});
-          parsed.settings.gcal = Object.assign(defSettings.gcal, parsed.settings.gcal || {});
-          parsed.settings.dayHours = Object.assign(defSettings.dayHours, parsed.settings.dayHours || {});
-          if (!Array.isArray(parsed.settings.autoTagRules)) parsed.settings.autoTagRules = defSettings.autoTagRules.slice();
-          if (Array.isArray(parsed.entries)) {
-            parsed.entries.forEach(e => {
-              if (e && e.type !== 'todo' && e.isDated === false) {
-                e.isDated = true;
-                if (e.hasTime === false) e.hasTime = true;
-              }
-            });
-          }
-          return parsed;
-        }
-      } catch (e) {}
+    // Set by loadDB() when the saved data could not be read.
+    //   storageProblem: message shown to the user once the UI is up.
+    //   storageBlocked: saving is refused, because the unreadable original
+    //                   could not be copied somewhere safe first.
+    let storageProblem = null;
+    let storageBlocked = false;
+
+    function emptyDB() {
       if (isNativeApp()) {
         const s = defaultData().settings;
         s.gcal.connected = false;
         return { settings: s, entries: [] };
       }
       return defaultData();
+    }
+
+    function migrateLoadedDB(parsed) {
+      const defSettings = defaultData().settings;
+      const saved = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : {};
+      parsed.settings = Object.assign(defSettings, saved);
+      parsed.settings.gcal = Object.assign(defaultData().settings.gcal, saved.gcal || {});
+      parsed.settings.dayHours = Object.assign(defaultData().settings.dayHours, saved.dayHours || {});
+      if (!Array.isArray(parsed.settings.autoTagRules)) parsed.settings.autoTagRules = defSettings.autoTagRules.slice();
+      parsed.entries = parsed.entries.filter(e => e && typeof e === 'object');
+      parsed.entries.forEach(e => {
+        if (e.type !== 'todo' && e.isDated === false) {
+          e.isDated = true;
+          if (e.hasTime === false) e.hasTime = true;
+        }
+      });
+      return parsed;
+    }
+
+    // Never returns defaults in place of data it could not read without first
+    // keeping a copy of that data (see DEVELOPMENT.md, rule 3).
+    function loadDB() {
+      let raw = null;
+      try {
+        raw = localStorage.getItem(STORAGE_KEY);
+      } catch (e) {
+        storageBlocked = true;
+        storageProblem = 'Alden cannot open its storage right now. Changes will not be saved until you restart the app.';
+        return emptyDB();
+      }
+      if (!raw) return emptyDB();
+
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
+      if (parsed && typeof parsed === 'object' && Array.isArray(parsed.entries)) {
+        try {
+          return migrateLoadedDB(parsed);
+        } catch (e) { /* fall through to recovery */ }
+      }
+
+      const recoveryKey = 'alden_recovery_' + Date.now();
+      try {
+        localStorage.setItem(recoveryKey, raw);
+        storageProblem = 'Your saved data could not be read, so Alden started empty. The unreadable data was kept as a recovery copy and nothing was deleted.';
+      } catch (e) {
+        storageBlocked = true;
+        storageProblem = 'Your saved data could not be read. Saving is paused so nothing gets overwritten. Please contact support before adding entries.';
+      }
+      return emptyDB();
     }
 
     // --- INDEXEDDB PHOTO STORE (avoids ~5MB localStorage quota limit) ---
@@ -140,6 +176,10 @@
     }
 
     function saveDB() {
+      if (storageBlocked) {
+        if (typeof showToast === 'function') showToast(storageProblem || 'Saving is paused', null, { duration: 6000 });
+        return;
+      }
       try {
         const useIdb = typeof indexedDB !== 'undefined';
         const serializable = useIdb
@@ -165,3 +205,5 @@
       syncNativeNotifications();
     }
 
+    // The one in-memory database. Loaded here, after everything loadDB() uses is declared.
+    let db = loadDB();

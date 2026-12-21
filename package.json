@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node tests/app.test.js",
+    "test": "npm run build && node --test \"tests/**/*.test.js\"",
     "cap:sync": "npm run build && npx cap sync android",
     "build:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug"
   },

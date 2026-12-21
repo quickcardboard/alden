@@ -254,8 +254,6 @@
       };
     }
 
-    let db = loadDB();
-
     function makeComposerState(mode = 'auto') {
       return {
         mode,

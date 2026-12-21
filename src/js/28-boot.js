@@ -58,3 +58,4 @@
       } catch (e) {}
     }
     setTimeout(moveAppUnderline, 60);
+    if (storageProblem) showToast(storageProblem, null, { duration: 9000 });
