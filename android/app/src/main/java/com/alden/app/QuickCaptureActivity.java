@@ -16,19 +16,29 @@ import android.webkit.WebView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
 
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Locale;
 
 public class QuickCaptureActivity extends BridgeActivity {
 
     private ActivityResultLauncher<Intent> speechLauncher;
+    private ActivityResultLauncher<Intent> photoLauncher;
     private String pendingVoiceMode = "auto";
+    private String pendingPhotoMode = "log";
+    private String pendingPhotoPath = null;
     private boolean launchedSpeechDirectly = false;
+    private boolean launchedPhotoDirectly = false;
+    private int lastInsetTopPx = 0;
+    private int lastInsetBottomPx = 0;
 
     @Override
     public void setTheme(int resid) {
@@ -39,6 +49,29 @@ public class QuickCaptureActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Extract intent BEFORE super.onCreate so WebView boots cleanly into transparent overlay mode
+        Intent launchIntent = getIntent();
+        String initialAction = launchIntent != null ? launchIntent.getStringExtra("alden_action") : null;
+        String initialMode = launchIntent != null ? launchIntent.getStringExtra("alden_mode") : null;
+        String initialEntryId = launchIntent != null ? launchIntent.getStringExtra("alden_entry_id") : null;
+        if (initialAction == null || initialAction.isEmpty()) initialAction = "capture";
+        if (initialMode == null || initialMode.isEmpty()) initialMode = "auto";
+        if (initialEntryId == null) initialEntryId = "";
+
+        if ("voice".equals(initialAction)) {
+            AldenWidgetPlugin.setPendingLaunch("voice_wait", initialMode, "", "", true);
+        } else if ("camera".equals(initialAction)) {
+            AldenWidgetPlugin.setPendingLaunch("photo_wait", initialMode, "", "", true);
+        } else {
+            AldenWidgetPlugin.setPendingLaunch(initialAction, initialMode, initialEntryId, "", true);
+        }
+
+        if (launchIntent != null) {
+            launchIntent.removeExtra("alden_action");
+            launchIntent.removeExtra("alden_mode");
+            launchIntent.removeExtra("alden_entry_id");
+        }
+
         registerPlugin(AldenWidgetPlugin.class);
         registerPlugin(AldenCalendarPlugin.class);
         registerPlugin(AldenStoragePlugin.class);
@@ -53,7 +86,7 @@ public class QuickCaptureActivity extends BridgeActivity {
                         ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                         if (matches != null && !matches.isEmpty() && matches.get(0) != null && !matches.get(0).trim().isEmpty()) {
                             String transcript = matches.get(0).trim();
-                            dispatchOverlayPayload("voice_result", pendingVoiceMode, "", transcript, true);
+                            dispatchOverlayPayloadWithRetry("voice_result", pendingVoiceMode, "", transcript);
                             return;
                         }
                     }
@@ -61,8 +94,33 @@ public class QuickCaptureActivity extends BridgeActivity {
                     overridePendingTransition(0, 0);
                 });
 
+        photoLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    launchedPhotoDirectly = false;
+                    if (result.getResultCode() == Activity.RESULT_OK) {
+                        String dataUrl = AldenWidgetPlugin.decodePhotoResultToDataUrl(this, result.getData(), pendingPhotoPath);
+                        cleanupPendingPhoto();
+                        if (dataUrl != null && !dataUrl.isEmpty()) {
+                            dispatchOverlayPayloadWithRetry("photo_result", pendingPhotoMode, "", dataUrl);
+                            return;
+                        }
+                    }
+                    cleanupPendingPhoto();
+                    finish();
+                    overridePendingTransition(0, 0);
+                });
+
         applyTranslucentBlurWindow();
-        captureOverlayIntent(getIntent(), false);
+        installSafeAreaInsetBridge();
+
+        final String actToRun = initialAction;
+        final String modeToRun = initialMode;
+        if ("voice".equals(actToRun)) {
+            getWindow().getDecorView().post(() -> launchDirectSpeech(modeToRun));
+        } else if ("camera".equals(actToRun)) {
+            getWindow().getDecorView().post(() -> launchDirectPhotoChooser(modeToRun));
+        }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -84,6 +142,30 @@ public class QuickCaptureActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         applyTranslucentBlurWindow();
+        injectSafeAreaInsets();
+    }
+
+    private void installSafeAreaInsetBridge() {
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            lastInsetTopPx = bars.top;
+            lastInsetBottomPx = bars.bottom;
+            injectSafeAreaInsets();
+            return insets;
+        });
+        getWindow().getDecorView().postDelayed(this::injectSafeAreaInsets, 350);
+    }
+
+    private void injectSafeAreaInsets() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        if (density <= 0f) density = 1f;
+        int topDp = Math.round(lastInsetTopPx / density);
+        int botDp = Math.round(lastInsetBottomPx / density);
+        final String js = "document.documentElement.style.setProperty('--alden-safe-top','" + topDp
+                + "px');document.documentElement.style.setProperty('--alden-safe-bottom','" + botDp + "px');";
+        WebView wv = getBridge().getWebView();
+        wv.post(() -> wv.evaluateJavascript(js, null));
     }
 
     private void applyTranslucentBlurWindow() {
@@ -142,7 +224,53 @@ public class QuickCaptureActivity extends BridgeActivity {
             speechLauncher.launch(speechIntent);
         } catch (Exception e) {
             launchedSpeechDirectly = false;
-            dispatchOverlayPayload("voice", pendingVoiceMode, "", "", true);
+            dispatchOverlayPayloadWithRetry("voice", pendingVoiceMode, "", "");
+        }
+    }
+
+    private void launchDirectPhotoChooser(String mode) {
+        if (launchedPhotoDirectly || photoLauncher == null) return;
+        pendingPhotoMode = (mode != null && !mode.isEmpty() && !"auto".equals(mode)) ? mode : "log";
+        try {
+            File photoFile = new File(getCacheDir(), "alden_cap_" + System.currentTimeMillis() + ".jpg");
+            pendingPhotoPath = photoFile.getAbsolutePath();
+            Intent chooser = AldenWidgetPlugin.buildPhotoChooserIntent(this, photoFile);
+            launchedPhotoDirectly = true;
+            photoLauncher.launch(chooser);
+        } catch (Exception e) {
+            launchedPhotoDirectly = false;
+            cleanupPendingPhoto();
+            dispatchOverlayPayloadWithRetry("camera", pendingPhotoMode, "", "");
+        }
+    }
+
+    private void cleanupPendingPhoto() {
+        if (pendingPhotoPath != null) {
+            try {
+                File f = new File(pendingPhotoPath);
+                if (f.exists()) f.delete();
+            } catch (Exception ignored) {
+            }
+            pendingPhotoPath = null;
+        }
+    }
+
+    private void dispatchOverlayPayloadWithRetry(String action, String mode, String entryId, String transcript) {
+        dispatchOverlayPayload(action, mode, entryId, transcript, true);
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            try {
+                JSONObject detail = new JSONObject();
+                detail.put("action", action);
+                detail.put("mode", mode);
+                detail.put("entryId", entryId);
+                detail.put("transcript", transcript);
+                detail.put("overlayOnly", true);
+                final String js = "window.dispatchEvent(new CustomEvent('alden-widget-launch', { detail: "
+                        + detail.toString() + " }));";
+                WebView wv = getBridge().getWebView();
+                wv.postDelayed(() -> wv.evaluateJavascript(js, null), 300);
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -179,7 +307,11 @@ public class QuickCaptureActivity extends BridgeActivity {
         intent.removeExtra("alden_entry_id");
 
         if ("voice".equals(action)) {
-            launchDirectSpeech(mode);
+            getWindow().getDecorView().post(() -> launchDirectSpeech(mode));
+            return;
+        }
+        if ("camera".equals(action)) {
+            getWindow().getDecorView().post(() -> launchDirectPhotoChooser(mode));
             return;
         }
 

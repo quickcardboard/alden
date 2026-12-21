@@ -2165,26 +2165,22 @@ test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circle
   assert.ok(html.includes('No archived to-dos yet.'));
 });
 
-test('v17.10: Empty past days continuous, empty future dates hidden, timelineFutureCount setting, top-aligned Go-to-Date, todo-day-anchor prefix, clean search', () => {
+test('v17.10: Empty date rows hidden (past & future), timelineFutureCount setting, top-aligned Go-to-Date, todo-day-anchor prefix', () => {
   run(`
     db = defaultData();
     state.appTab = 'timeline';
     state.activeDateFilter = null;
     state.hashtagFilter = null;
     state.jumpedDateKey = null;
-    state.timelineTopDays = 14;
-    state.timelineBottomDays = 30;
     document.getElementById('timeline-search').value = '';
     renderRailFeed();
   `);
   const todayKey = run('toLocalDateKey(new Date())');
-  const yestKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, -1)`);
   const emptyFutKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, 19)`);
   const emptyPastKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, -28)`);
   const railHtml = getEl('timeline-list').innerHTML;
-  assert.ok(railHtml.includes(`id="day-anchor-${yestKey}"`), 'missing yesterday divider');
   assert.ok(!railHtml.includes(`id="day-anchor-${emptyFutKey}"`), 'empty future date must be hidden');
-  assert.ok(railHtml.includes(`id="day-anchor-${emptyPastKey}"`), 'missing continuous empty past day');
+  assert.ok(!railHtml.includes(`id="day-anchor-${emptyPastKey}"`), 'empty past date must be hidden');
   assert.ok(railHtml.includes('h-[55vh]'), 'missing bottom spacer so lower days can scroll to top');
 
   // timelineFutureCount setting (0..20) caps visible future events & hides future zone at 0
@@ -2201,15 +2197,13 @@ test('v17.10: Empty past days continuous, empty future dates hidden, timelineFut
   assert.strictEqual(run('db.settings.timelineFutureCount'), 20, 'timelineFutureCount must clamp at 20');
   run("db.settings.timelineFutureCount = 10;");
 
-  // pickGotoDate renders neighboring empty days around 2025-05-10 and marks initialScrollDone = true
+  // pickGotoDate renders ONLY the picked empty date divider (no empty neighbors) and sets initialScrollDone = true
   run("state.initialScrollDone = false; pickGotoDate('2025-05-10');");
   assert.strictEqual(run('state.initialScrollDone'), true, 'pickGotoDate must prevent initial auto-scroll override');
   const jHtml = getEl('timeline-list').innerHTML;
-  const idxPrev = jHtml.indexOf('id="day-anchor-2025-05-11"');
-  const idxTarget = jHtml.indexOf('id="day-anchor-2025-05-10"');
-  const idxNext = jHtml.indexOf('id="day-anchor-2025-05-09"');
-  assert.ok(idxPrev !== -1 && idxTarget !== -1 && idxNext !== -1, 'jumped date must include continuous neighboring empty days');
-  assert.ok(idxPrev < idxTarget && idxTarget < idxNext, 'jumped date must sit between 2025-05-11 and 2025-05-09');
+  assert.ok(jHtml.includes('id="day-anchor-2025-05-10"'), 'jumped date divider must render');
+  assert.ok(!jHtml.includes('id="day-anchor-2025-05-11"'), 'empty neighboring date 2025-05-11 must stay hidden');
+  assert.ok(!jHtml.includes('id="day-anchor-2025-05-09"'), 'empty neighboring date 2025-05-09 must stay hidden');
 
   // renderTodos uses todo-day-anchor- prefix (no duplicate day-anchor- IDs)
   run("renderTodos();");
@@ -2228,13 +2222,52 @@ test('v17.10: Empty past days continuous, empty future dates hidden, timelineFut
     sc.scrollTop;
   `);
   assert.strictEqual(scrolledTop, 642, 'scrollAnchorToTop must align anchor to top');
+});
 
-  // Search mode suppresses empty days
-  run("state.jumpedDateKey = null; document.getElementById('timeline-search').value = 'Morning coffee'; renderRailFeed();");
-  const searchHtml = getEl('timeline-list').innerHTML;
-  assert.ok(!searchHtml.includes(`id="day-anchor-${emptyFutKey}"`), 'search mode must hide empty future days');
-  assert.ok(!searchHtml.includes(`id="day-anchor-${emptyPastKey}"`), 'search mode must hide empty past days');
-  run("document.getElementById('timeline-search').value = '';");
+test('v17.11: Full-width layout, search clear X, safe-area Notes bar, bigger headings/buttons, overlay mode fix, gallery chooser, widget rails & PendingIntents', () => {
+  // Layout width fix (Notes skewed left & Search shrinking left)
+  assert.ok(html.includes('align-items: stretch !important;'), 'native root grid must stretch full width');
+  assert.ok(html.includes('width: 100% !important;'), 'native #pane-app must fill 100% width');
+
+  // Search clear X buttons toggle with input text
+  assert.ok(html.includes('id="timeline-search-clear"') && html.includes('id="todo-search-clear"'), 'missing search clear buttons');
+  run("document.getElementById('timeline-search').value = 'coffee'; renderRailFeed();");
+  assert.ok(!getEl('timeline-search-clear').classList.contains('hidden'), 'timeline clear X should show when text entered');
+  run("clearSearchInput('timeline');");
+  assert.strictEqual(getEl('timeline-search').value, '', 'clearSearchInput should empty input');
+  assert.ok(getEl('timeline-search-clear').classList.contains('hidden'), 'timeline clear X should hide when empty');
+  run("document.getElementById('todo-search').value = 'rent'; renderTodos();");
+  assert.ok(!getEl('todo-search-clear').classList.contains('hidden'), 'todo clear X should show when text entered');
+  run("clearSearchInput('todo');");
+  assert.strictEqual(getEl('todo-search').value, '', 'clearSearchInput(todo) should empty input');
+
+  // Section headings larger than entry text + Notes safe area + bigger format buttons
+  assert.ok(html.includes('id="app-tab-track"') && html.includes('text-base font-semibold'), 'tab headings should use text-base font-semibold');
+  assert.ok(html.includes('font-size: 0.95rem;'), 'action pills should be larger than entry text');
+  assert.ok(html.includes('id="notes-fs-topbar"') && html.includes('--alden-safe-top'), 'notes modal top bar must respect safe-area inset');
+  assert.ok(html.includes('id="notes-fs-formatbar"') && html.includes('min-w-[42px] h-10'), 'notes formatting buttons must be larger');
+
+  // Overlay mode switch to Notes must NOT call closeOverlay() (which kills QuickCaptureActivity)
+  const setModeSrc = html.slice(html.indexOf('function setComposerMode('), html.indexOf('function syncComposerScroll('));
+  assert.ok(!setModeSrc.includes("if (scope === 'overlay') closeOverlay();"), 'overlay->notes switch must not call closeOverlay()');
+  assert.ok(html.includes('closeOverlayFromBackdrop()'), 'overlay backdrop should guard against mode pill pointerup');
+
+  // Photo picker allows recent photos/screenshots (no capture="environment" lock)
+  assert.ok(!html.includes('capture="environment"'), 'camera-file-input must allow choosing recent photos & screenshots');
+
+  // Native widget PendingIntents, direct mic/photo launcher, chooser, and rail connectors
+  const root = path.resolve(__dirname, '..');
+  const providerJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java'), 'utf8');
+  assert.ok(providerJava.includes('intent.setAction("com.alden.app.WIDGET_"') && providerJava.includes('alden://widget/'), 'widget PendingIntents must have unique action & data URI');
+  const actionJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/WidgetActionActivity.java'), 'utf8');
+  assert.ok(actionJava.includes('DOUBLE_TAP_WINDOW_MS = 750L') && actionJava.includes('com.alden.app.WIDGET_EDIT'), 'WidgetActionActivity should use 750ms window & unique edit action');
+  const qcJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/QuickCaptureActivity.java'), 'utf8');
+  assert.ok(qcJava.includes('voice_wait') && qcJava.includes('photo_wait') && qcJava.includes('photoLauncher') && qcJava.includes('photo_result'), 'QuickCaptureActivity must handle wait states & direct photo chooser');
+  const pluginJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
+  assert.ok(pluginJava.includes('Intent.createChooser') && pluginJava.includes('EXTRA_INITIAL_INTENTS'), 'AldenWidgetPlugin must offer gallery + camera chooser');
+  const itemXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget_item.xml'), 'utf8');
+  assert.ok(itemXml.includes('widget_rail_top') && itemXml.includes('widget_rail_bottom'), 'alden_widget_item.xml must include rail connectors');
+  assert.ok(fs.existsSync(path.join(root, 'android/app/src/main/res/drawable/alden_widget_rail_line.xml')), 'missing alden_widget_rail_line.xml');
 });
 
 async function runAsyncV177Tests() {

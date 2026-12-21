@@ -5,12 +5,18 @@ import android.os.Bundle;
 import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
 
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+
+    private int lastInsetTopPx = 0;
+    private int lastInsetBottomPx = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -19,6 +25,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AldenStoragePlugin.class);
         super.onCreate(savedInstanceState);
         captureWidgetIntent(getIntent(), false);
+        installSafeAreaInsetBridge();
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
@@ -33,6 +40,35 @@ public class MainActivity extends BridgeActivity {
                 }
             }
         });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        injectSafeAreaInsets();
+    }
+
+    private void installSafeAreaInsetBridge() {
+        ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            lastInsetTopPx = bars.top;
+            lastInsetBottomPx = bars.bottom;
+            injectSafeAreaInsets();
+            return insets;
+        });
+        getWindow().getDecorView().postDelayed(this::injectSafeAreaInsets, 350);
+    }
+
+    private void injectSafeAreaInsets() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        float density = getResources().getDisplayMetrics().density;
+        if (density <= 0f) density = 1f;
+        int topDp = Math.round(lastInsetTopPx / density);
+        int botDp = Math.round(lastInsetBottomPx / density);
+        final String js = "document.documentElement.style.setProperty('--alden-safe-top','" + topDp
+                + "px');document.documentElement.style.setProperty('--alden-safe-bottom','" + botDp + "px');";
+        WebView wv = getBridge().getWebView();
+        wv.post(() -> wv.evaluateJavascript(js, null));
     }
 
     @Override

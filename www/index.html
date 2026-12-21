@@ -9,6 +9,8 @@
     * { box-sizing: border-box; }
 
     :root {
+      --alden-safe-top: env(safe-area-inset-top, 0px);
+      --alden-safe-bottom: env(safe-area-inset-bottom, 0px);
       --ql-accent: #4d7c6f;
       --ql-accent-fg: #ffffff;
       --ql-accent-soft: color-mix(in srgb, var(--ql-accent) 12%, transparent);
@@ -493,11 +495,11 @@
     }
 
     .ql-action-pill {
-      height: 28px;
-      padding: 0 11px;
-      font-size: 12px;
+      min-height: 2.25rem;
+      padding: 0 13px;
+      font-size: 0.95rem;
       line-height: 1;
-      font-weight: 500;
+      font-weight: 600;
       display: inline-flex;
       align-items: center;
       justify-content: center;
@@ -738,16 +740,27 @@
       background: var(--ql-accent-soft);
     }
     body.is-native-app { background: var(--background) !important; }
+    #notes-fs-topbar,
+    #goto-date-modal > div:first-child,
+    #photo-markup-modal > div:first-child {
+      padding-top: max(12px, var(--alden-safe-top), env(safe-area-inset-top));
+    }
+    #notes-fs-formatbar {
+      padding-bottom: max(10px, var(--alden-safe-bottom), env(safe-area-inset-bottom));
+    }
     body.is-native-app #ql-root {
       max-width: none;
+      width: 100%;
       height: 100dvh;
-      padding: max(8px, env(safe-area-inset-top)) 8px 0;
+      padding: max(10px, var(--alden-safe-top), env(safe-area-inset-top)) 8px 0;
       display: flex;
       flex-direction: column;
       overflow: hidden;
     }
     body.is-native-app #ql-root > .grid {
       margin-top: 0 !important;
+      width: 100% !important;
+      align-items: stretch !important;
       flex: 1 1 0%;
       min-height: 0;
       display: flex;
@@ -759,6 +772,7 @@
     body.is-native-app #notes-fs-kbd-btn,
     body.is-native-app #notes-fs-kbd-spacer { display: none !important; }
     body.is-native-app #pane-app {
+      width: 100% !important;
       flex: 1 1 0%;
       min-height: 0;
       display: flex;
@@ -770,12 +784,14 @@
     }
     body.is-native-app #app-view-rail:not(.hidden),
     body.is-native-app #app-view-todos:not(.hidden) {
+      width: 100%;
       flex: 1 1 0%;
       min-height: 0;
       display: flex;
       flex-direction: column;
     }
     body.is-native-app #app-view-export:not(.hidden) {
+      width: 100%;
       flex: 1 1 0%;
       min-height: 0;
       overflow-y: auto;
@@ -788,7 +804,7 @@
     }
     body.is-native-app #app-bottom-bar {
       flex-shrink: 0;
-      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      padding-bottom: max(12px, var(--alden-safe-bottom), env(safe-area-inset-bottom));
       background: var(--background);
     }
     body.is-android-preview #exit-android-preview-btn { display: inline-flex !important; }
@@ -811,12 +827,14 @@
       }
       #app-view-rail:not(.hidden),
       #app-view-todos:not(.hidden) {
+        width: 100%;
         flex: 1 1 0%;
         min-height: 0;
         display: flex;
         flex-direction: column;
       }
       #app-view-export:not(.hidden) {
+        width: 100%;
         flex: 1 1 0%;
         min-height: 0;
         overflow-y: auto;
@@ -865,6 +883,10 @@
       background-image: none !important;
       min-height: 100dvh !important;
       border-radius: 0 !important;
+    }
+    body.is-overlay-only #notes-fullscreen-modal.is-open {
+      background: var(--background) !important;
+      z-index: 60 !important;
     }
     body.is-overlay-only #capture-overlay {
       position: fixed !important;
@@ -1025,7 +1047,7 @@
           </div>
 
           <!-- TRANSPARENT QUICK-CAPTURE OVERLAY -->
-          <div id="capture-overlay" onclick="if (event.target === this) closeOverlay()" class="absolute inset-0 z-20 flex flex-col justify-start pt-8 p-3 overflow-y-auto">
+          <div id="capture-overlay" onclick="if (event.target === this) closeOverlayFromBackdrop()" class="absolute inset-0 z-20 flex flex-col justify-start pt-8 p-3 overflow-y-auto">
             <div id="overlay-sheet" onclick="event.stopPropagation()" class="relative shrink-0 ql-card-radius border border-[var(--border)] bg-[var(--card)] shadow-xl p-3 space-y-2 theme-smooth">
 
               <!-- Clean Header: Morphing Pill + Smart Now (Hold for 2D Cal, Tap for Time / Reset) + Separate Repeat -->
@@ -1068,11 +1090,11 @@
               </div>
 
               <!-- Quiet Format Bar (Only visible when Notes mode is active) -->
-              <div id="overlay-notes-bar" class="hidden flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
-                <button type="button" onclick="wrapSelection('overlay', '**', '**')" class="tap-feel px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] font-bold">B</button>
-                <button type="button" onclick="wrapSelection('overlay', '*', '*')" class="tap-feel px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)] italic">I</button>
-                <button type="button" onclick="insertBullet('overlay')" class="tap-feel px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)]">• List</button>
-                <button type="button" onclick="insertOrderedBullet('overlay')" class="tap-feel px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--card-border)]">1. List</button>
+              <div id="overlay-notes-bar" class="hidden flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+                <button type="button" onclick="wrapSelection('overlay', '**', '**')" class="tap-feel h-8 px-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] font-bold">B</button>
+                <button type="button" onclick="wrapSelection('overlay', '*', '*')" class="tap-feel h-8 px-3 rounded-md bg-[var(--background)] border border-[var(--card-border)] italic">I</button>
+                <button type="button" onclick="insertBullet('overlay')" class="tap-feel h-8 px-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]">• List</button>
+                <button type="button" onclick="insertOrderedBullet('overlay')" class="tap-feel h-8 px-3 rounded-md bg-[var(--background)] border border-[var(--card-border)]">1. List</button>
                 <span class="ml-auto opacity-65">Auto-list · URLs link</span>
               </div>
 
@@ -1092,7 +1114,7 @@
                 <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'overlay')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('overlay')" class="text-[var(--error)] hover:underline">Remove</button></div>
               </div>
 
-              <input id="camera-file-input" type="file" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoFile(event)" />
+              <input id="camera-file-input" type="file" accept="image/*" class="hidden" onchange="handlePhotoFile(event)" />
 
               <!-- Bottom Action Row -->
               <div class="flex items-center justify-between gap-1.5">
@@ -1110,7 +1132,7 @@
                 </div>
               </div>
             </div>
-            <div class="flex-1 min-h-[48px]" onclick="closeOverlay()"></div>
+            <div class="flex-1 min-h-[48px]" onclick="closeOverlayFromBackdrop()"></div>
           </div>
         </div>
       </div>
@@ -1120,7 +1142,7 @@
 
         <!-- Editorial Underline Nav -->
         <div class="flex items-center justify-between gap-2 border-b border-[var(--card-border)]">
-          <div class="underline-track flex items-center gap-2.5 sm:gap-3.5 text-xs overflow-x-auto whitespace-nowrap no-scrollbar" id="app-tab-track">
+          <div class="underline-track flex items-center gap-3 sm:gap-4 text-base font-semibold overflow-x-auto whitespace-nowrap no-scrollbar" id="app-tab-track">
             <div id="app-tab-bar" class="underline-bar"></div>
             <button onclick="setAppTab('timeline')" data-atab="timeline" class="pb-2.5 font-medium transition">Timeline</button>
             <button onclick="setAppTab('log')" data-atab="log" class="pb-2.5 font-medium transition">Log</button>
@@ -1171,11 +1193,11 @@
           </div>
 
           <!-- Quiet Format Bar (Only visible when Notes mode is active) -->
-          <div id="inline-notes-bar" class="hidden flex items-center gap-1 text-xs text-[var(--muted-foreground)]">
-            <button type="button" onclick="wrapSelection('inline', '**', '**')" class="tap-feel px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] font-bold">B</button>
-            <button type="button" onclick="wrapSelection('inline', '*', '*')" class="tap-feel px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)] italic">I</button>
-            <button type="button" onclick="insertBullet('inline')" class="tap-feel px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)]">• List</button>
-            <button type="button" onclick="insertOrderedBullet('inline')" class="tap-feel px-2 py-0.5 rounded bg-[var(--card)] border border-[var(--card-border)]">1. List</button>
+          <div id="inline-notes-bar" class="hidden flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+            <button type="button" onclick="wrapSelection('inline', '**', '**')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)] font-bold">B</button>
+            <button type="button" onclick="wrapSelection('inline', '*', '*')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)] italic">I</button>
+            <button type="button" onclick="insertBullet('inline')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)]">• List</button>
+            <button type="button" onclick="insertOrderedBullet('inline')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)]">1. List</button>
             <span class="ml-auto opacity-65">Auto-list · URLs link</span>
           </div>
 
@@ -1227,7 +1249,8 @@
             </div>
             <div id="rail-search-wrap" class="relative flex-1 max-w-[200px] ml-auto">
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="timeline-search" type="text" oninput="renderRailFeed()" placeholder="Search or #tag..." class="w-full pl-7 pr-2 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <input id="timeline-search" type="text" oninput="renderRailFeed()" placeholder="Search or #tag..." class="w-full pl-7 pr-7 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <button type="button" id="timeline-search-clear" onclick="clearSearchInput('timeline')" aria-label="Clear search" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
             </div>
           </div>
 
@@ -1250,7 +1273,8 @@
             </div>
             <div id="todo-search-wrap" class="relative flex-1 max-w-[200px] ml-auto">
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-2 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-7 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <button type="button" id="todo-search-clear" onclick="clearSearchInput('todo')" aria-label="Clear search" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
             </div>
           </div>
           <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1">
@@ -1810,7 +1834,7 @@
   <!-- FULL-SCREEN NOTES EDITOR (Opens full screen minus system keyboard; hiding keyboard shows full note) -->
   <div id="notes-fullscreen-modal" class="fixed inset-0 z-50 flex flex-col bg-[var(--background)] text-[var(--foreground)] theme-smooth">
     <!-- Top Bar -->
-    <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
+    <div id="notes-fs-topbar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
       <div class="flex items-center gap-2 min-w-0">
         <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-notes);"></span>
         <span class="font-semibold text-sm">Note</span>
@@ -1839,15 +1863,15 @@
     </div>
 
     <!-- Bottom Formatting Bar pinned above keyboard -->
-    <div class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2 border-t border-[var(--card-border)] bg-[var(--card)] text-xs">
-      <div class="flex items-center gap-1">
-        <button type="button" onclick="wrapSelection('notesfs', '**', '**')" class="tap-feel px-2.5 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] font-bold">B</button>
-        <button type="button" onclick="wrapSelection('notesfs', '*', '*')" class="tap-feel px-2.5 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] italic">I</button>
-        <button type="button" onclick="insertBullet('notesfs')" class="tap-feel px-2.5 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">• List</button>
-        <button type="button" onclick="insertOrderedBullet('notesfs')" class="tap-feel px-2.5 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">1. List</button>
+    <div id="notes-fs-formatbar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-[var(--card-border)] bg-[var(--card)] text-sm">
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="wrapSelection('notesfs', '**', '**')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] font-bold">B</button>
+        <button type="button" onclick="wrapSelection('notesfs', '*', '*')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] italic">I</button>
+        <button type="button" onclick="insertBullet('notesfs')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">• List</button>
+        <button type="button" onclick="insertOrderedBullet('notesfs')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">1. List</button>
       </div>
-      <div class="flex items-center gap-1">
-        <button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel px-2 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Photo</button>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Photo</button>
       </div>
     </div>
 
@@ -2870,6 +2894,7 @@
             type: String(e.type || 'log'),
             text: String((e.text || '').split('\n')[0]).slice(0, 120),
             time: String(timeTxt || ''),
+            dayKey: (e.type === 'todo' && e.isDated === false && !isFut && !isOverdue) ? 'undated' : toLocalDateKey(e.timestamp),
             archived: !!e.archived,
             isFuture: isFut,
             isOverdue: isOverdue,
@@ -3000,8 +3025,39 @@
         state.isOverlayOnly = true;
         document.body.classList.remove('is-native-app');
         document.body.classList.add('is-overlay-only');
+        if (action === 'voice_wait' || action === 'photo_wait') {
+          return;
+        }
         if (action === 'edit' && detail.entryId) {
           openOverlayForEdit(detail.entryId);
+          return;
+        }
+        if (action === 'photo_result') {
+          const camMode = detail.mode === 'auto' ? 'log' : (['log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'log');
+          const dataUrl = String(detail.transcript || '').trim();
+          if (camMode === 'notes') {
+            openFullscreenNoteEditor(null);
+            if (dataUrl) {
+              state.notesFsPhoto = dataUrl;
+              const img = document.getElementById('notes-fs-photo-img');
+              const lbl = document.getElementById('notes-fs-photo-label');
+              const prev = document.getElementById('notes-fs-photo-preview');
+              if (img) img.src = dataUrl;
+              if (lbl) lbl.textContent = 'Photo attached';
+              if (prev) prev.classList.remove('hidden');
+            }
+            return;
+          }
+          openOverlay(camMode);
+          if (dataUrl && state.composers.overlay) {
+            state.composers.overlay.photo = dataUrl;
+            const img = document.getElementById('overlay-photo-img');
+            const lbl = document.getElementById('overlay-photo-label');
+            const prev = document.getElementById('overlay-photo-preview');
+            if (img) img.src = dataUrl;
+            if (lbl) lbl.textContent = 'Photo attached';
+            if (prev) prev.classList.remove('hidden');
+          }
           return;
         }
         if (action === 'voice_result') {
@@ -3764,6 +3820,7 @@
 
       const onUp = () => {
         clearTimeout(state.modeHoldTimer);
+        state._ignoreOverlayBackdropUntil = Date.now() + 350;
         window.removeEventListener('pointermove', onMove);
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
@@ -5994,6 +6051,7 @@
       const item = db.entries.find(e => e.id === id);
       if (!item) return;
       closeModeMenus(); closeAllFloatingPopovers();
+      if (item.type === 'notes') { openFullscreenNoteEditor(id); return; }
       const cs = makeComposerState(item.type);
       cs.manualDateISO = item.isDated !== false ? item.timestamp : null;
       cs.manualHasTime = item.isDated !== false && item.hasTime !== false;
@@ -6014,8 +6072,9 @@
       if (inp) inp.value = item.text || '';
       const prev = document.getElementById('overlay-photo-preview');
       if (prev) {
-        if (item.photo) {
-          document.getElementById('overlay-photo-img').src = item.photo;
+        const photoSrc = typeof getEntryPhotoSrc === 'function' ? getEntryPhotoSrc(item) : item.photo;
+        if (photoSrc) {
+          document.getElementById('overlay-photo-img').src = photoSrc;
           document.getElementById('overlay-photo-label').textContent = 'Attached photo';
           prev.classList.remove('hidden');
         } else {
@@ -6040,6 +6099,11 @@
     function openOverlayWithCamera() {
       openOverlay(state.activeWidgetTab === 'auto' ? 'log' : state.activeWidgetTab);
       openPhotoPicker('overlay');
+    }
+
+    function closeOverlayFromBackdrop() {
+      if (Date.now() < (state._ignoreOverlayBackdropUntil || 0)) return;
+      closeOverlay();
     }
 
     function closeOverlay() {
@@ -6087,7 +6151,12 @@
         const ta = document.getElementById(`${scope}-input`);
         const carried = ta ? ta.value : '';
         const editId = scope === 'rowedit' ? state.editingEntryId : null;
-        if (scope === 'overlay') closeOverlay();
+        if (scope === 'overlay') {
+          state.overlayEditId = null;
+          stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
+          const ov = document.getElementById('capture-overlay');
+          if (ov) { ov.classList.remove('is-open'); ov.style.paddingBottom = ''; }
+        }
         else if (scope === 'inline') closeInlineComposer();
         else if (scope === 'rowedit') cancelInlineEdit();
         openFullscreenNoteEditor(editId, carried);
@@ -7500,30 +7569,6 @@
       const targetTop = anchor ? getAnchorScrollTop(sc, anchor) : 0;
       const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
       todayPill.classList.toggle('hidden', !movedAway);
-
-      // Seamless infinite day extension in both directions when browsing unfiltered
-      const q = ((document.getElementById('timeline-search') && document.getElementById('timeline-search').value) || '').trim();
-      if (
-        !state._extendingTimeline &&
-        Date.now() > (state._suppressExtendUntil || 0) &&
-        !q && !state.hashtagFilter && !state.activeDateFilter &&
-        sc.clientHeight > 0 && sc.scrollHeight > sc.clientHeight
-      ) {
-        const todayKey = toLocalDateKey(new Date());
-        const jumpedKey = state.jumpedDateKey;
-        const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
-        if (nearBottom) {
-          state._extendingTimeline = true;
-          state._suppressExtendUntil = Date.now() + 180;
-          if (jumpedKey && jumpedKey < todayKey && diffDaysDateKey(addDaysToDateKey(todayKey, -state.timelineBottomDays), jumpedKey) > 0) {
-            state.jumpedBottomExtra = (state.jumpedBottomExtra || 0) + 14;
-          } else {
-            state.timelineBottomDays = (state.timelineBottomDays || 30) + 21;
-          }
-          renderRailFeed();
-          state._extendingTimeline = false;
-        }
-      }
     }
 
     function scrollTodoToToday() {
@@ -8818,8 +8863,19 @@
       setTimeout(() => document.getElementById('inline-input').focus(), 100);
     }
 
+    function clearSearchInput(which) {
+      const id = which === 'todo' ? 'todo-search' : 'timeline-search';
+      const inp = document.getElementById(id);
+      if (inp) inp.value = '';
+      if (which === 'todo') renderTodos();
+      else renderRailFeed();
+      if (inp && typeof inp.focus === 'function') inp.focus();
+    }
+
     function renderRailFeed() {
       const q = (document.getElementById('timeline-search').value || '').toLowerCase().trim();
+      const tlClear = document.getElementById('timeline-search-clear');
+      if (tlClear) tlClear.classList.toggle('hidden', q.length === 0);
       const tab = state.appTab;
       const dateFilter = state.activeDateFilter;
       const jumpedKey = state.jumpedDateKey;
@@ -8919,37 +8975,14 @@
           pastByDay.get(k).push(e);
         }
 
-        const bottomDays = Math.max(1, state.timelineBottomDays || 30);
         const futureDaySet = new Set(futureByDay.keys());
         if (jumpedKey && jumpedKey > todayKey) futureDaySet.add(jumpedKey);
 
         const pastDaySet = new Set();
-        for (let d = 1; d <= bottomDays; d++) pastDaySet.add(addDaysToDateKey(todayKey, -d));
-
-        const bottomEdge = addDaysToDateKey(todayKey, -bottomDays);
         for (const k of pastByDay.keys()) {
-          if (k === todayKey) continue;
-          pastDaySet.add(k);
-          const gap = diffDaysDateKey(bottomEdge, k);
-          if (gap > 0 && gap <= 45) {
-            for (let g = 1; g < gap; g++) pastDaySet.add(addDaysToDateKey(k, g));
-          }
+          if (k !== todayKey) pastDaySet.add(k);
         }
-
-        if (jumpedKey && jumpedKey < todayKey) {
-          const jTop = 14 + (state.jumpedTopExtra || 0);
-          const jBot = 14 + (state.jumpedBottomExtra || 0);
-          for (let d = -jBot; d <= jTop; d++) {
-            const k = addDaysToDateKey(jumpedKey, d);
-            if (k < todayKey) pastDaySet.add(k);
-          }
-          if (jumpedKey < bottomEdge) {
-            const gap = diffDaysDateKey(bottomEdge, jumpedKey);
-            if (gap > 0 && gap <= 60) {
-              for (let g = 1; g < gap; g++) pastDaySet.add(addDaysToDateKey(jumpedKey, g));
-            }
-          }
-        }
+        if (jumpedKey && jumpedKey < todayKey) pastDaySet.add(jumpedKey);
 
         const futureDayKeys = Array.from(futureDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
         const pastDayKeys = Array.from(pastDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
@@ -9129,6 +9162,8 @@
       const dateFilter = state.activeDateFilter;
       const todayKey = toLocalDateKey(new Date());
       const q = ((document.getElementById('todo-search') && document.getElementById('todo-search').value) || '').toLowerCase().trim();
+      const tdClear = document.getElementById('todo-search-clear');
+      if (tdClear) tdClear.classList.toggle('hidden', q.length === 0);
       const filterByDate = (e, useCompleted = false) => !dateFilter || toLocalDateKey(useCompleted ? (e.completedAt || e.timestamp) : e.timestamp) === dateFilter;
       const filterByQ = (e) => !q || (e.text || '').toLowerCase().includes(q);
 

@@ -6,9 +6,9 @@
     android:gravity="center_vertical"
     android:orientation="horizontal"
     android:paddingStart="0dp"
-    android:paddingTop="4dp"
+    android:paddingTop="0dp"
     android:paddingEnd="2dp"
-    android:paddingBottom="4dp">
+    android:paddingBottom="0dp">
 
     <TextView
         android:id="@+id/widget_item_time"
@@ -19,20 +19,47 @@
         android:fontFamily="monospace"
         android:gravity="end|center_vertical"
         android:minWidth="46dp"
+        android:paddingTop="5dp"
+        android:paddingBottom="5dp"
         android:singleLine="true"
         android:textColor="@color/widget_muted"
         android:textSize="12sp" />
 
-    <TextView
-        android:id="@+id/widget_item_glyph"
+    <FrameLayout
         android:layout_width="26dp"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="4dp"
-        android:gravity="center"
-        android:minHeight="28dp"
-        android:text="●"
-        android:textColor="@color/widget_accent"
-        android:textSize="16sp" />
+        android:layout_height="match_parent"
+        android:layout_marginEnd="4dp">
+
+        <ImageView
+            android:id="@+id/widget_rail_top"
+            android:layout_width="2dp"
+            android:layout_height="14dp"
+            android:layout_gravity="top|center_horizontal"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/alden_widget_rail_line"
+            android:visibility="invisible" />
+
+        <ImageView
+            android:id="@+id/widget_rail_bottom"
+            android:layout_width="2dp"
+            android:layout_height="14dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/alden_widget_rail_line"
+            android:visibility="invisible" />
+
+        <TextView
+            android:id="@+id/widget_item_glyph"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:minHeight="32dp"
+            android:text="●"
+            android:textColor="@color/widget_accent"
+            android:textSize="16sp" />
+    </FrameLayout>
 
     <TextView
         android:id="@+id/widget_item_text"
@@ -40,6 +67,8 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:paddingTop="5dp"
+        android:paddingBottom="5dp"
         android:singleLine="true"
         android:textColor="@color/widget_fg"
         android:textSize="15sp" />

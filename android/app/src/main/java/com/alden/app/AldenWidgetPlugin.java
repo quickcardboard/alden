@@ -314,34 +314,79 @@ public class AldenWidgetPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    public static Intent buildPhotoChooserIntent(Context ctx, File outFile) {
+        Intent pickIntent = new Intent(Intent.ACTION_GET_CONTENT);
+        pickIntent.setType("image/*");
+        pickIntent.addCategory(Intent.CATEGORY_OPENABLE);
+
+        Intent chooser = Intent.createChooser(pickIntent, "Attach photo");
+        try {
+            if (outFile != null) {
+                Uri photoUri = FileProvider.getUriForFile(
+                        ctx, ctx.getPackageName() + ".fileprovider", outFile);
+                Intent camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                camIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
+                camIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                if (camIntent.resolveActivity(ctx.getPackageManager()) != null) {
+                    chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { camIntent });
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return chooser;
+    }
+
+    public static String decodePhotoResultToDataUrl(Context ctx, Intent data, String pendingPath) {
+        Bitmap bmp = null;
+        try {
+            if (pendingPath != null) {
+                File f = new File(pendingPath);
+                if (f.exists() && f.length() > 0) {
+                    bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
+                }
+            }
+            if (bmp == null && data != null && data.getData() != null) {
+                try (InputStream is = ctx.getContentResolver().openInputStream(data.getData())) {
+                    if (is != null) bmp = BitmapFactory.decodeStream(is);
+                }
+            }
+            if (bmp == null && data != null && data.getExtras() != null) {
+                Bundle extras = data.getExtras();
+                Object raw = extras.get("data");
+                if (raw instanceof Bitmap) bmp = (Bitmap) raw;
+            }
+            if (bmp != null) {
+                int w = bmp.getWidth();
+                int h = bmp.getHeight();
+                int maxDim = 1080;
+                if (w > maxDim || h > maxDim) {
+                    float scale = (float) maxDim / Math.max(w, h);
+                    bmp = Bitmap.createScaledBitmap(
+                            bmp,
+                            Math.max(1, Math.round(w * scale)),
+                            Math.max(1, Math.round(h * scale)),
+                            true);
+                }
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                bmp.compress(Bitmap.CompressFormat.JPEG, 82, baos);
+                String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
+                return "data:image/jpeg;base64," + b64;
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
     @PluginMethod
     public void capturePhoto(PluginCall call) {
         Context ctx = getContext();
+        File photoFile = new File(ctx.getCacheDir(), "alden_cap_" + System.currentTimeMillis() + ".jpg");
+        pendingPhotoPath = photoFile.getAbsolutePath();
+        Intent chooser = buildPhotoChooserIntent(ctx, photoFile);
         try {
-            File photoFile = new File(ctx.getCacheDir(), "alden_cap_" + System.currentTimeMillis() + ".jpg");
-            pendingPhotoPath = photoFile.getAbsolutePath();
-            Uri photoUri = FileProvider.getUriForFile(
-                    ctx, ctx.getPackageName() + ".fileprovider", photoFile);
-
-            Intent camIntent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-            camIntent.putExtra(MediaStore.EXTRA_OUTPUT, photoUri);
-            camIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-
-            if (camIntent.resolveActivity(ctx.getPackageManager()) != null) {
-                startActivityForResult(call, camIntent, "handleCameraResult");
-                return;
-            }
-            cleanupPendingPhoto();
-        } catch (Exception ignored) {
-            cleanupPendingPhoto();
-        }
-
-        // Fallback to image picker if no camera app is resolved
-        Intent pickIntent = new Intent(Intent.ACTION_GET_CONTENT);
-        pickIntent.setType("image/*");
-        try {
-            startActivityForResult(call, pickIntent, "handleCameraResult");
+            startActivityForResult(call, chooser, "handleCameraResult");
         } catch (ActivityNotFoundException e) {
+            cleanupPendingPhoto();
             JSObject ret = new JSObject();
             ret.put("dataUrl", "");
             ret.put("error", "unavailable");
@@ -364,42 +409,10 @@ public class AldenWidgetPlugin extends Plugin {
             return;
         }
 
-        Bitmap bmp = null;
         try {
-            if (pendingPhotoPath != null) {
-                File f = new File(pendingPhotoPath);
-                if (f.exists() && f.length() > 0) {
-                    bmp = BitmapFactory.decodeFile(f.getAbsolutePath());
-                }
-            }
-            Intent data = result.getData();
-            if (bmp == null && data != null && data.getData() != null) {
-                try (InputStream is = getContext().getContentResolver().openInputStream(data.getData())) {
-                    if (is != null) bmp = BitmapFactory.decodeStream(is);
-                }
-            }
-            if (bmp == null && data != null && data.getExtras() != null) {
-                Bundle extras = data.getExtras();
-                Object raw = extras.get("data");
-                if (raw instanceof Bitmap) bmp = (Bitmap) raw;
-            }
-
-            if (bmp != null) {
-                int w = bmp.getWidth();
-                int h = bmp.getHeight();
-                int maxDim = 1080;
-                if (w > maxDim || h > maxDim) {
-                    float scale = (float) maxDim / Math.max(w, h);
-                    bmp = Bitmap.createScaledBitmap(
-                            bmp,
-                            Math.max(1, Math.round(w * scale)),
-                            Math.max(1, Math.round(h * scale)),
-                            true);
-                }
-                ByteArrayOutputStream baos = new ByteArrayOutputStream();
-                bmp.compress(Bitmap.CompressFormat.JPEG, 82, baos);
-                String b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
-                ret.put("dataUrl", "data:image/jpeg;base64," + b64);
+            String dataUrl = decodePhotoResultToDataUrl(getContext(), result.getData(), pendingPhotoPath);
+            if (!dataUrl.isEmpty()) {
+                ret.put("dataUrl", dataUrl);
             } else {
                 ret.put("dataUrl", "");
                 ret.put("cancelled", true);

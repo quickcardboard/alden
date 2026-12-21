@@ -11,7 +11,7 @@ import org.json.JSONObject;
 
 public class WidgetActionActivity extends Activity {
 
-    private static final long DOUBLE_TAP_WINDOW_MS = 550L;
+    private static final long DOUBLE_TAP_WINDOW_MS = 750L;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -45,6 +45,8 @@ public class WidgetActionActivity extends Activity {
                         .remove(AldenWidgetProvider.KEY_LAST_TAP_TIME)
                         .apply();
                 Intent qc = new Intent(this, QuickCaptureActivity.class);
+                qc.setAction("com.alden.app.WIDGET_EDIT");
+                qc.setData(android.net.Uri.parse("alden://widget/edit/" + android.net.Uri.encode(entryId)));
                 qc.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
                 qc.putExtra("alden_action", "edit");
                 qc.putExtra("alden_entry_id", entryId);

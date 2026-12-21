@@ -153,6 +153,11 @@ public class AldenWidgetService extends RemoteViewsService {
             rv.setInt(R.id.widget_item_root, "setBackgroundResource", isOverdue ? R.drawable.alden_widget_overdue_bg : 0);
             rv.setViewVisibility(R.id.widget_item_photo, hasPhoto ? View.VISIBLE : View.GONE);
 
+            boolean connectTop = shouldConnect(position - 1, obj);
+            boolean connectBottom = shouldConnect(position + 1, obj);
+            rv.setViewVisibility(R.id.widget_rail_top, connectTop ? View.VISIBLE : View.INVISIBLE);
+            rv.setViewVisibility(R.id.widget_rail_bottom, connectBottom ? View.VISIBLE : View.INVISIBLE);
+
             Intent editFillIn = new Intent();
             editFillIn.putExtra("alden_action", "edit");
             editFillIn.putExtra("alden_entry_id", id);
@@ -168,6 +173,29 @@ public class AldenWidgetService extends RemoteViewsService {
                 rv.setOnClickFillInIntent(R.id.widget_item_glyph, editFillIn);
             }
             return rv;
+        }
+
+        private boolean shouldConnect(int neighborPos, JSONObject current) {
+            if (neighborPos < 0 || neighborPos >= items.size() || current == null) return false;
+            JSONObject nb = items.get(neighborPos);
+            if (nb == null) return false;
+            boolean nbDiv = nb.optBoolean("isDivider", false) || "divider".equals(nb.optString("type", ""));
+            if (nbDiv) return false;
+            boolean curFut = current.optBoolean("isFuture", false);
+            boolean nbFut = nb.optBoolean("isFuture", false);
+            if (curFut != nbFut) return false;
+            boolean curOverdue = current.optBoolean("isOverdue", false);
+            boolean nbOverdue = nb.optBoolean("isOverdue", false);
+            if (curOverdue != nbOverdue) return false;
+            String curDay = current.optString("dayKey", "");
+            String nbDay = nb.optString("dayKey", "");
+            if ("undated".equals(curDay) || "undated".equals(nbDay)) {
+                return curDay.equals(nbDay);
+            }
+            if (!curDay.isEmpty() && !nbDay.isEmpty()) {
+                return curDay.equals(nbDay);
+            }
+            return true;
         }
 
         @Override

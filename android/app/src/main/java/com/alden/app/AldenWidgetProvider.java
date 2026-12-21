@@ -115,6 +115,8 @@ public class AldenWidgetProvider extends AppWidgetProvider {
             String action,
             String mode) {
         Intent intent = new Intent(context, targetActivity);
+        intent.setAction("com.alden.app.WIDGET_" + action.toUpperCase(java.util.Locale.US));
+        intent.setData(Uri.parse("alden://widget/" + action + "/" + requestCode));
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.putExtra("alden_action", action);
         intent.putExtra("alden_mode", mode);
