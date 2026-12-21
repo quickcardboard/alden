@@ -144,8 +144,8 @@
     // --- WHEN SHEET ---
     // Tap the date pill: a sheet opens below the composer, so the text and
     // Save stay visible. Pick a day (two weeks shown, or the month calendar),
-    // then a time (presets, No time, or the drum for an exact time).
-    // Holding the pill still opens the slide-to-pick calendar (09-calendar-picker.js).
+    // then a time (presets, No time, or the drum for an exact time; holding a
+    // preset opens the drum at that time), and optionally a repeat.
     const WHEN_CONTAINERS = '#app-inline-composer, #overlay-sheet, [data-rowedit-box]';
 
     function whenSheetEl() {
@@ -212,9 +212,9 @@
       else openWhenSheet(scope, section);
     }
 
-    function whenApply(opts) {
+    function whenApply() {
       updateComposerLive(state.when.scope);
-      renderWhenSheet(opts);
+      renderWhenSheet();
     }
 
     function whenPickDay(y, m, d) {
@@ -244,8 +244,78 @@
         c.reminderTimes = [hhmm];
       }
       triggerHaptic('light');
-      if (close) { updateComposerLive(state.when.scope); closeWhenSheet(); }
-      else whenApply({ keepDrum: fromDrum });
+      if (close) { updateComposerLive(state.when.scope); closeWhenSheet(); return; }
+      // From the drum: leave the drum alone (re-rendering it would reset its
+      // scroll) and only refresh what shows the time.
+      if (fromDrum) { updateComposerLive(state.when.scope); whenRefreshTimes(); return; }
+      whenApply();
+    }
+
+    // Holding a preset (Morning, Afternoon, Evening) sets it and opens the drum
+    // there, to fine-tune; a plain tap just sets it.
+    function whenPresetDown(ev, mins) {
+      if (!isWhenSheetOpen()) return;
+      clearTimeout(state.when.holdTimer);
+      state.when.held = false;
+      const btn = ev.currentTarget;
+      const cancel = () => { clearTimeout(state.when && state.when.holdTimer); window.removeEventListener('pointerup', cancel); window.removeEventListener('pointercancel', cancel); };
+      window.addEventListener('pointerup', cancel);
+      window.addEventListener('pointercancel', cancel);
+      state.when.holdTimer = setTimeout(() => {
+        if (!isWhenSheetOpen()) return;
+        state.when.held = true;
+        state.when.drum = true;
+        triggerHaptic('medium');
+        whenPickTime(mins);
+        setTimeout(() => {
+          const host = document.getElementById('when-drum-host');
+          try { host && host.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+        }, 60);
+      }, 420);
+      if (btn && btn.addEventListener) btn.addEventListener('contextmenu', e => e.preventDefault(), { once: true });
+    }
+
+    function whenPresetClick(mins) {
+      if (!isWhenSheetOpen()) return;
+      if (state.when.held) { state.when.held = false; return; } // the hold already set it
+      whenPickTime(mins);
+    }
+
+    // Updates the presets and the Exact time value without rebuilding the sheet.
+    function whenRefreshTimes() {
+      const el = document.getElementById('when-sheet');
+      if (!el || !isWhenSheetOpen()) return;
+      const { timeMin, hasDate } = whenCurrent(state.when.scope);
+      const times = el.querySelector('.ql-when-times');
+      if (times) times.innerHTML = whenTimesHTML(timeMin, hasDate);
+      const val = el.querySelector('.ql-when-exact-val');
+      if (val) val.textContent = timeMin === null ? 'Set' : formatHHMM(minutesToHHMM(timeMin));
+    }
+
+    function whenTimesHTML(timeMin, hasDate) {
+      const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+      const exactMin = (hhmm, dflt) => { const [h, m] = String(hhmm || dflt).split(':').map(Number); return h * 60 + m; };
+      const presets = [
+        { label: 'Morning', min: exactMin(dh.morning, '09:00') },
+        { label: 'Afternoon', min: exactMin(dh.afternoon, '15:00') },
+        { label: 'Evening', min: exactMin(dh.evening, '18:00') },
+        { label: 'No time', min: null }
+      ];
+      return presets.map(p => {
+        // "No time" only counts as chosen once there is a date (the pill says Now otherwise).
+        const on = p.min === null ? (hasDate && timeMin === null) : p.min === timeMin;
+        const sub = p.min === null ? 'date only' : formatHHMM(minutesToHHMM(p.min));
+        const handlers = p.min === null
+          ? 'onclick="whenPickTime(null)"'
+          : `onpointerdown="whenPresetDown(event, ${p.min})" onclick="whenPresetClick(${p.min})"`;
+        return `<button type="button" class="ql-when-time ${on ? 'is-selected' : ''}" aria-pressed="${on}" ${handlers}><span class="ql-when-time-label">${p.label}</span><span class="ql-when-time-sub">${sub}</span></button>`;
+      }).join('');
+    }
+
+    // First day of the week (per the week-start setting) that contains d.
+    function whenWeekStartOf(d) {
+      const ws = db.settings.weekStart === 1 ? 1 : 0;
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - ws + 7) % 7));
     }
 
     // Back to whatever the text says (or Now).
@@ -320,12 +390,9 @@
         </div>`;
     }
 
-    function renderWhenSheet(opts = {}) {
+    function renderWhenSheet() {
       const el = document.getElementById('when-sheet');
       if (!el || !isWhenSheetOpen()) return;
-      // A time set from the drum keeps the drum as it is, so its scroll isn't reset.
-      const keptDrum = opts.keepDrum ? document.getElementById('when-drum-host') : null;
-      if (keptDrum && keptDrum.parentNode && typeof keptDrum.remove === 'function') keptDrum.remove();
       const w = state.when;
       const { day, timeMin, hasDate, parsed } = whenCurrent(w.scope);
       const today = new Date(); today.setHours(0, 0, 0, 0);
@@ -334,30 +401,23 @@
 
       let days = '';
       if (!w.cal) {
+        // Two weeks in calendar columns (week start from Settings): this week and
+        // next, or the two weeks around the chosen day when it is further away.
+        let start = whenWeekStartOf(today);
+        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 14);
+        if (day < start || day >= end) start = whenWeekStartOf(day);
         let cells = '';
         for (let i = 0; i < 14; i++) {
-          const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-          cells += whenDayButton(dt, selKey, todayKey, `<span class="ql-when-wd">${i === 0 ? 'Today' : WD[dt.getDay()]}</span>`, `<span class="ql-when-num">${dt.getDate()}</span>`);
+          const dt = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const past = dt < today ? 'is-past' : '';
+          const top = dt.toDateString() === todayKey ? 'Today' : (dt.getDate() === 1 ? dt.toLocaleDateString([], { month: 'short' }) : WD[dt.getDay()]);
+          cells += whenDayButton(dt, selKey, todayKey, `<span class="ql-when-wd">${top}</span>`, `<span class="ql-when-num">${dt.getDate()}</span>`, past);
         }
         days = `<div class="ql-when-days">${cells}</div>`;
       } else {
         days = whenMonthHTML(w.calY, w.calM, selKey, todayKey, 'whenPickDay', 'whenShiftMonth');
       }
-
-      const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
-      const exactMin = (hhmm, dflt) => { const [h, m] = String(hhmm || dflt).split(':').map(Number); return h * 60 + m; };
-      const presets = [
-        { label: 'Morning', min: exactMin(dh.morning, '09:00') },
-        { label: 'Afternoon', min: exactMin(dh.afternoon, '15:00') },
-        { label: 'Evening', min: exactMin(dh.evening, '18:00') },
-        { label: 'No time', min: null }
-      ];
-      const times = presets.map(p => {
-        // "No time" only counts as chosen once there is a date (the pill says Now otherwise).
-        const on = p.min === null ? (hasDate && timeMin === null) : p.min === timeMin;
-        const sub = p.min === null ? 'date only' : formatHHMM(minutesToHHMM(p.min));
-        return `<button type="button" class="ql-when-time ${on ? 'is-selected' : ''}" aria-pressed="${on}" onclick="whenPickTime(${p.min === null ? 'null' : p.min}, true)"><span class="ql-when-time-label">${p.label}</span><span class="ql-when-time-sub">${sub}</span></button>`;
-      }).join('');
+      const times = whenTimesHTML(timeMin, hasDate);
 
       const exactLabel = timeMin === null ? 'Set' : formatHHMM(minutesToHHMM(timeMin));
       el.innerHTML = `
@@ -375,12 +435,10 @@
         </button>
         <div id="when-drum-host" class="${w.drum ? '' : 'hidden'}"></div>
         ${renderRepeatSection(parsed, day)}
-        <p class="ql-when-hint">Tip: hold the date pill and slide to pick a day without lifting your thumb.</p>`;
+        <p class="ql-when-hint">Tip: hold Morning, Afternoon or Evening to fine-tune the time.</p>`;
       mountRepeatCountDrum(parsed);
       if (!w.drum) return;
-      const host = document.getElementById('when-drum-host');
-      if (keptDrum && host && typeof host.replaceWith === 'function') host.replaceWith(keptDrum);
-      else mountScrollDrum(host, 'when-drum', {
-        values: timeDrumValues(15), value: timeMin === null ? 540 : timeMin, label: timeDrumLabel, onChange: m => whenPickTime(m, false, true)
+      mountScrollDrum(document.getElementById('when-drum-host'), 'when-drum', {
+        values: timeDrumValues(30), value: timeMin === null ? 540 : timeMin, label: timeDrumLabel, onChange: m => whenPickTime(m, false, true)
       });
     }

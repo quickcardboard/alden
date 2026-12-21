@@ -359,7 +359,7 @@ const requiredFns = [
   'renderGotoModal',
   'saveComposerEntry',
   'applyTheme',
-  'clearRailDwell',
+  'closeAllFloatingPopovers',
   'openInGoogleCalendar',
   'buildGoogleCalendarURL',
 ];
@@ -430,7 +430,8 @@ test('renderInlineEditComposer emits +New style controls inline', () => {
   const out = run(`renderInlineEditComposer(db.entries[0])`);
   assert.ok(out.includes('rowedit-mode-pill'), 'missing rowedit-mode-pill');
   assert.ok(out.includes('rowedit-date-btn'), 'missing rowedit-date-btn');
-  assert.ok(out.includes('rowedit-repeat-btn'), 'missing rowedit-repeat-btn');
+  assert.ok(out.includes('rowedit-repeat-text'), 'repeat shows inside the date pill');
+  assert.ok(!out.includes('rowedit-repeat-btn'), 'no separate repeat button');
   assert.ok(out.includes('rowedit-input'), 'missing rowedit-input');
   assert.ok(out.includes('saveInlineEdit'), 'missing saveInlineEdit');
   assert.ok(out.includes('cancelInlineEdit'), 'missing cancelInlineEdit');
@@ -476,8 +477,12 @@ test('renderRailRow for edited item renders inline +New composer box', () => {
     const target = db.entries.find(e => e.type === 'log');
     startInlineEdit(target.id);
   `);
-  const rowHtml = run(`renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
+  const rowHtml = run(`beginRowRender('rail'); renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
   assert.ok(rowHtml.includes('data-rowedit-box'), 'edited row should render inline composer box');
+  const again = run(`renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
+  assert.ok(!again.includes('data-rowedit-box'), 'the editor is drawn only once per render');
+  const inTodos = run(`beginRowRender('todos'); renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
+  assert.ok(!inTodos.includes('data-rowedit-box'), 'not in a pane it was not opened from');
   assert.ok(rowHtml.includes('rowedit-input'));
   run('cancelInlineEdit()');
 });
@@ -1233,7 +1238,6 @@ test('v16: 12h/24h time format and Sun/Mon week start', () => {
 
   run("setWeekStart(1);");
   assert.strictEqual(run('db.settings.weekStart'), 1);
-  assert.ok(getEl('cal-2d-weekdays').innerHTML.indexOf('M') < getEl('cal-2d-weekdays').innerHTML.indexOf('Su') || getEl('cal-2d-weekdays').innerHTML.startsWith('<span>Mo') || getEl('cal-2d-weekdays').innerHTML.includes('>M<'), 'cal-2d weekdays should start on Monday: ' + getEl('cal-2d-weekdays').innerHTML);
   assert.ok(getEl('goto-cal-weekdays').innerHTML.includes('Mon') || getEl('goto-cal-weekdays').innerHTML.includes('Mo') || getEl('goto-cal-weekdays').innerHTML.startsWith('<div') || getEl('goto-cal-weekdays').innerHTML.length > 0);
   const monFirstIdx = getEl('goto-cal-weekdays').innerHTML.search(/>Mo/i);
   const sunIdx = getEl('goto-cal-weekdays').innerHTML.search(/>Su/i);

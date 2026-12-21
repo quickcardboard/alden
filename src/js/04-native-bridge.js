@@ -171,7 +171,7 @@
         if (typeof closePhotoMarkup === 'function') closePhotoMarkup();
         return;
       }
-      const openPop = ['floating-cal-2d', 'settings-time-drum-pop']
+      const openPop = ['settings-time-drum-pop']
         .some(id => document.getElementById(id)?.classList.contains('is-open')) || isWhenSheetOpen();
       if (openPop) {
         if (typeof closeAllFloatingPopovers === 'function') closeAllFloatingPopovers();
@@ -212,7 +212,7 @@
         if (typeof closeGotoDateModal === 'function') closeGotoDateModal();
         return;
       }
-      const openPop = ['floating-cal-2d', 'settings-time-drum-pop']
+      const openPop = ['settings-time-drum-pop']
         .some(id => document.getElementById(id)?.classList.contains('is-open')) || isWhenSheetOpen();
       if (openPop) {
         if (typeof closeAllFloatingPopovers === 'function') closeAllFloatingPopovers();

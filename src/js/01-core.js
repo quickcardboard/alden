@@ -313,12 +313,6 @@
       recordingTarget: null,
       simTimer: null,
       // Idea C 2D Calendar state
-      holdTimer: null,
-      railHoverTimer: null,
-      railHoverTarget: null,
-      isHoldingCal: false,
-      calMonthOffset: 0,
-      hoveredCalISO: null,
       modeHoldTimer: null,
       modeHoldTriggered: false,
       initialScrollDone: false,

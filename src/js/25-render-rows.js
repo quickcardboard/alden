@@ -103,6 +103,14 @@
       if (bits.length) showToast(`↻ ${bits.join(' · ')}`);
     }
 
+    // The row editor is drawn once, in the pane it was opened from: the same
+    // to-do can be listed in the timeline and in To-Do, and two copies would
+    // share element ids (rowedit-input, rowedit-date-btn, ...).
+    let rowRenderPane = 'rail';
+    let rowEditDrawn = false;
+    function beginRowRender(pane) { rowRenderPane = pane; rowEditDrawn = false; }
+    function rowEditPaneFor(tab) { return tab === 'todos' ? 'todos' : 'rail'; }
+
     function renderRailRow(e, idx, total, { compact = false, isFuture = false, connectTop = true, connectBottom = true } = {}) {
       const railTopStyle = connectTop
         ? (isFuture ? 'border-left: 1.5px dashed var(--ql-future-rail);' : 'border-left: 1.5px solid var(--border);') : '';
@@ -136,7 +144,9 @@
       const isNote = e.type === 'notes';
       const isExpanded = !!state.expandedNotes[e.id];
       const isRowExpanded = !!(state.expandedRows && state.expandedRows[e.id]);
-      const isEditing = state.editingEntryId === e.id && !isNote;
+      const isEditing = state.editingEntryId === e.id && !isNote && !rowEditDrawn
+        && (state.editingPane || 'rail') === rowRenderPane;
+      if (isEditing) rowEditDrawn = true;
 
       // Inline editing opens the exact same composer box as + New directly within the timeline!
       if (isEditing) {

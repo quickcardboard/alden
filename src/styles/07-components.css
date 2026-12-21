@@ -311,6 +311,7 @@
     }
     .ql-when-day:active { transform: scale(.94); }
     .ql-when-day.is-today { border: 1.5px solid var(--ql-accent); }
+    .ql-when-day.is-past:not(.is-selected) { opacity: .55; }
     .ql-when-day.is-selected { background: var(--ql-accent); border-color: var(--ql-accent); color: var(--ql-accent-fg); }
     .ql-when-wd { font-size: 10px; font-weight: 600; opacity: .75; }
     .ql-when-num { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }

@@ -243,7 +243,11 @@
       const c = repeatComposer();
       c.repeatCount = Math.max(1, Math.min(99, n));
       c.repeatUntil = null;
-      whenApply();
+      // Set from the drum: keep the drum as it is and only refresh the summary.
+      updateComposerLive(state.when.scope);
+      const { day, parsed } = whenCurrent(state.when.scope);
+      const val = document.querySelector('#when-sheet .ql-when-repeat-val');
+      if (val) val.textContent = describeRepeat(parsed, day);
     }
 
     function whenPickUntil(y, m, d) {

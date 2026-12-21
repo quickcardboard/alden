@@ -47,19 +47,12 @@
 
             <div class="flex flex-wrap items-center gap-1 min-w-0">
               <button type="button" id="rowedit-date-btn"
-                onpointerdown="onDatePillDown(event, 'rowedit')"
-                title="Tap: date & time · Hold & slide: calendar"
+                onclick="toggleWhenSheet('rowedit')"
+                title="Date, time and repeat"
                 class="tap-feel inline-flex items-center gap-1 px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs font-mono select-none touch-none whitespace-nowrap shrink-0">
                 <span id="rowedit-date-dot" class="hidden w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-future-dot);"></span>
                 <span id="rowedit-date-text" class="whitespace-nowrap">Now</span>
-              </button>
-
-              <button type="button" id="rowedit-repeat-btn"
-                onclick="toggleWhenSheet('rowedit', 'repeat')"
-                title="Repeat schedule"
-                class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] shrink-0">
-                <span>↻</span>
-                <span id="rowedit-repeat-text" class="hidden"></span>
+                <span id="rowedit-repeat-text" class="hidden whitespace-nowrap" style="color: var(--ql-accent);"></span>
               </button>
             </div>
           </div>
@@ -129,6 +122,7 @@
       cs.photo = item.photo || null;
       state.composers.rowedit = cs;
       state.editingEntryId = id;
+      state.editingPane = rowEditPaneFor(state.appTab);
       rememberEditorStart('rowedit', item.text || '');
 
       const sc = document.getElementById('rail-scroll-container');

@@ -143,7 +143,6 @@
     function setWeekStart(day) {
       db.settings.weekStart = day === 1 ? 1 : 0;
       syncDateTimeControlsUI();
-      buildIdeaCCalendar();
       if (document.getElementById('goto-date-modal')?.classList.contains('is-open')) renderGotoModal();
       saveDB();
       triggerHaptic('light');
@@ -167,11 +166,8 @@
       if (mEl) mEl.textContent = formatHHMM(dh.morning);
       if (aEl) aEl.textContent = formatHHMM(dh.afternoon);
       if (eEl) eEl.textContent = formatHHMM(dh.evening);
-      // Weekday header labels for both calendars
-      const shortLabels = ws === 1 ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+      // Weekday header labels for the Go-to-date calendar
       const fullLabels = ws === 1 ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      const c2 = document.getElementById('cal-2d-weekdays');
-      if (c2) c2.innerHTML = shortLabels.map(l => `<span>${l}</span>`).join('');
       const cg = document.getElementById('goto-cal-weekdays');
       if (cg) cg.innerHTML = fullLabels.map(l => `<span>${l}</span>`).join('');
     }

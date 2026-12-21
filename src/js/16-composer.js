@@ -241,22 +241,12 @@
         dDot.classList.add('hidden');
       }
 
-      // Separate Repeat button
-      const rBtn = document.getElementById(`${scope}-repeat-btn`);
+      // Repeat rule, shown inside the date pill (the pill opens the When sheet, which holds Repeat)
       const rTxt = document.getElementById(`${scope}-repeat-text`);
-      if (!rBtn || !rTxt) return;
-      if (parsed.repeat && parsed.repeat !== 'none') {
-        rTxt.textContent = repeatSummary(parsed);
-        rTxt.classList.remove('hidden');
-        rBtn.style.borderColor = 'var(--ql-accent-border)';
-        rBtn.style.background = 'var(--ql-accent-soft)';
-        rBtn.style.color = 'var(--foreground)';
-      } else {
-        rTxt.classList.add('hidden');
-        rBtn.style.borderColor = 'var(--card-border)';
-        rBtn.style.background = scope === 'inline' ? 'var(--card)' : 'var(--background)';
-        rBtn.style.color = 'var(--muted-foreground)';
-      }
+      if (!rTxt) return;
+      const repeating = parsed.repeat && parsed.repeat !== 'none';
+      rTxt.textContent = repeating ? `· ↻ ${repeatSummary(parsed)}` : '';
+      rTxt.classList.toggle('hidden', !repeating);
     }
 
     function openPhotoPicker(scope) {

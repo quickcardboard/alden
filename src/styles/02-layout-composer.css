@@ -78,8 +78,8 @@
       box-shadow: 0 14px 36px -8px color-mix(in srgb, var(--ql-accent) 22%, rgba(0, 0, 0, 0.22));
     }
 
-    /* Idea C 2D Calendar, Time Drum & Repeat Popovers (Fixed-position so they NEVER clip!) */
-    #floating-cal-2d, #settings-time-drum-pop {
+    /* Settings time drum popover (fixed-position so it never clips) */
+    #settings-time-drum-pop {
       position: fixed;
       z-index: 60;
       opacity: 0;
@@ -87,7 +87,7 @@
       transform: translateY(8px) scale(0.92);
       transition: transform 0.26s var(--spring), opacity 0.16s ease;
     }
-    #floating-cal-2d.is-open, #settings-time-drum-pop.is-open {
+    #settings-time-drum-pop.is-open {
       opacity: 1;
       pointer-events: auto;
       transform: translateY(0) scale(1);
@@ -102,11 +102,6 @@
       opacity: 1;
       pointer-events: auto;
       transform: translateX(-50%) translateY(0) scale(1);
-    }
-    .cal-rail-chip.is-pending {
-      box-shadow: inset 0 0 0 1.5px var(--ql-accent);
-      background: var(--ql-accent-soft);
-      color: var(--ql-accent);
     }
     #notes-fullscreen-modal {
       opacity: 0;

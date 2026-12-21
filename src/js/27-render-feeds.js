@@ -1,4 +1,5 @@
     function renderRailFeed() {
+      beginRowRender('rail');
       const q = (document.getElementById('timeline-search').value || '').toLowerCase().trim();
       const tlClear = document.getElementById('timeline-search-clear');
       if (tlClear) tlClear.classList.toggle('hidden', q.length === 0);
@@ -329,6 +330,7 @@
       const marker = document.getElementById('rail-load-more');
       if (!more || !marker) return false;
       const chunk = more.keys.slice(0, RAIL_CHUNK_DAYS);
+      rowRenderPane = 'rail';
       const tpl = document.createElement('template');
       tpl.innerHTML = chunk.map(k => renderRailDayHTML(k, more.byDay.get(k) || [], more.jumpedKey)).join('');
       const rows = Array.from(tpl.content.querySelectorAll('[data-swipe-id]'));
@@ -364,6 +366,7 @@
     }
 
     function renderTodos() {
+      beginRowRender('todos');
       const dateFilter = state.activeDateFilter;
       const todayKey = toLocalDateKey(new Date());
       const q = ((document.getElementById('todo-search') && document.getElementById('todo-search').value) || '').toLowerCase().trim();
@@ -542,7 +545,7 @@
       if (!e.target.closest('#goto-year-btn') && !e.target.closest('#goto-year-drum-pop')) {
         closeYearDrumPop();
       }
-      if (!e.target.closest('[id$="-date-btn"]') && !e.target.closest('[id$="-repeat-btn"]') && !e.target.closest('#floating-cal-2d') && !e.target.closest('#when-sheet') && !e.target.closest('#setting-morning-time-btn') && !e.target.closest('[id^="setting-hour-"]') && !e.target.closest('#settings-time-drum-pop')) {
+      if (!e.target.closest('[id$="-date-btn"]') && !e.target.closest('#when-sheet') && !e.target.closest('#setting-morning-time-btn') && !e.target.closest('[id^="setting-hour-"]') && !e.target.closest('#settings-time-drum-pop')) {
         closeAllFloatingPopovers();
       }
     });

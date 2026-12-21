@@ -11,6 +11,7 @@ function fresh(text = '') {
   run(`db = defaultData(); state.composers.inline = makeComposerState('auto'); document.getElementById('inline-input').value = ${JSON.stringify(text)}; closeAllFloatingPopovers();`);
 }
 const composer = () => json(run('state.composers.inline'));
+const sheet = () => getEl('when-sheet').innerHTML;
 const local = iso => { const d = new Date(iso); return [d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()]; };
 
 test('tapping the pill opens the sheet without changing the date', () => {
@@ -81,12 +82,34 @@ test('the calendar pages any number of months', () => {
   assert.ok(getEl('when-sheet').innerHTML.includes('ql-when-cal-grid'));
 });
 
-test('the exact-time drum sets 15-minute times', () => {
+test('the exact-time drum sets 30-minute times and stays open', () => {
   fresh('call bank');
   run("openWhenSheet('inline'); toggleWhenDrum()");
-  assert.ok(getEl('when-drum-host').innerHTML.includes('data-val="555"'), 'drum has 15-minute steps');
-  run("pickDrumValue('when-drum', 555)");
-  assert.deepStrictEqual(composer().reminderTimes, ['09:15']);
+  const html = getEl('when-drum-host').innerHTML;
+  assert.ok(html.includes('data-val="570"') && !html.includes('data-val="555"'), 'drum has 30-minute steps');
+  run("pickDrumValue('when-drum', 570)");
+  assert.deepStrictEqual(composer().reminderTimes, ['09:30']);
+  assert.strictEqual(run('isWhenSheetOpen()'), true);
+  assert.ok(getEl('when-drum-host').innerHTML.includes('data-val="570"'), 'drum not rebuilt');
+});
+
+test('a preset sets the time without closing the sheet', () => {
+  fresh('call bank');
+  run("openWhenSheet('inline'); whenPresetClick(18 * 60)");
+  assert.deepStrictEqual(composer().reminderTimes, ['18:00']);
+  assert.strictEqual(run('isWhenSheetOpen()'), true);
+});
+
+test('the day strip shows the chosen day and starts on the week-start day', () => {
+  fresh('call bank');
+  run("db.settings.weekStart = 1; openWhenSheet('inline')");
+  const first = () => (sheet().match(/aria-label="(\w+)day/) || [])[1];
+  assert.strictEqual(first(), 'Mon', 'strip starts on Monday');
+  const far = run("(() => { const d = new Date(); d.setDate(d.getDate() + 40); return [d.getFullYear(), d.getMonth(), d.getDate(), d.toDateString()]; })()");
+  run(`whenPickDay(${far[0]}, ${far[1]}, ${far[2]})`);
+  assert.ok(sheet().includes('class="ql-when-day  is-selected"') || /is-selected" aria-label/.test(sheet()), 'chosen day visible in the strip');
+  run("db.settings.weekStart = 0; renderWhenSheet()");
+  assert.strictEqual(first(), 'Sun', 'strip starts on Sunday');
 });
 
 test('Back closes the sheet before leaving the composer', () => {

@@ -219,7 +219,7 @@ Add any new sheet of that kind to the list.
 | 06-settings | settings save, toast, haptics |
 | 07-theme-lock | themes, font size, dark mode, 12/24h, biometric lock |
 | 08-widget-preview | the simulated widget on desktop |
-| 09-calendar-picker | hold-the-date-pill slide calendar; `closeAllFloatingPopovers` |
+| 09-popovers | `positionFloatingEl`, `closeAllFloatingPopovers` |
 | 10-time-drum | When sheet (tap the date pill), scroll drum, Settings time popover |
 | 11-repeat-section | Repeat section of the When sheet, `describeRepeat()` |
 | 12-parser | `parseEntry()` natural-language parser |
@@ -317,18 +317,26 @@ These exist because past changes repeatedly fixed one thing and broke another.
   * Corners follow the Soft/Sharp setting via `--ql-btn-radius`.
 * Picking a date and time: tapping a composer's date pill opens the **When
   sheet** (`.ql-when`, `openWhenSheet(scope)`) below that composer, so the text
-  and Save stay visible. It shows two weeks of days, a Calendar button (any
-  month), Morning/Afternoon/Evening/No time and an exact-time **scroll drum**.
-  Holding the pill still opens the slide calendar; releasing on a day opens the
-  sheet. Tapping the pill again closes the sheet; only **Clear** resets to what
-  the text says. Any new picker of a value should reuse `mountScrollDrum()`
-  (swipe to scroll, tap a value), not a hold-and-drag control.
-* Repeat is a section of the same sheet (`11-repeat-section.js`), collapsed to one row showing the rule until tapped; the ↻ pill
-  opens the sheet at it. It shows what the parser read from the text. The
-  first change copies that into the composer and sets `composer.repeatSet`;
-  from then on the sheet's choice wins (the parser still reads the text, so a
-  typed "every monday" leaves the title, then applies the composer's repeat at
-  the end). Editing a saved repeating entry starts with `repeatSet` true.
+  and Save stay visible. It shows two calendar weeks (from the week-start
+  setting; the weeks around the chosen day when it is further out), a Calendar
+  button (any month), Morning/Afternoon/Evening/No time and an exact-time
+  **scroll drum** (30-minute steps). A preset sets the time and leaves the sheet
+  open; holding a preset also opens the drum at it. Tapping the pill again or
+  **Done** closes the sheet; only **Clear** resets to what the text says. A
+  value set from a drum must not re-render that drum (re-rendering resets its
+  scroll): refresh only the labels, as `whenRefreshTimes()` does. Any new
+  picker of a value should reuse `mountScrollDrum()` (swipe to scroll, tap a
+  value), not a hold-and-drag control.
+* Repeat is a section of the same sheet (`11-repeat-section.js`), collapsed to
+  one row showing the rule until tapped; the date pill shows the rule after
+  the date. It shows what the parser read from the text. The first change
+  copies that into the composer and sets `composer.repeatSet`; from then on the
+  sheet's choice wins (the parser still reads the text, so a typed "every
+  monday" leaves the title, then applies the composer's repeat at the end).
+  Editing a saved repeating entry starts with `repeatSet` true.
+* The row editor (`rowedit`) is drawn once, in the pane it was opened from
+  (`state.editingPane`); a to-do listed in both Timeline and To-Do would
+  otherwise give two elements the same id.
 
 ---
 

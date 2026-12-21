@@ -83,7 +83,7 @@ test('ends after N times uses a drum', () => {
   assert.ok(getEl('when-count-host').innerHTML.includes('12 times'), 'count drum mounted');
   run("pickDrumValue('when-count-drum', 12)");
   assert.strictEqual(parsed().repeatCount, 12);
-  assert.ok(sheet().includes('Every day, 12 times'));
+  assert.strictEqual(run("describeRepeat(parseEntry(document.getElementById('inline-input').value, state.composers.inline), new Date())"), 'Every day, 12 times');
 });
 
 test('ends on a date', () => {
