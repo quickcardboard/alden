@@ -10,6 +10,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.CalendarContract;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -19,6 +20,10 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
+import org.json.JSONArray;
+
+import java.util.HashSet;
+import java.util.Set;
 import java.util.TimeZone;
 
 @CapacitorPlugin(
@@ -73,7 +78,7 @@ public class AldenCalendarPlugin extends Plugin {
         }
     }
 
-    private CalInfo findWritableCalendar(Context ctx) {
+    private CalInfo findWritableCalendar(Context ctx, String preferredIdStr) {
         ContentResolver cr = ctx.getContentResolver();
         String[] projection = new String[] {
             CalendarContract.Calendars._ID,
@@ -88,6 +93,11 @@ public class AldenCalendarPlugin extends Plugin {
             String.valueOf(CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR)
         };
 
+        long preferredId = -1L;
+        if (preferredIdStr != null && !preferredIdStr.isEmpty()) {
+            try { preferredId = Long.parseLong(preferredIdStr); } catch (Exception ignored) {}
+        }
+
         CalInfo googlePrimary = null;
         CalInfo googleAny = null;
         CalInfo anyPrimary = null;
@@ -101,6 +111,7 @@ public class AldenCalendarPlugin extends Plugin {
                     String acctType = c.getString(2);
                     boolean isPrimary = c.getInt(3) == 1;
                     CalInfo info = new CalInfo(id, name != null ? name : "Calendar");
+                    if (preferredId > 0L && id == preferredId) return info;
                     boolean isGoogle = "com.google".equals(acctType);
 
                     if (isGoogle && isPrimary && googlePrimary == null) googlePrimary = info;
@@ -119,13 +130,132 @@ public class AldenCalendarPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void listCalendars(PluginCall call) {
+        if (!hasCalendarPermission()) {
+            call.reject("Calendar permission not granted");
+            return;
+        }
+        ContentResolver cr = getContext().getContentResolver();
+        String[] projection = new String[] {
+            CalendarContract.Calendars._ID,
+            CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+            CalendarContract.Calendars.ACCOUNT_NAME,
+            CalendarContract.Calendars.ACCOUNT_TYPE,
+            CalendarContract.Calendars.CALENDAR_COLOR,
+            CalendarContract.Calendars.IS_PRIMARY,
+            CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL
+        };
+        JSArray list = new JSArray();
+        try (Cursor c = cr.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                projection,
+                CalendarContract.Calendars.VISIBLE + " = 1",
+                null,
+                CalendarContract.Calendars.IS_PRIMARY + " DESC, " + CalendarContract.Calendars.CALENDAR_DISPLAY_NAME + " ASC")) {
+            if (c != null) {
+                while (c.moveToNext()) {
+                    JSObject obj = new JSObject();
+                    obj.put("id", String.valueOf(c.getLong(0)));
+                    obj.put("name", c.getString(1) != null ? c.getString(1) : "Calendar");
+                    obj.put("accountName", c.getString(2) != null ? c.getString(2) : "");
+                    obj.put("accountType", c.getString(3) != null ? c.getString(3) : "");
+                    int colorInt = c.getInt(4);
+                    obj.put("color", String.format("#%06X", (0xFFFFFF & colorInt)));
+                    obj.put("isPrimary", c.getInt(5) == 1);
+                    obj.put("canWrite", c.getInt(6) >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR);
+                    list.put(obj);
+                }
+            }
+        } catch (Exception e) {
+            call.reject("Failed to list calendars: " + e.getMessage());
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("calendars", list);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void pullFutureEvents(PluginCall call) {
+        if (!hasCalendarPermission()) {
+            call.reject("Calendar permission not granted");
+            return;
+        }
+        int daysAhead = Math.max(1, Math.min(365, call.getInt("daysAhead", 60)));
+        Set<String> allowedIds = new HashSet<>();
+        String calIdsRaw = call.getString("calendarIds", "");
+        if (calIdsRaw != null && !calIdsRaw.isEmpty()) {
+            try {
+                JSONArray arr = new JSONArray(calIdsRaw);
+                for (int i = 0; i < arr.length(); i++) {
+                    String s = arr.optString(i, "").trim();
+                    if (!s.isEmpty()) allowedIds.add(s);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        JSArray arrOpt = call.getArray("calendarIds");
+        if (arrOpt != null) {
+            for (int i = 0; i < arrOpt.length(); i++) {
+                String s = arrOpt.optString(i, "").trim();
+                if (!s.isEmpty()) allowedIds.add(s);
+            }
+        }
+
+        long nowMs = System.currentTimeMillis();
+        long endWindowMs = nowMs + daysAhead * 86400000L;
+        String[] projection = new String[] {
+            CalendarContract.Instances.EVENT_ID,
+            CalendarContract.Instances.CALENDAR_ID,
+            CalendarContract.Instances.TITLE,
+            CalendarContract.Instances.DESCRIPTION,
+            CalendarContract.Instances.BEGIN,
+            CalendarContract.Instances.END,
+            CalendarContract.Instances.ALL_DAY,
+            CalendarContract.Instances.HAS_ALARM,
+            CalendarContract.Instances.SELF_ATTENDEE_STATUS
+        };
+        JSArray events = new JSArray();
+        try (Cursor c = CalendarContract.Instances.query(
+                getContext().getContentResolver(), projection, nowMs, endWindowMs)) {
+            if (c != null) {
+                while (c.moveToNext() && events.length() < 150) {
+                    String calId = String.valueOf(c.getLong(1));
+                    if (!allowedIds.isEmpty() && !allowedIds.contains(calId)) continue;
+                    int selfStatus = c.getInt(8);
+                    if (selfStatus == CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED) continue;
+
+                    JSObject ev = new JSObject();
+                    ev.put("eventId", String.valueOf(c.getLong(0)));
+                    ev.put("calendarId", calId);
+                    String title = c.getString(2);
+                    ev.put("title", (title != null && !title.trim().isEmpty()) ? title.trim() : "Calendar event");
+                    ev.put("description", c.getString(3) != null ? c.getString(3) : "");
+                    ev.put("startMs", c.getLong(4));
+                    ev.put("endMs", c.getLong(5));
+                    ev.put("allDay", c.getInt(6) == 1);
+                    ev.put("hasAlarm", c.getInt(7) == 1);
+                    events.put(ev);
+                }
+            }
+        } catch (Exception e) {
+            call.reject("Failed to pull events: " + e.getMessage());
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("events", events);
+        call.resolve(ret);
+    }
+
+    @PluginMethod
     public void upsertEvent(PluginCall call) {
         if (!hasCalendarPermission()) {
             call.reject("Calendar permission not granted");
             return;
         }
         Context ctx = getContext();
-        CalInfo cal = findWritableCalendar(ctx);
+        String preferredCalId = call.getString("calendarId", "");
+        CalInfo cal = findWritableCalendar(ctx, preferredCalId);
         if (cal == null) {
             call.reject("No writable calendar found on device");
             return;

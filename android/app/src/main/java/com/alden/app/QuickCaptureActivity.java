@@ -41,6 +41,7 @@ public class QuickCaptureActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AldenWidgetPlugin.class);
         registerPlugin(AldenCalendarPlugin.class);
+        registerPlugin(AldenStoragePlugin.class);
         super.onCreate(savedInstanceState);
 
         speechLauncher = registerForActivityResult(

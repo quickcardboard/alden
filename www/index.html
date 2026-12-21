@@ -785,6 +785,48 @@
       padding-bottom: max(12px, env(safe-area-inset-bottom));
       background: var(--background);
     }
+    body.is-android-preview #exit-android-preview-btn { display: inline-flex !important; }
+    @media (max-width: 767px) {
+      #ql-root:not(.no-mobile-parity) {
+        padding-left: 8px;
+        padding-right: 8px;
+      }
+      #pane-app:not(.hidden) {
+        height: calc(100dvh - 54px);
+        display: flex;
+        flex-direction: column;
+        border: none;
+        box-shadow: none;
+        background: transparent;
+        padding: 0;
+      }
+      body.is-native-app #pane-app:not(.hidden) {
+        height: 100%;
+      }
+      #app-view-rail:not(.hidden),
+      #app-view-todos:not(.hidden) {
+        flex: 1 1 0%;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      #app-view-export:not(.hidden) {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-y: auto;
+        padding-bottom: 12px;
+      }
+      .feed-scroll {
+        flex: 1 1 0%;
+        min-height: 0;
+        max-height: none;
+      }
+      #app-bottom-bar {
+        flex-shrink: 0;
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+        background: var(--background);
+      }
+    }
 
     html:has(body.is-overlay-only),
     body.is-overlay-only {
@@ -842,6 +884,7 @@
       </div>
 
       <div id="playground-controls" class="flex items-center gap-1.5 text-xs">
+        <button type="button" id="preview-android-btn" onclick="toggleAndroidPreviewMode()" title="Match exact Android app shell for DevTools Inspect" class="tap-feel px-2 py-1 rounded-lg border border-[var(--card-border)] bg-[var(--card)] font-medium transition hover:border-[var(--ql-accent-border)]" style="color: var(--ql-accent);">Android</button>
         <div class="inline-flex md:hidden rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-0.5">
           <button id="mobile-view-home" onclick="setMobilePane('home')" class="px-2.5 py-1 rounded-md font-medium transition">Widget</button>
           <button id="mobile-view-app" onclick="setMobilePane('app')" class="px-2.5 py-1 rounded-md font-medium transition">App</button>
@@ -855,6 +898,7 @@
         </div>
       </div>
     </div>
+    <button type="button" id="exit-android-preview-btn" onclick="toggleAndroidPreviewMode()" class="hidden fixed top-2 right-2 z-[75] items-center gap-1 px-2.5 py-1 ql-pill-radius text-[11px] font-medium shadow-md border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Exit preview</button>
 
     <!-- MAIN TWO-COLUMN PLAYGROUND -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
@@ -1436,10 +1480,23 @@
                   <span>Connect Google Calendar (device calendar API / zero Alden server)</span>
                 </label>
                 <div id="gcal-options-panel" class="hidden pl-5 space-y-2 pt-1 view-enter">
-                  <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                    <input id="setting-gcal-todos" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-                    <span>Sync Future To-Dos</span>
-                  </label>
+                  <div class="space-y-1.5">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                      <input id="setting-gcal-todos" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                      <span>Sync Future To-Dos to calendar</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                      <input id="setting-gcal-pull" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                      <span>Pull future events (including shared &amp; invited)</span>
+                    </label>
+                  </div>
+                  <div class="space-y-1 pt-0.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Calendars to sync</span>
+                      <button type="button" id="gcal-sync-now-btn" onclick="syncNowGoogleCalendar()" class="tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Sync now</button>
+                    </div>
+                    <div id="gcal-calendar-list" class="space-y-1 text-xs"></div>
+                  </div>
                   <p class="text-[11px] text-[var(--muted-foreground)]">Archived to-dos are kept on Google Calendar (never deleted). Archiving a future to-do today moves its date to today.</p>
                   <div class="space-y-1">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -1488,13 +1545,14 @@
               <!-- Local Markdown Folder Sync ("Back up now") -->
               <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div>
+                  <div class="min-w-0">
                     <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Local Markdown Backup</span>
                     <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
                   </div>
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="backup-change-folder-btn" onclick="backupToLocalMarkdownFolder(true)" class="tap-feel px-2.5 py-1.5 ql-pill-radius text-xs border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Change folder</button>
                     <button type="button" onclick="restoreFromBackup()" class="tap-feel px-3 py-1.5 ql-pill-radius text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)]">Restore backup</button>
-                    <button type="button" onclick="backupToLocalMarkdownFolder()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
+                    <button type="button" onclick="backupToLocalMarkdownFolder(false)" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
                     <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
                   </div>
                 </div>
@@ -2081,7 +2139,7 @@
           weekStart: 0,
           dayHours: { morning: '09:00', afternoon: '15:00', evening: '18:00' },
           lastBackupAt: null,
-          gcal: { connected: true, syncFutureTodos: true, hashtagFilter: '' },
+          gcal: { connected: true, syncFutureTodos: true, pullFutureEvents: true, selectedCalendarIds: [], writeCalendarId: '', hashtagFilter: '' },
           autoTagRules: [
             { id: 'atr_bills', keywords: 'visa, rent, utility, electric, hydro', tag: '#bills', scope: 'all', enabled: true },
             { id: 'atr_health', keywords: 'dentist, doctor, clinic, physio, gym', tag: '#health', scope: 'all', enabled: true }
@@ -2323,6 +2381,7 @@
         }
         const res = await plugin.upsertEvent({
           eventId: entry.gcalEventId || '',
+          calendarId: entry.gcalCalendarId || (db.settings.gcal && db.settings.gcal.writeCalendarId) || '',
           title: (entry.text || 'Alden entry').split('\n')[0].slice(0, 160),
           description: entry.text || '',
           startMs,
@@ -2349,6 +2408,164 @@
       } catch (e) {}
     }
 
+    const DEMO_CALENDARS = [
+      { id: 'cal_primary', name: 'Primary', accountName: 'personal@gmail.com', color: '#4d7c6f', isPrimary: true, canWrite: true },
+      { id: 'cal_family', name: 'Family (Shared)', accountName: 'shared@gmail.com', color: '#3b6fb6', isPrimary: false, canWrite: true },
+      { id: 'cal_work', name: 'Work', accountName: 'work@company.com', color: '#c6834c', isPrimary: false, canWrite: false }
+    ];
+
+    function toggleAndroidPreviewMode() {
+      if (isNativeApp()) return;
+      const active = document.body.classList.toggle('is-android-preview');
+      document.body.classList.toggle('is-native-app', active);
+      const btn = document.getElementById('preview-android-btn');
+      if (btn) {
+        btn.style.background = active ? 'var(--ql-accent)' : 'var(--card)';
+        btn.style.color = active ? 'var(--ql-accent-fg)' : 'var(--ql-accent)';
+      }
+      requestAnimationFrame(moveAppUnderline);
+    }
+
+    async function loadDeviceCalendars() {
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
+      if (plugin && typeof plugin.listCalendars === 'function') {
+        try {
+          const perm = await plugin.checkCalendarPermission();
+          if (!perm || !perm.granted) {
+            state.availableCalendars = [];
+            renderCalendarPickerList();
+            return [];
+          }
+          const res = await plugin.listCalendars();
+          state.availableCalendars = (res && Array.isArray(res.calendars)) ? res.calendars : [];
+          renderCalendarPickerList();
+          return state.availableCalendars;
+        } catch (e) {
+          state.availableCalendars = [];
+          renderCalendarPickerList();
+          return [];
+        }
+      }
+      state.availableCalendars = DEMO_CALENDARS.slice();
+      renderCalendarPickerList();
+      return state.availableCalendars;
+    }
+
+    function renderCalendarPickerList() {
+      const el = document.getElementById('gcal-calendar-list');
+      if (!el) return;
+      const g = (db.settings && db.settings.gcal) || {};
+      const selected = new Set(Array.isArray(g.selectedCalendarIds) ? g.selectedCalendarIds : []);
+      const cals = Array.isArray(state.availableCalendars) ? state.availableCalendars : (isNativeApp() ? [] : DEMO_CALENDARS);
+      if (!cals.length) {
+        el.innerHTML = `<div class="text-[11px] text-[var(--muted-foreground)] px-1">${g.connected ? 'Tap Sync now to grant permission and list calendars.' : 'Connect to choose calendars.'}</div>`;
+        return;
+      }
+      el.innerHTML = cals.map(c => {
+        const checked = selected.size === 0 ? true : selected.has(String(c.id));
+        const safeId = escapeHTML(String(c.id));
+        return `
+          <label class="flex items-center justify-between gap-2 px-2 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] cursor-pointer select-none">
+            <span class="flex items-center gap-2 min-w-0">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectedCalendar('${safeId}')" style="accent-color: var(--ql-accent);" />
+              <span class="w-2 h-2 rounded-full shrink-0" style="background: ${escapeHTML(c.color || '#4d7c6f')};"></span>
+              <span class="truncate">${escapeHTML(c.name || 'Calendar')}</span>
+            </span>
+            <span class="text-[10px] text-[var(--muted-foreground)] shrink-0">${c.isPrimary ? 'Primary' : (c.canWrite ? 'Shared' : 'Read-only')}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function toggleSelectedCalendar(calId) {
+      const g = db.settings.gcal || (db.settings.gcal = {});
+      const cals = Array.isArray(state.availableCalendars) && state.availableCalendars.length
+        ? state.availableCalendars : DEMO_CALENDARS;
+      let ids = Array.isArray(g.selectedCalendarIds) ? g.selectedCalendarIds.slice() : [];
+      if (ids.length === 0) ids = cals.map(c => String(c.id));
+      const key = String(calId);
+      const idx = ids.indexOf(key);
+      if (idx >= 0) ids.splice(idx, 1);
+      else ids.push(key);
+      g.selectedCalendarIds = ids;
+      saveDB();
+      renderCalendarPickerList();
+    }
+
+    async function pullNativeCalendarEvents() {
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
+        if (!plugin || typeof plugin.pullFutureEvents !== 'function') return 0;
+        const g = db.settings && db.settings.gcal;
+        if (!g || !g.connected || g.pullFutureEvents === false) return 0;
+        const perm = await plugin.checkCalendarPermission();
+        if (!perm || !perm.granted) return 0;
+        const selected = Array.isArray(g.selectedCalendarIds) ? g.selectedCalendarIds : [];
+        const res = await plugin.pullFutureEvents({
+          calendarIds: JSON.stringify(selected),
+          daysAhead: 60
+        });
+        const events = (res && Array.isArray(res.events)) ? res.events : [];
+        if (!events.length) return 0;
+
+        let changedCount = 0;
+        for (const ev of events) {
+          const startMs = Number(ev.startMs || 0);
+          if (!startMs) continue;
+          const evId = String(ev.eventId || '');
+          const instKey = `${evId}_${startMs}`;
+          const existing = db.entries.find(e =>
+            (e.gcalInstanceKey && e.gcalInstanceKey === instKey) ||
+            (evId && e.gcalEventId === evId && Math.abs(new Date(e.timestamp).getTime() - startMs) < 60000)
+          );
+          const iso = new Date(startMs).toISOString();
+          const durMin = ev.endMs && ev.endMs > startMs ? Math.max(15, Math.round((ev.endMs - startMs) / 60000)) : null;
+          const text = ev.title || 'Calendar event';
+          if (existing) {
+            if (existing.text !== text || existing.timestamp !== iso || existing.hasTime === !!ev.allDay) {
+              existing.text = text;
+              existing.timestamp = iso;
+              existing.hasTime = !ev.allDay;
+              existing.isFuture = startMs > Date.now() + 5 * 60 * 1000;
+              existing.durationMinutes = durMin;
+              existing.gcalInstanceKey = instKey;
+              existing.gcalCalendarId = String(ev.calendarId || '');
+              changedCount++;
+            }
+          } else {
+            db.entries.unshift({
+              id: 'gcal_' + evId + '_' + startMs,
+              type: 'todo',
+              text,
+              timestamp: iso,
+              hasTime: !ev.allDay,
+              isDated: true,
+              isFuture: startMs > Date.now() + 5 * 60 * 1000,
+              notify: !!ev.hasAlarm || !!db.settings.defaultNotify,
+              repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
+              repeatCount: null, repeatUntil: null, repeatExcludeDays: [],
+              durationMinutes: durMin,
+              reminderTimes: [],
+              archived: false,
+              photo: null,
+              fromCalendar: true,
+              gcalEventId: evId,
+              gcalCalendarId: String(ev.calendarId || ''),
+              gcalInstanceKey: instKey
+            });
+            changedCount++;
+          }
+        }
+        if (changedCount > 0) {
+          saveDB();
+          renderAll();
+        }
+        return changedCount;
+      } catch (e) {
+        return 0;
+      }
+    }
+
     async function syncAllNativeCalendarEvents() {
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
@@ -2359,14 +2576,29 @@
           showToast('Calendar permission denied');
           return;
         }
-        let count = 0;
+        await loadDeviceCalendars();
+        let pushed = 0;
         for (const e of db.entries) {
-          if (e.isFuture && !e.archived && isGCalSynced(e)) {
-            if (await syncEntryToNativeCalendar(e)) count++;
+          if (e.isFuture && !e.archived && !e.fromCalendar && isGCalSynced(e)) {
+            if (await syncEntryToNativeCalendar(e)) pushed++;
           }
         }
-        if (count > 0) showToast(`Synced ${count} event${count === 1 ? '' : 's'} to calendar`);
+        const pulled = await pullNativeCalendarEvents();
+        if (pushed > 0 || pulled > 0) {
+          showToast(`Calendar synced (${pushed} sent · ${pulled} pulled)`);
+        } else {
+          showToast('Calendar is up to date');
+        }
       } catch (e) {}
+    }
+
+    async function syncNowGoogleCalendar() {
+      if (!isNativeApp()) {
+        await loadDeviceCalendars();
+        showToast('Preview calendars refreshed');
+        return;
+      }
+      await syncAllNativeCalendarEvents();
     }
 
     function consumeNativeWidgetToggles() {
@@ -2808,11 +3040,15 @@
       const lockBtn = g('lock-now-btn');
       if (lockBtn) lockBtn.classList.toggle('hidden', !db.settings.biometricLock);
       const prevConnected = !!(db.settings && db.settings.gcal && db.settings.gcal.connected);
+      const prevGCal = (db.settings && db.settings.gcal) || {};
       const logsEl = g('setting-gcal-logs');
       db.settings.gcal = {
         connected: g('setting-gcal-connected') ? g('setting-gcal-connected').checked : false,
         syncFutureTodos: g('setting-gcal-todos') ? g('setting-gcal-todos').checked : true,
         syncFutureLogs: logsEl ? logsEl.checked : false,
+        pullFutureEvents: g('setting-gcal-pull') ? g('setting-gcal-pull').checked : (prevGCal.pullFutureEvents !== false),
+        selectedCalendarIds: Array.isArray(prevGCal.selectedCalendarIds) ? prevGCal.selectedCalendarIds : [],
+        writeCalendarId: prevGCal.writeCalendarId || '',
         hashtagFilter: g('setting-gcal-hashtags') ? g('setting-gcal-hashtags').value : ''
       };
       saveDB();
@@ -2831,11 +3067,13 @@
     }
 
     function renderGCalSettingsUI() {
-      const g = db.settings.gcal || { connected: false, syncFutureTodos: true, hashtagFilter: '' };
+      const g = db.settings.gcal || { connected: false, syncFutureTodos: true, pullFutureEvents: true, selectedCalendarIds: [], hashtagFilter: '' };
       const connEl = document.getElementById('setting-gcal-connected');
       if (!connEl) return;
       connEl.checked = !!g.connected;
       document.getElementById('setting-gcal-todos').checked = !!g.syncFutureTodos;
+      const pullEl = document.getElementById('setting-gcal-pull');
+      if (pullEl) pullEl.checked = g.pullFutureEvents !== false;
       const logsEl = document.getElementById('setting-gcal-logs');
       if (logsEl) logsEl.checked = false;
       const tagEl = document.getElementById('setting-gcal-hashtags');
@@ -2845,6 +3083,9 @@
       badge.textContent = g.connected ? 'Connected' : 'Off';
       badge.style.background = g.connected ? 'var(--ql-accent-soft)' : 'var(--secondary)';
       badge.style.color = g.connected ? 'var(--ql-accent)' : 'var(--muted-foreground)';
+      if (g.connected && typeof renderCalendarPickerList === 'function') {
+        renderCalendarPickerList();
+      }
     }
 
     function triggerHaptic(kind = 'light') {
@@ -7053,14 +7294,38 @@
       return files;
     }
 
-    async function backupToLocalMarkdownFolder() {
+    async function backupToLocalMarkdownFolder(forcePick = false) {
       const files = groupEntriesByDayMarkdown();
       const fileNames = Object.keys(files);
       const stamp = new Date().toISOString();
+      const allFiles = Object.assign({}, files, {
+        '_alden_backup.json': JSON.stringify({ version: 13, exportedAt: stamp, settings: db.settings, entries: db.entries }, null, 2)
+      });
+
+      const storagePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
+      if (storagePlugin && typeof storagePlugin.writeBackupFiles === 'function') {
+        try {
+          const res = await storagePlugin.writeBackupFiles({
+            filesJson: JSON.stringify(allFiles),
+            forcePick: !!forcePick
+          });
+          if (res && res.cancelled) return;
+          db.settings.lastBackupAt = stamp;
+          if (res && res.folderName) db.settings.backupFolderName = String(res.folderName);
+          saveDB();
+          renderExportStats();
+          const count = (res && res.written) ? res.written : Object.keys(allFiles).length;
+          showToast(`Backed up ${count} files${res && res.folderName ? ` to ${res.folderName}` : ''}`);
+          return;
+        } catch (err) {
+          showToast('Backup failed — check folder permissions');
+          return;
+        }
+      }
 
       if (typeof window.showDirectoryPicker === 'function') {
         try {
-          if (!state.backupDirHandle) {
+          if (!state.backupDirHandle || forcePick) {
             state.backupDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
           }
           for (const fname of fileNames) {
@@ -7071,9 +7336,10 @@
           }
           const jsonFh = await state.backupDirHandle.getFileHandle('_alden_backup.json', { create: true });
           const jsonWriter = await jsonFh.createWritable();
-          await jsonWriter.write(JSON.stringify({ version: 13, exportedAt: stamp, settings: db.settings, entries: db.entries }, null, 2));
+          await jsonWriter.write(allFiles['_alden_backup.json']);
           await jsonWriter.close();
           db.settings.lastBackupAt = stamp;
+          if (state.backupDirHandle.name) db.settings.backupFolderName = state.backupDirHandle.name;
           saveDB();
           renderExportStats();
           showToast(`Backed up ${fileNames.length} day files to folder`);
@@ -7231,6 +7497,41 @@
     }
 
     async function restoreFromBackup() {
+      const storagePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
+      if (storagePlugin && typeof storagePlugin.readBackupFolder === 'function') {
+        try {
+          const res = await storagePlugin.readBackupFolder({ forcePick: true });
+          if (res && res.cancelled) return;
+          if (res && res.folderName) {
+            db.settings.backupFolderName = String(res.folderName);
+            saveDB();
+          }
+          if (res && res.jsonText) {
+            try {
+              const parsed = JSON.parse(res.jsonText);
+              if (applyRestoredBackupData(parsed)) return;
+            } catch (e) {}
+          }
+          if (res && res.mdFilesJson) {
+            const mdMap = JSON.parse(res.mdFilesJson || '{}');
+            const mdEntries = [];
+            Object.keys(mdMap).forEach(name => {
+              const dk = (name.match(/^(\d{4}-\d{2}-\d{2})\.md$/) || [])[1] || null;
+              mdEntries.push(...parseMarkdownBackup(mdMap[name], dk));
+            });
+            if (mdEntries.length) {
+              applyRestoredBackupData(mdEntries);
+              return;
+            }
+          }
+          showToast('No backup files found in folder');
+          return;
+        } catch (err) {
+          showToast('Restore failed — check folder permissions');
+          return;
+        }
+      }
+
       if (typeof window.showDirectoryPicker === 'function') {
         try {
           const dir = await window.showDirectoryPicker({ mode: 'read' });
@@ -7339,15 +7640,16 @@
       syncDateTimeControlsUI();
       const bk = g('backup-status-text');
       if (bk) {
+        const folderLabel = db.settings.backupFolderName ? ` (${db.settings.backupFolderName})` : '';
         bk.textContent = db.settings.lastBackupAt
-          ? `Last backed up ${formatDate(db.settings.lastBackupAt)} · ${formatTime(db.settings.lastBackupAt)}`
+          ? `Last backed up ${formatDate(db.settings.lastBackupAt)} · ${formatTime(db.settings.lastBackupAt)}${folderLabel}`
           : 'Not backed up yet · Saves per-day .md files locally';
       }
       renderGCalSettingsUI();
       syncAutoTagCountUI();
     }
 
-    function exportData(fmt) {
+    async function exportData(fmt) {
       let content = '', mime = 'text/plain', filename = `alden-export.${fmt}`;
       if (fmt === 'json') { content = JSON.stringify(db.entries, null, 2); mime = 'application/json'; }
       else if (fmt === 'csv') {
@@ -7364,6 +7666,19 @@
       document.getElementById('export-preview-title').textContent = filename;
       document.getElementById('export-preview-content').textContent = content;
       document.getElementById('export-preview-box').classList.remove('hidden');
+
+      const storagePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
+      if (storagePlugin && typeof storagePlugin.saveFileAs === 'function') {
+        try {
+          const res = await storagePlugin.saveFileAs({ filename, mimeType: mime, content });
+          if (res && res.cancelled) return;
+          showToast(`Saved ${filename}`);
+        } catch (e) {
+          showToast('Export failed — try again');
+        }
+        return;
+      }
+
       try {
         const blob = new Blob([content], { type: mime });
         const url = URL.createObjectURL(blob);
@@ -8524,6 +8839,7 @@
         if (isNativeApp() && !state.isOverlayOnly) {
           db = loadDB();
           consumeNativeWidgetToggles();
+          pullNativeCalendarEvents();
           renderAll();
         }
         if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
@@ -8543,6 +8859,8 @@
       window.addEventListener('alden-overlay-back', handleNativeOverlayBack);
       consumeNativeWidgetToggles();
       syncNativeWidget();
+      loadDeviceCalendars();
+      pullNativeCalendarEvents();
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
         if (plugin && typeof plugin.consumePendingLaunch === 'function') {

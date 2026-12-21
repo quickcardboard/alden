@@ -2023,9 +2023,119 @@ test('v17.6: native WidgetActionActivity, AldenCalendarPlugin, round glyphs, fon
   assert.ok(itemXml.includes('android:layout_width="26dp"'), 'todo checkbox glyph should have wide tap target');
 });
 
-console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
-if (failures.length) {
-  console.log('\nFAILURES:');
-  failures.forEach(f => console.log('  - ' + f));
-  process.exit(1);
+// ---------- K. v17.7 Native SAF Storage, Calendar Pull & Android Preview Parity Tests ----------
+test('v17.7: AldenStoragePlugin and AldenCalendarPlugin native methods and registration', () => {
+  const root = path.join(__dirname, '..');
+  const st = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenStoragePlugin.java'), 'utf8');
+  for (const sym of ['getBackupFolder', 'pickBackupFolder', 'writeBackupFiles', 'readBackupFolder', 'saveFileAs', 'ACTION_OPEN_DOCUMENT_TREE', 'ACTION_CREATE_DOCUMENT', 'takePersistableUriPermission']) {
+    assert.ok(st.includes(sym), `AldenStoragePlugin missing ${sym}`);
+  }
+  const main = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/MainActivity.java'), 'utf8');
+  assert.ok(main.includes('registerPlugin(AldenStoragePlugin.class)'), 'MainActivity must register AldenStoragePlugin');
+  const qc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/QuickCaptureActivity.java'), 'utf8');
+  assert.ok(qc.includes('registerPlugin(AldenStoragePlugin.class)'), 'QuickCaptureActivity must register AldenStoragePlugin');
+
+  const cal = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenCalendarPlugin.java'), 'utf8');
+  for (const sym of ['listCalendars', 'pullFutureEvents', 'CalendarContract.Instances', 'ATTENDEE_STATUS_DECLINED', 'preferredIdStr']) {
+    assert.ok(cal.includes(sym), `AldenCalendarPlugin missing ${sym}`);
+  }
+});
+
+test('v17.7: Android preview mode toggle and mobile layout parity CSS exist', () => {
+  assert.ok(html.includes('id="preview-android-btn"'), 'missing #preview-android-btn');
+  assert.ok(html.includes('id="exit-android-preview-btn"'), 'missing #exit-android-preview-btn');
+  assert.ok(html.includes('@media (max-width: 767px)'), 'missing mobile layout parity @media rule');
+  assert.ok(html.includes('id="backup-change-folder-btn"'), 'missing #backup-change-folder-btn');
+  assert.ok(html.includes('id="setting-gcal-pull"') && html.includes('id="gcal-calendar-list"') && html.includes('id="gcal-sync-now-btn"'), 'missing calendar pull/picker UI');
+  assert.strictEqual(run('typeof backupToLocalMarkdownFolder'), 'function');
+  assert.strictEqual(run('typeof restoreFromBackup'), 'function');
+  assert.strictEqual(run('typeof exportData'), 'function');
+  assert.strictEqual(run('typeof pullNativeCalendarEvents'), 'function');
+  run('toggleAndroidPreviewMode();');
+  assert.strictEqual(run("document.body.classList.contains('is-native-app') && document.body.classList.contains('is-android-preview')"), true, 'toggleAndroidPreviewMode should activate native preview classes');
+  run('toggleAndroidPreviewMode();');
+  assert.strictEqual(run("!document.body.classList.contains('is-native-app') && !document.body.classList.contains('is-android-preview')"), true, 'second toggle should exit native preview mode');
+});
+
+async function runAsyncV177Tests() {
+  let asyncPassed = 0;
+  let asyncFailed = 0;
+  const check = async (name, fn) => {
+    try { await fn(); asyncPassed++; }
+    catch (err) { asyncFailed++; failures.push(`${name}: ${err.message}`); }
+  };
+
+  await check('v17.7 async: JS backup, restore, and Save As export invoke AldenStoragePlugin', async () => {
+    let writeArgs = null, readArgs = null, saveArgs = null;
+    mockWindow.Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: {
+        AldenStorage: {
+          writeBackupFiles: async (args) => { writeArgs = args; return { written: 3, folderName: 'AldenBackup' }; },
+          readBackupFolder: async (args) => { readArgs = args; return { jsonText: JSON.stringify({ entries: [{ id: 'rst1', type: 'log', text: 'Restored ok', timestamp: new Date().toISOString(), hasTime: true, isDated: true }] }), mdFilesJson: '{}', folderName: 'AldenBackup' }; },
+          saveFileAs: async (args) => { saveArgs = args; return { saved: true, filename: args.filename }; }
+        }
+      }
+    };
+    try {
+      run('db = defaultData();');
+      await run('backupToLocalMarkdownFolder(true)');
+      assert.ok(writeArgs && writeArgs.forcePick === true, 'backupToLocalMarkdownFolder(true) must pass forcePick:true');
+      const filesObj = JSON.parse(writeArgs.filesJson);
+      assert.ok(filesObj['_alden_backup.json'], 'backup payload must include _alden_backup.json');
+      assert.strictEqual(run('db.settings.backupFolderName'), 'AldenBackup');
+
+      await run('restoreFromBackup()');
+      assert.ok(readArgs && readArgs.forcePick === true, 'restoreFromBackup must call readBackupFolder');
+      assert.ok(run("db.entries.some(e => e.id === 'rst1')"), 'restored entry should appear in db.entries');
+
+      await run("exportData('md')");
+      assert.ok(saveArgs && saveArgs.filename === 'alden-export.md' && saveArgs.mimeType === 'text/markdown', 'exportData must call saveFileAs');
+    } finally {
+      delete mockWindow.Capacitor;
+    }
+  });
+
+  await check('v17.7 async: pullNativeCalendarEvents inserts future/shared events and deduplicates', async () => {
+    const futMs = Date.now() + 86400000 * 3;
+    mockWindow.Capacitor = {
+      isNativePlatform: () => true,
+      Plugins: {
+        AldenCalendar: {
+          checkCalendarPermission: async () => ({ granted: true }),
+          listCalendars: async () => ({ calendars: [{ id: 'cal_1', name: 'Personal', color: '#4d7c6f', isPrimary: true, canWrite: true }, { id: 'cal_2', name: 'Shared Family', color: '#3b6fb6', isPrimary: false, canWrite: true }] }),
+          pullFutureEvents: async () => ({
+            events: [
+              { eventId: 'ev101', calendarId: 'cal_2', title: 'Soccer practice', startMs: futMs, endMs: futMs + 3600000, allDay: false, hasAlarm: true },
+              { eventId: 'ev102', calendarId: 'cal_1', title: 'Mom birthday', startMs: futMs + 86400000, endMs: futMs + 172800000, allDay: true, hasAlarm: false }
+            ]
+          })
+        }
+      }
+    };
+    try {
+      run("db = defaultData(); db.entries = []; db.settings.gcal = { connected: true, syncFutureTodos: true, pullFutureEvents: true, selectedCalendarIds: ['cal_1','cal_2'], writeCalendarId: '', hashtagFilter: '' };");
+      const added = await run('pullNativeCalendarEvents()');
+      assert.strictEqual(added, 2, 'should pull 2 future calendar events');
+      assert.strictEqual(run('db.entries.length'), 2);
+      assert.ok(run("db.entries.some(e => e.text === 'Soccer practice' && e.fromCalendar === true && e.durationMinutes === 60)"));
+      assert.ok(run("db.entries.some(e => e.text === 'Mom birthday' && e.hasTime === false)"));
+
+      const addedAgain = await run('pullNativeCalendarEvents()');
+      assert.strictEqual(addedAgain, 0, 'duplicate pull should not insert duplicate entries');
+      assert.strictEqual(run('db.entries.length'), 2);
+    } finally {
+      delete mockWindow.Capacitor;
+    }
+  });
+
+  const totP = passed + asyncPassed;
+  const totF = failed + asyncFailed;
+  console.log(`TOTAL: ${totP + totF} | PASSED: ${totP} | FAILED: ${totF}`);
+  if (failures.length) {
+    console.log('\nFAILURES:');
+    failures.forEach(f => console.log('  - ' + f));
+    process.exit(1);
+  }
 }
+runAsyncV177Tests();
