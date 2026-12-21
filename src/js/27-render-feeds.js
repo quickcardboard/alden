@@ -567,24 +567,36 @@
       }
     });
 
-    window.addEventListener('resize', () => { renderPaneVisibility(); moveAppUnderline(); closeAllFloatingPopovers(); });
+    // The keyboard opening or closing resizes the window on some phones; only a
+    // change of width (rotation, split screen) should close the popovers.
+    let lastWindowWidth = window.innerWidth;
+    window.addEventListener('resize', () => {
+      renderPaneVisibility();
+      moveAppUnderline();
+      if (window.innerWidth !== lastWindowWidth) {
+        lastWindowWidth = window.innerWidth;
+        closeAllFloatingPopovers();
+      }
+    });
 
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', () => {
-        const kbdH = Math.max(0, window.innerHeight - window.visualViewport.height);
-        // On Android the native side owns --alden-kb-bottom (MainActivity /
-        // QuickCaptureActivity); writing it here too made the two fight.
-        if (!isNativeApp()) document.documentElement.style.setProperty('--alden-kb-bottom', kbdH > 80 ? `${Math.round(kbdH)}px` : '0px');
-        const modal = document.getElementById('notes-fullscreen-modal');
-        if (modal && modal.classList.contains('is-open')) {
-          const spacer = document.getElementById('notes-fs-kbd-spacer');
-          if (spacer && kbdH > 80) spacer.style.height = `${kbdH}px`;
-          return;
-        }
-        const activeTarget = document.getElementById('rowedit-input')
-          || (document.getElementById('capture-overlay')?.classList.contains('is-open') ? document.getElementById('overlay-input') : null)
-          || (document.getElementById('app-inline-composer')?.classList.contains('is-open') ? document.getElementById('inline-input') : null);
-        ensureEditBoxVisible(activeTarget);
-      });
+    // Keyboard shown or hidden: the visual viewport changed, or Android
+    // reported new insets (alden-insets, from MainActivity / QuickCaptureActivity).
+    function onKeyboardChange() {
+      const kbdH = window.visualViewport ? Math.max(0, window.innerHeight - window.visualViewport.height) : 0;
+      // On Android the native side owns --alden-kb-bottom (MainActivity /
+      // QuickCaptureActivity); writing it here too made the two fight.
+      if (!isNativeApp()) document.documentElement.style.setProperty('--alden-kb-bottom', kbdH > 80 ? `${Math.round(kbdH)}px` : '0px');
+      const modal = document.getElementById('notes-fullscreen-modal');
+      if (modal && modal.classList.contains('is-open')) {
+        const spacer = document.getElementById('notes-fs-kbd-spacer');
+        if (spacer && kbdH > 80) spacer.style.height = `${kbdH}px`;
+        return;
+      }
+      const activeTarget = document.getElementById('rowedit-input')
+        || (document.getElementById('capture-overlay')?.classList.contains('is-open') ? document.getElementById('overlay-input') : null)
+        || (document.getElementById('app-inline-composer')?.classList.contains('is-open') ? document.getElementById('inline-input') : null);
+      ensureEditBoxVisible(activeTarget);
     }
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', onKeyboardChange);
+    window.addEventListener('alden-insets', () => { if (typeof syncSheetViewport === 'function') syncSheetViewport(); onKeyboardChange(); });
 

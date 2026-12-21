@@ -334,6 +334,21 @@ These exist because past changes repeatedly fixed one thing and broke another.
   sheet's choice wins (the parser still reads the text, so a typed "every
   monday" leaves the title, then applies the composer's repeat at the end).
   Editing a saved repeating entry starts with `repeatSet` true.
+* Row taps (timeline and widget alike): one tap shows a cut-off row in full
+  (or folds it back; a row with a photo shows the photo, which opens the
+  lightbox); a second tap on the same row within a short window edits it
+  (`rowTap`, `widgetRowTap`, `WidgetActionActivity.handleRowTap`). Don't use
+  `ondblclick`: the first tap re-renders the list, so the second tap lands on a
+  new element. Only the capture bar / + New opens a new composer.
+* Photos: show them with `getEntryPhotoSrc(entry)`, never `entry.photo`
+  directly — after `loadDB()` (e.g. on a widget launch) it is an `idb:`
+  reference until `applyPhotoCache()` / `idbHydratePhotos()` run.
+* Keyboard: `keyboardHeight()` reads the visual viewport, or on Android the
+  native `--alden-kb-bottom` (sent with an `alden-insets` event). When the
+  visual viewport already ends at the keyboard, `html.ql-vv-keyboard` zeroes
+  `--alden-kb-bottom` so the height isn't added twice. The bottom bar is
+  allowed to sit under the keyboard; editors scroll themselves above it
+  (`ensureEditBoxVisible`).
 * The row editor (`rowedit`) is drawn once, in the pane it was opened from
   (`state.editingPane`); a to-do listed in both Timeline and To-Do would
   otherwise give two elements the same id.

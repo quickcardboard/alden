@@ -174,7 +174,8 @@ public class QuickCaptureActivity extends BridgeActivity {
         int kbDp = Math.round(kbPx / density);
         final String js = "document.documentElement.style.setProperty('--alden-safe-top','" + topDp
                 + "px');document.documentElement.style.setProperty('--alden-safe-bottom','" + botDp
-                + "px');document.documentElement.style.setProperty('--alden-kb-bottom','" + kbDp + "px');";
+                + "px');document.documentElement.style.setProperty('--alden-kb-bottom','" + kbDp + "px');"
+                + "window.dispatchEvent(new Event('alden-insets'));";
         wv.post(() -> wv.evaluateJavascript(js, null));
     }
 

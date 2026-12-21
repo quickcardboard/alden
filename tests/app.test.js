@@ -757,6 +757,19 @@ test('v13.1: restore backup UI, markdown round-trip, and JSON restore', () => {
   assert.strictEqual(run('applyRestoredBackupData({ entries: [] })'), false, 'empty backup should return false');
 });
 
+test('timeline row: a tap unfolds a multi-line row, a double tap edits', () => {
+  run(`db = defaultData(); state.expandedRows = {}; state.rowLastTap = null; state.editingEntryId = null;
+    db.entries.unshift({ id: 'ml1', type: 'log', text: 'First line\\nsecond line', timestamp: new Date().toISOString(), hasTime: true });`);
+  run("rowTap(null, 'ml1')");
+  assert.strictEqual(run('!!state.expandedRows.ml1'), true, 'first tap unfolds');
+  run("rowTap(null, 'ml1')");
+  assert.strictEqual(run('!!state.expandedRows.ml1'), false, 'double tap undoes the unfold');
+  assert.strictEqual(run('state.editingEntryId'), 'ml1', 'double tap edits');
+  run("cancelInlineEdit && cancelInlineEdit(); state.rowLastTap = null; db.entries.unshift({ id: 'short1', type: 'log', text: 'Short', timestamp: new Date().toISOString(), hasTime: true });");
+  run("rowTap(null, 'short1')");
+  assert.strictEqual(run('!!state.expandedRows.short1'), false, 'a short row does not unfold');
+});
+
 test('widget preview row: a tap unfolds a long row, a double tap edits', () => {
   run(`db = defaultData(); state.widgetExpanded = {}; state.widgetLastTap = null;
     db.entries.unshift({ id: 'long1', type: 'log', text: 'A long entry that needs more than one line to read in full', timestamp: new Date().toISOString(), hasTime: true });
@@ -2003,7 +2016,7 @@ test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circle
   // Single-tap expand for non-note rows
   const log = run("db.entries.find(e => e.type === 'log')");
   const collapsed = run('renderRailRow(' + JSON.stringify(log) + ', 0, 1, { isFuture: false })');
-  assert.ok(collapsed.includes(`toggleRowExpand('${log.id}')`) && collapsed.includes('truncate'), 'collapsed log row should support tap-to-expand');
+  assert.ok(collapsed.includes(`rowTap(event, '${log.id}')`) && collapsed.includes('truncate'), 'collapsed log row should support tap-to-expand');
   run(`state.expandedRows = {}; toggleRowExpand(${JSON.stringify(log.id)});`);
   const expanded = run('renderRailRow(' + JSON.stringify(log) + ', 0, 1, { isFuture: false })');
   assert.ok(expanded.includes('whitespace-pre-wrap break-words'), 'expanded log row should wrap full text');

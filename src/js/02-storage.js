@@ -128,6 +128,18 @@
       return entry.photo;
     }
 
+    // After db is reloaded from localStorage, entries hold "idb:" references
+    // again; put back the photos already loaded this session.
+    function applyPhotoCache() {
+      if (!db || !Array.isArray(db.entries)) return;
+      db.entries.forEach(e => {
+        if (e && typeof e.photo === 'string' && e.photo.startsWith('idb:')) {
+          const hit = PHOTO_CACHE.get(e.photo.slice(4));
+          if (hit) e.photo = hit;
+        }
+      });
+    }
+
     function idbHydratePhotos() {
       if (!db || !Array.isArray(db.entries)) return Promise.resolve();
       const refs = db.entries.filter(e => e && typeof e.photo === 'string' && e.photo.startsWith('idb:'));

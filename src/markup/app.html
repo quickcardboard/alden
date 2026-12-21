@@ -101,10 +101,10 @@
                 <span>✕</span>
               </button>
             </div>
-            <div id="rail-search-wrap" class="relative flex-1 max-w-[200px] ml-auto">
-              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="timeline-search" type="text" oninput="renderRailFeed()" placeholder="Search or #tag..." class="w-full pl-7 pr-7 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
-              <button type="button" id="timeline-search-clear" onclick="clearSearchInput('timeline')" aria-label="Clear search" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+            <div id="rail-search-wrap" class="ql-search relative flex-1 min-w-[170px]">
+              <svg class="ql-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="timeline-search" type="search" enterkeyhint="search" oninput="renderRailFeed()" placeholder="Search or #tag..." class="ql-search-input" />
+              <button type="button" id="timeline-search-clear" onclick="clearSearchInput('timeline')" aria-label="Clear search" class="ql-search-clear hidden">✕</button>
             </div>
           </div>
 
@@ -125,10 +125,10 @@
                 <span>✕</span>
               </button>
             </div>
-            <div id="todo-search-wrap" class="relative flex-1 max-w-[200px] ml-auto">
-              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-7 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
-              <button type="button" id="todo-search-clear" onclick="clearSearchInput('todo')" aria-label="Clear search" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+            <div id="todo-search-wrap" class="ql-search relative flex-1 min-w-[170px]">
+              <svg class="ql-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="todo-search" type="search" enterkeyhint="search" oninput="renderTodos()" placeholder="Search or #tag..." class="ql-search-input" />
+              <button type="button" id="todo-search-clear" onclick="clearSearchInput('todo')" aria-label="Clear search" class="ql-search-clear hidden">✕</button>
             </div>
           </div>
           <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1">

@@ -77,6 +77,45 @@
       return `<span class="w-2.5 h-2.5 rounded-full block shrink-0" style="background: var(--ql-col-log);"></span>`;
     }
 
+    // Tap a row: show it in full if it is cut off (or has a photo), fold it
+    // back if open. A second tap on the same row within ROW_DOUBLE_TAP_MS edits
+    // it. Timed by hand because the first tap re-renders the list, so the
+    // browser's dblclick (which needs both taps on the same element) rarely fired.
+    const ROW_DOUBLE_TAP_MS = 450;
+    function rowTap(ev, id) {
+      const now = Date.now();
+      const last = state.rowLastTap;
+      const e = db.entries.find(x => x.id === id);
+      if (!e) return;
+      const isNote = e.type === 'notes';
+      if (last && last.id === id && now - last.at < ROW_DOUBLE_TAP_MS) {
+        state.rowLastTap = null;
+        if (last.toggled) {
+          if (isNote) state.expandedNotes[id] = !state.expandedNotes[id];
+          else state.expandedRows[id] = !state.expandedRows[id];
+        }
+        startInlineEdit(id);
+        return;
+      }
+      let toggled = false;
+      if (isNote) {
+        state.expandedNotes[id] = !state.expandedNotes[id];
+        toggled = true;
+      } else {
+        if (!state.expandedRows) state.expandedRows = {};
+        const open = !!state.expandedRows[id];
+        const span = ev && ev.currentTarget && ev.currentTarget.querySelector ? ev.currentTarget.querySelector('.truncate') : null;
+        const cutOff = !!(span && span.scrollWidth > span.clientWidth + 1);
+        const multiLine = (e.text || '').includes('\n');
+        if (open || cutOff || multiLine || e.photo) {
+          state.expandedRows[id] = !open;
+          toggled = true;
+        }
+      }
+      state.rowLastTap = { id, at: now, toggled };
+      if (toggled) { renderRailFeed(); renderTodos(); }
+    }
+
     function toggleRowExpand(id) {
       if (!state.expandedRows) state.expandedRows = {};
       state.expandedRows[id] = !state.expandedRows[id];
@@ -179,7 +218,7 @@
         : '';
 
       return `
-        <div data-swipe-id="${escapeHTML(e.id)}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${jsArg(e.id)}')"` : ''} class="todo-row group grid grid-cols-[minmax(3.1rem,auto)_16px_1fr] gap-x-2 pl-0 pr-1 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+        <div data-swipe-id="${escapeHTML(e.id)}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} ${isNote ? `onclick="rowTap(event, '${jsArg(e.id)}')"` : ''} class="todo-row group grid grid-cols-[minmax(3.1rem,auto)_16px_1fr] gap-x-2 pl-0 pr-1 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
           <!-- Column 1: Timestamp (Clickable in accent color ONLY when synced to Google Calendar) -->
           <div class="text-right">
             ${leftStampText ? (hasGCal
@@ -199,16 +238,16 @@
           <div class="min-w-0">
             <div class="flex items-center justify-between gap-2 min-h-[20px]">
               ${isNote && !isExpanded
-                ? `<div ondblclick="event.stopPropagation(); startInlineEdit('${jsArg(e.id)}')" class="flex items-center gap-1.5 min-w-0 flex-1 leading-5">
+                ? `<div class="flex items-center gap-1.5 min-w-0 flex-1 leading-5">
                      <span class="truncate text-sm">${renderTextWithHashtags(firstLine, false)}</span>
                      ${photoPill}
                      <span class="shrink-0 text-xs text-[var(--muted-foreground)] opacity-60">▾</span>
                    </div>`
                 : isNote && isExpanded
-                  ? `<div ondblclick="event.stopPropagation(); startInlineEdit('${jsArg(e.id)}')" class="note-rich text-sm leading-5 whitespace-pre-wrap break-words flex-1">${renderTextWithHashtags(e.text, true)}</div>`
-                  : `<div onclick="event.stopPropagation(); toggleRowExpand('${jsArg(e.id)}')" ondblclick="event.stopPropagation(); startInlineEdit('${jsArg(e.id)}')" title="Tap to expand · Double-tap to edit" class="flex items-center gap-1.5 min-w-0 flex-1 leading-5 cursor-pointer">
+                  ? `<div class="note-rich text-sm leading-5 whitespace-pre-wrap break-words flex-1">${renderTextWithHashtags(e.text, true)}</div>`
+                  : `<div onclick="event.stopPropagation(); rowTap(event, '${jsArg(e.id)}')" title="Tap to expand · Double-tap to edit" class="flex items-center gap-1.5 min-w-0 flex-1 leading-5 cursor-pointer">
                        <span class="${isRowExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'} text-sm">${renderTextWithHashtags(e.text, isRowExpanded)}</span>
-                       ${photoPill}
+                       ${isRowExpanded && e.photo ? '' : photoPill}
                      </div>`
               }
               <div class="flex items-center gap-0.5 shrink-0 h-5">
@@ -228,7 +267,8 @@
               </div>
             ` : ''}
 
-            ${isNote && isExpanded && e.photo ? `<img src="${e.photo}" onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" alt="Attachment" class="mt-2 max-h-28 rounded-md border border-[var(--card-border)] object-cover cursor-zoom-in" />` : ''}
+            ${!isNote && isRowExpanded && e.photo ? `<button type="button" onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" class="block mt-2 w-full cursor-zoom-in" aria-label="View photo full screen"><img src="${getEntryPhotoSrc(e)}" alt="Attached photo" class="w-full max-h-72 rounded-lg border border-[var(--card-border)] object-cover" /></button>` : ''}
+            ${isNote && isExpanded && e.photo ? `<img src="${getEntryPhotoSrc(e)}" onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" alt="Attachment" class="mt-2 max-h-28 rounded-md border border-[var(--card-border)] object-cover cursor-zoom-in" />` : ''}
 
           </div>
         </div>

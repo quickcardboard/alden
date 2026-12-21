@@ -379,3 +379,25 @@
     .ql-when-row { display: flex; align-items: center; gap: 8px; }
     .ql-when-row-label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); min-width: 2.6rem; }
     .ql-when-grow { flex: 1; }
+
+    /* --- Search field (Timeline, To-Do): same height as the other controls --- */
+    .ql-search-input {
+      width: 100%; height: 2.5rem; padding: 0 2.5rem 0 2.35rem; border-radius: 999px;
+      background: var(--card); border: 1px solid var(--card-border); color: var(--foreground);
+      font-size: 14px; outline: none; -webkit-appearance: none; appearance: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .ql-search-input::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+    .ql-search-input::placeholder { color: var(--placeholder, var(--muted-foreground)); }
+    .ql-search-input:focus { border-color: var(--ql-accent); box-shadow: 0 0 0 3px var(--ql-accent-soft); }
+    .ql-search-icon {
+      position: absolute; left: .8rem; top: 50%; transform: translateY(-50%);
+      width: 1rem; height: 1rem; color: var(--muted-foreground); pointer-events: none;
+    }
+    .ql-search-clear {
+      position: absolute; right: .3rem; top: 50%; transform: translateY(-50%);
+      width: 2rem; height: 2rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px; color: var(--muted-foreground);
+    }
+    .ql-search-clear.hidden { display: none; }
+    .ql-search-clear:active { background: var(--ql-accent-soft); }

@@ -1,18 +1,37 @@
     // --- INLINE ENTRY EDITING (Uses the exact same composer box as + New, inline inside the row!) ---
+    // Keyboard height: from the visual viewport, or (Android, keyboard drawn
+    // over a WebView that isn't resized) from --alden-kb-bottom set natively.
+    function keyboardHeight() {
+      const vv = window.visualViewport;
+      const fromVv = vv ? Math.max(0, window.innerHeight - vv.height) : 0;
+      let fromNative = 0;
+      try { fromNative = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--alden-kb-bottom')) || 0; } catch (e) {}
+      return Math.max(fromVv > 80 ? fromVv : 0, fromNative > 80 ? fromNative : 0);
+    }
+
     function ensureEditBoxVisible(el) {
-      const kbdH = (window.visualViewport)
-        ? Math.max(0, window.innerHeight - window.visualViewport.height)
-        : 0;
+      const kbdH = keyboardHeight();
       const overlay = document.getElementById('capture-overlay');
       if (overlay && overlay.classList.contains('is-open')) {
-        overlay.style.paddingBottom = kbdH > 80 ? `${kbdH + 16}px` : '';
+        overlay.style.paddingBottom = kbdH ? `${kbdH + 16}px` : '';
       }
       document.querySelectorAll('.is-editing-pad').forEach(box => {
-        box.style.paddingBottom = kbdH > 80 ? `${kbdH + 64}px` : '';
+        box.style.paddingBottom = kbdH ? `${kbdH + 64}px` : '';
       });
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      if (!el || typeof el.getBoundingClientRect !== 'function') return;
+      // Keep the whole editor (text and its Save/Cancel row) above the keyboard.
+      const box = (el.closest && el.closest('[data-rowedit-box], #overlay-sheet, #app-inline-composer')) || el;
+      const r = box.getBoundingClientRect();
+      const vv = window.visualViewport;
+      const viewTop = vv ? vv.offsetTop : 0;
+      const viewBottom = (vv && (window.innerHeight - vv.height) > 80 ? viewTop + vv.height : window.innerHeight - kbdH) - 12;
+      const scroller = box.closest && box.closest('.feed-scroll, #todo-scroll-container, #capture-overlay');
+      let delta = 0;
+      if (r.bottom > viewBottom) delta = r.bottom - viewBottom;
+      if (r.top - delta < viewTop + 8) delta = r.top - viewTop - 8; // tall box: keep its top in view
+      if (!delta) return;
+      if (scroller && typeof scroller.scrollBy === 'function') scroller.scrollBy({ top: delta, behavior: 'smooth' });
+      else if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function autoGrowTextarea(el) {

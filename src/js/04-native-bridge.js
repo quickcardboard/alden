@@ -256,6 +256,8 @@
       const action = detail.action;
       if (isNativeApp()) {
         db = loadDB();
+        applyPhotoCache();
+        idbHydratePhotos();
       }
       if (detail.overlayOnly) {
         state.isOverlayOnly = true;

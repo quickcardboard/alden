@@ -16,7 +16,7 @@
       let src = null;
       if (mode === 'entry') {
         const item = db.entries.find(e => e.id === target);
-        if (item) src = item.photo;
+        if (item) src = getEntryPhotoSrc(item);
       } else if (target === 'notesfs') {
         src = state.notesFsPhoto;
       } else if (state.composers[target]) {

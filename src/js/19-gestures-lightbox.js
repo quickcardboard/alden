@@ -2,9 +2,15 @@
     function openPhotoLightbox(id) {
       const item = db.entries.find(e => e.id === id);
       if (!item || !item.photo) return;
+      const src = getEntryPhotoSrc(item);
+      if (!src) {
+        // Not loaded yet (stored in IndexedDB): load, then open.
+        idbHydratePhotos().then(() => { if (getEntryPhotoSrc(item)) openPhotoLightbox(id); else showToast('Photo not found'); });
+        return;
+      }
       state.lightboxEntryId = id;
-      document.getElementById('lightbox-caption').textContent = item.text;
-      document.getElementById('lightbox-img').src = item.photo;
+      document.getElementById('lightbox-caption').textContent = (item.text || '').split('\n')[0];
+      document.getElementById('lightbox-img').src = src;
       document.getElementById('photo-lightbox').classList.remove('hidden');
     }
 

@@ -11,6 +11,11 @@
 
     function syncSheetViewport() {
       const vv = window.visualViewport;
+      // If the visual viewport already ends at the keyboard, the native
+      // keyboard height must not be added again (that left a tall empty band
+      // above the keyboard in the notes editor).
+      const vvKeyboard = !!vv && (window.innerHeight - vv.height) > 80;
+      document.documentElement.classList.toggle('ql-vv-keyboard', vvKeyboard);
       let anyOpen = false;
       KEYBOARD_SHEETS.forEach(id => {
         const el = document.getElementById(id);
