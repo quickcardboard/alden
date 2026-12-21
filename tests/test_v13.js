@@ -1135,7 +1135,7 @@ test('v15: clearArchivedTodos only hides visually from To-Do archive (never dele
   assert.strictEqual(run('db.entries.length'), totalBefore, 'clearArchivedTodos must NOT delete entries from db.entries');
   assert.strictEqual(run("db.entries.filter(e => e.type === 'log').length"), logsBefore, 'clearArchivedTodos must NOT touch log entries');
   assert.strictEqual(String(getEl('archive-count').textContent), '0', 'visible archive count must be 0 after clearing');
-  assert.ok(getEl('app-todo-archived').innerHTML.includes('Empty.'), 'visible archive list should show Empty.');
+  assert.ok(getEl('app-todo-archived').innerHTML.includes('No archived to-dos yet.'), 'visible archive list should show empty state');
   // Restoring clears hiddenFromTodoArchive flag too
   const oneArch = run("db.entries.find(e => e.type === 'todo' && e.archived)");
   run('restoreTodo(' + JSON.stringify(oneArch.id) + ')');
@@ -1702,7 +1702,7 @@ test('v17.3: overlayOnly launch opens #capture-overlay and closeOverlay finishes
     }
   };
   try {
-    run("db = defaultData(); handleWidgetLaunchAction({ action: 'capture', mode: 'todo', overlayOnly: true });");
+    run("db = defaultData(); state._lastLaunchSig = null; handleWidgetLaunchAction({ action: 'capture', mode: 'todo', overlayOnly: true });");
     assert.strictEqual(run('state.isOverlayOnly'), true);
     assert.ok(document.body.classList.contains('is-overlay-only'), 'body should have is-overlay-only class');
     assert.ok(getEl('capture-overlay').classList.contains('is-open'), '#capture-overlay should open');
@@ -2086,6 +2086,79 @@ test('v17.8: future rows show time only (no duplicate date) and recurring rows u
   run("peekRepeatSchedule('rec_min_1');");
   const toastText = getEl('toast-msg').textContent;
   assert.ok(toastText.startsWith('↻') && toastText.includes('Mon, Tue') && toastText.includes('13 left'), 'unexpected repeat peek toast: ' + toastText);
+});
+
+// ---------- M. v17.9 Full Audit Fixes & UX Polish Tests ----------
+test('v17.9: native Android audit fixes (RRULE DURATION, SAF restore write flag, futureCount decrement, overdue bg, Back, BiometricPrompt, notifications)', () => {
+  const root = path.join(__dirname, '..');
+  const cal = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenCalendarPlugin.java'), 'utf8');
+  assert.ok(cal.includes('CalendarContract.Events.DURATION') && cal.includes('values.putNull(CalendarContract.Events.DTEND)'), 'RRULE must use DURATION instead of DTEND');
+
+  const st = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenStoragePlugin.java'), 'utf8');
+  assert.ok(st.includes('buildFolderPickerIntent(true), "handleReadBackupFolderResult"'), 'Restore picker must request write flag');
+  assert.ok(st.includes('FLAG_GRANT_WRITE_URI_PERMISSION) != 0'), 'Restore must only persist URI when write permission granted');
+  assert.ok(st.includes('alden-export'), 'Restore must also match exported JSON backups');
+  assert.ok(st.includes('written <= 0'), 'Backup must reject when 0 files were written');
+
+  const wa = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/WidgetActionActivity.java'), 'utf8');
+  assert.ok(wa.includes('removedFuture') && wa.includes('KEY_FUTURE_COUNT'), 'WidgetActionActivity must decrement futureCount when toggling a future todo');
+
+  const itemXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget_item.xml'), 'utf8');
+  assert.ok(itemXml.includes('android:layout_width="wrap_content"') && itemXml.includes('android:minWidth="46dp"'), 'widget_item_time must auto-grow for 12h lg/xl text');
+
+  assert.ok(fs.existsSync(path.join(root, 'android/app/src/main/res/drawable/alden_widget_overdue_bg.xml')), 'missing overdue widget row drawable');
+  const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
+  assert.ok(svc.includes('alden_widget_overdue_bg'), 'AldenWidgetService must tint overdue rows');
+
+  const main = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/MainActivity.java'), 'utf8');
+  assert.ok(main.includes('OnBackPressedCallback') && main.includes('alden-app-back'), 'MainActivity must dispatch hardware Back button to WebView');
+
+  const plugin = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
+  assert.ok(plugin.includes('public void minimizeApp('), 'missing minimizeApp');
+  assert.ok(plugin.includes('public void authenticateBiometric(') && plugin.includes('BiometricPrompt'), 'missing native BiometricPrompt');
+  assert.ok(plugin.includes('public void scheduleNotifications(') && plugin.includes('AlarmManager'), 'missing AlarmManager scheduling');
+
+  assert.ok(fs.existsSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenNotificationReceiver.java')), 'missing AldenNotificationReceiver');
+  const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.ok(manifest.includes('AldenNotificationReceiver') && manifest.includes('POST_NOTIFICATIONS') && manifest.includes('USE_BIOMETRIC'), 'manifest missing notification/biometric entries');
+});
+
+test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circles, tap-to-expand, warmer empty states, brand/search preserved)', () => {
+  // Explicitly preserve Alden brand bar and Today/Search bar
+  assert.ok(html.includes('id="ql-top-bar"'), 'Alden brand bar must be preserved');
+  assert.ok(html.includes('id="timeline-search"') && html.includes('id="scroll-today-pill"'), 'Today/Search bar must be preserved');
+
+  // IndexedDB helpers + quota protection + notification scheduling
+  for (const fn of ['openPhotoIDB', 'idbPutPhoto', 'idbHydratePhotos', 'getEntryPhotoSrc', 'syncNativeNotifications', 'handleNativeAppBack', 'toggleRowExpand']) {
+    assert.strictEqual(run(`typeof ${fn}`), 'function', `missing function ${fn}`);
+  }
+  assert.ok(html.includes('Storage almost full'), 'saveDB must warn on localStorage quota error');
+
+  // Larger invisible touch target around check circle
+  run('db = defaultData();');
+  const todo = run("db.entries.find(e => e.type === 'todo')");
+  const iconHtml = run('renderNodeIcon(' + JSON.stringify(todo) + ', false)');
+  assert.ok(iconHtml.includes('w-7 h-7') && iconHtml.includes('check-box'), 'todo circle should have larger invisible touch target');
+
+  // Single-tap expand for non-note rows
+  const log = run("db.entries.find(e => e.type === 'log')");
+  const collapsed = run('renderRailRow(' + JSON.stringify(log) + ', 0, 1, { isFuture: false })');
+  assert.ok(collapsed.includes(`toggleRowExpand('${log.id}')`) && collapsed.includes('truncate'), 'collapsed log row should support tap-to-expand');
+  run(`state.expandedRows = {}; toggleRowExpand(${JSON.stringify(log.id)});`);
+  const expanded = run('renderRailRow(' + JSON.stringify(log) + ', 0, 1, { isFuture: false })');
+  assert.ok(expanded.includes('whitespace-pre-wrap break-words'), 'expanded log row should wrap full text');
+
+  // Cold-start launch deduplication
+  run("state._lastLaunchSig = null; handleWidgetLaunchAction({ action: 'capture', mode: 'log', overlayOnly: true });");
+  assert.ok(getEl('capture-overlay').classList.contains('is-open'));
+  run("document.getElementById('capture-overlay').classList.remove('is-open'); handleWidgetLaunchAction({ action: 'capture', mode: 'log', overlayOnly: true });");
+  assert.ok(!getEl('capture-overlay').classList.contains('is-open'), 'duplicate launch within 1200ms should be ignored');
+  run("state.isOverlayOnly = false; document.body.classList.remove('is-overlay-only'); state._lastLaunchSig = null;");
+
+  // Warmer empty states
+  assert.ok(html.includes('Your timeline is clear — tap + New to capture.'));
+  assert.ok(html.includes('No active to-dos — tap + New to add one.'));
+  assert.ok(html.includes('No archived to-dos yet.'));
 });
 
 async function runAsyncV177Tests() {

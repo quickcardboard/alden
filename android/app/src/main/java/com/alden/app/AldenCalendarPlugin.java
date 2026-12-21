@@ -279,12 +279,18 @@ public class AldenCalendarPlugin extends Plugin {
         values.put(CalendarContract.Events.TITLE, title);
         values.put(CalendarContract.Events.DESCRIPTION, description);
         values.put(CalendarContract.Events.DTSTART, startMs);
-        values.put(CalendarContract.Events.DTEND, endMs);
         values.put(CalendarContract.Events.ALL_DAY, allDay ? 1 : 0);
         values.put(CalendarContract.Events.EVENT_TIMEZONE, allDay ? "UTC" : TimeZone.getDefault().getID());
         if (rrule != null && !rrule.isEmpty()) {
+            String duration = allDay
+                    ? "P1D"
+                    : "PT" + Math.max(15L, (endMs - startMs) / 60000L) + "M";
+            values.put(CalendarContract.Events.DURATION, duration);
+            values.putNull(CalendarContract.Events.DTEND);
             values.put(CalendarContract.Events.RRULE, rrule);
         } else {
+            values.put(CalendarContract.Events.DTEND, endMs);
+            values.putNull(CalendarContract.Events.DURATION);
             values.putNull(CalendarContract.Events.RRULE);
         }
 

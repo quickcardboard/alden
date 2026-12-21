@@ -279,6 +279,10 @@ public class AldenStoragePlugin extends Plugin {
         Uri treeUri = result.getData().getData();
         try {
             int written = writeAllFilesToTree(ctx, treeUri, filesJson);
+            if (written <= 0) {
+                call.reject("No backup files were written — check folder permissions");
+                return;
+            }
             JSObject ret = new JSObject();
             ret.put("written", written);
             ret.put("folderName", getFolderDisplayName(ctx, treeUri));
@@ -294,6 +298,15 @@ public class AldenStoragePlugin extends Plugin {
         String jsonText = "";
         Uri jsonUri = children.get("_alden_backup.json");
         if (jsonUri == null) jsonUri = children.get("_quicklog_backup.json");
+        if (jsonUri == null) {
+            for (Map.Entry<String, Uri> entry : children.entrySet()) {
+                String lower = entry.getKey() != null ? entry.getKey().toLowerCase() : "";
+                if (lower.endsWith(".json") && (lower.startsWith("_alden_backup") || lower.startsWith("alden-export"))) {
+                    jsonUri = entry.getValue();
+                    break;
+                }
+            }
+        }
         if (jsonUri != null) {
             jsonText = readTextFromUri(cr, jsonUri);
         }
@@ -321,7 +334,7 @@ public class AldenStoragePlugin extends Plugin {
         Uri treeUri = forcePick ? null : getPersistedTreeUri(ctx);
         if (treeUri == null) {
             try {
-                startActivityForResult(call, buildFolderPickerIntent(false), "handleReadBackupFolderResult");
+                startActivityForResult(call, buildFolderPickerIntent(true), "handleReadBackupFolderResult");
             } catch (Exception e) {
                 call.reject("Could not open folder picker: " + e.getMessage());
             }
@@ -342,8 +355,12 @@ public class AldenStoragePlugin extends Plugin {
             return;
         }
         Context ctx = getContext();
-        persistTreePermission(ctx, result.getData());
-        Uri treeUri = result.getData().getData();
+        Intent data = result.getData();
+        // Only persist the folder URI if write permission is granted so Restore never downgrades Backup's writable folder
+        if ((data.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0) {
+            persistTreePermission(ctx, data);
+        }
+        Uri treeUri = data.getData();
         call.resolve(readBackupFromTree(ctx, treeUri));
     }
 

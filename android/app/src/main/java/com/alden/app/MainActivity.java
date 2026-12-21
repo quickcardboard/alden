@@ -2,6 +2,9 @@ package com.alden.app;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.webkit.WebView;
+
+import androidx.activity.OnBackPressedCallback;
 
 import com.getcapacitor.BridgeActivity;
 
@@ -16,6 +19,20 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(AldenStoragePlugin.class);
         super.onCreate(savedInstanceState);
         captureWidgetIntent(getIntent(), false);
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    WebView wv = getBridge().getWebView();
+                    wv.post(() -> wv.evaluateJavascript(
+                            "window.dispatchEvent(new CustomEvent('alden-app-back'));",
+                            null));
+                } else {
+                    moveTaskToBack(true);
+                }
+            }
+        });
     }
 
     @Override

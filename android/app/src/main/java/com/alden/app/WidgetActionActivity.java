@@ -65,6 +65,7 @@ public class WidgetActionActivity extends Activity {
             JSONArray arr = new JSONArray(rawEntries);
             JSONArray updated = new JSONArray();
             boolean changed = false;
+            boolean removedFuture = false;
 
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject obj = arr.optJSONObject(i);
@@ -73,6 +74,9 @@ public class WidgetActionActivity extends Activity {
                     boolean nextArchived = !obj.optBoolean("archived", false);
                     obj.put("archived", nextArchived);
                     changed = true;
+                    if (nextArchived && obj.optBoolean("isFuture", false)) {
+                        removedFuture = true;
+                    }
                     // Remove newly archived todo from active widget list immediately
                     if (!nextArchived) {
                         updated.put(obj);
@@ -111,6 +115,10 @@ public class WidgetActionActivity extends Activity {
             SharedPreferences.Editor ed = prefs.edit();
             if (changed) {
                 ed.putString(AldenWidgetProvider.KEY_ENTRIES, cleaned.toString());
+            }
+            if (removedFuture) {
+                int fc = Math.max(0, prefs.getInt(AldenWidgetProvider.KEY_FUTURE_COUNT, 0) - 1);
+                ed.putInt(AldenWidgetProvider.KEY_FUTURE_COUNT, fc);
             }
             ed.putString(AldenWidgetProvider.KEY_PENDING_TOGGLES, toggles.toString());
             ed.apply();

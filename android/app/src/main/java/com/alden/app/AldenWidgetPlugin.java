@@ -1,14 +1,20 @@
 package com.alden.app;
 
 import android.app.Activity;
+import android.app.AlarmManager;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
 import android.util.Base64;
@@ -25,6 +31,9 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.InputStream;
@@ -38,6 +47,9 @@ public class AldenWidgetPlugin extends Plugin {
     private static volatile String pendingEntryId = "";
     private static volatile String pendingTranscript = "";
     private static volatile boolean pendingOverlayOnly = false;
+
+    private static final String NOTIF_PREFS = "alden_notif_prefs";
+    private static final String KEY_SCHEDULED_CODES = "scheduled_codes";
 
     private String pendingPhotoPath = null;
 
@@ -128,6 +140,142 @@ public class AldenWidgetPlugin extends Plugin {
             });
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void minimizeApp(PluginCall call) {
+        Activity act = getActivity();
+        if (act != null) {
+            act.runOnUiThread(() -> act.moveTaskToBack(true));
+        }
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void authenticateBiometric(PluginCall call) {
+        Activity act = getActivity();
+        if (act == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            JSObject ret = new JSObject();
+            ret.put("authenticated", false);
+            ret.put("error", "unavailable");
+            call.resolve(ret);
+            return;
+        }
+        String title = call.getString("title", "Unlock Alden");
+        String subtitle = call.getString("subtitle", "Verify your identity to continue");
+        act.runOnUiThread(() -> {
+            try {
+                BiometricPrompt.Builder builder = new BiometricPrompt.Builder(act)
+                        .setTitle(title)
+                        .setSubtitle(subtitle);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    builder.setAllowedAuthenticators(
+                            BiometricManager.Authenticators.BIOMETRIC_STRONG
+                                    | BiometricManager.Authenticators.DEVICE_CREDENTIAL);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    builder.setDeviceCredentialAllowed(true);
+                } else {
+                    builder.setNegativeButton("Cancel", act.getMainExecutor(), (d, w) -> {
+                        JSObject ret = new JSObject();
+                        ret.put("authenticated", false);
+                        ret.put("cancelled", true);
+                        call.resolve(ret);
+                    });
+                }
+                BiometricPrompt prompt = builder.build();
+                prompt.authenticate(
+                        new CancellationSignal(),
+                        act.getMainExecutor(),
+                        new BiometricPrompt.AuthenticationCallback() {
+                            @Override
+                            public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                                JSObject ret = new JSObject();
+                                ret.put("authenticated", true);
+                                call.resolve(ret);
+                            }
+
+                            @Override
+                            public void onAuthenticationError(int errorCode, CharSequence errString) {
+                                JSObject ret = new JSObject();
+                                ret.put("authenticated", false);
+                                ret.put("error", errString != null ? errString.toString() : "error");
+                                call.resolve(ret);
+                            }
+
+                            @Override
+                            public void onAuthenticationFailed() {
+                                // Prompt stays visible for retry
+                            }
+                        });
+            } catch (Exception e) {
+                JSObject ret = new JSObject();
+                ret.put("authenticated", false);
+                ret.put("error", e.getMessage());
+                call.resolve(ret);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void scheduleNotifications(PluginCall call) {
+        Context ctx = getContext();
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) {
+            call.resolve();
+            return;
+        }
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        SharedPreferences prefs = ctx.getSharedPreferences(NOTIF_PREFS, Context.MODE_PRIVATE);
+        try {
+            // Cancel previously scheduled alarms
+            JSONArray oldCodes = new JSONArray(prefs.getString(KEY_SCHEDULED_CODES, "[]"));
+            for (int i = 0; i < oldCodes.length(); i++) {
+                int code = oldCodes.optInt(i, -1);
+                if (code < 0) continue;
+                Intent cancelIntent = new Intent(ctx, AldenNotificationReceiver.class);
+                PendingIntent cancelPi = PendingIntent.getBroadcast(ctx, code, cancelIntent, piFlags);
+                am.cancel(cancelPi);
+            }
+
+            String raw = call.getString("items", "[]");
+            JSONArray items = new JSONArray(raw);
+            JSONArray newCodes = new JSONArray();
+            long nowMs = System.currentTimeMillis();
+            int scheduled = 0;
+
+            for (int i = 0; i < items.length() && scheduled < 50; i++) {
+                JSONObject obj = items.optJSONObject(i);
+                if (obj == null) continue;
+                long triggerMs = obj.optLong("triggerMs", 0L);
+                if (triggerMs <= nowMs + 5000L) continue;
+                String idStr = obj.optString("id", String.valueOf(i));
+                int code = Math.abs(idStr.hashCode() % 1000000) + 2000;
+                Intent ni = new Intent(ctx, AldenNotificationReceiver.class);
+                ni.putExtra(AldenNotificationReceiver.EXTRA_ID, code);
+                ni.putExtra(AldenNotificationReceiver.EXTRA_TITLE, obj.optString("title", "Alden Reminder"));
+                ni.putExtra(AldenNotificationReceiver.EXTRA_BODY, obj.optString("body", ""));
+                PendingIntent pi = PendingIntent.getBroadcast(ctx, code, ni, piFlags);
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+                    } else {
+                        am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi);
+                    }
+                    newCodes.put(code);
+                    scheduled++;
+                } catch (SecurityException ignored) {
+                }
+            }
+            prefs.edit().putString(KEY_SCHEDULED_CODES, newCodes.toString()).apply();
+            JSObject ret = new JSObject();
+            ret.put("scheduled", scheduled);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.resolve();
+        }
     }
 
     @PluginMethod

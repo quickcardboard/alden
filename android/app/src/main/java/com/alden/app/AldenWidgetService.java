@@ -150,6 +150,7 @@ public class AldenWidgetService extends RemoteViewsService {
                     R.id.widget_item_time,
                     isOverdue ? overdueColor : (isFuture ? parsedColor : ContextCompat.getColor(context, R.color.widget_muted)));
             rv.setTextViewTextSize(R.id.widget_item_time, TypedValue.COMPLEX_UNIT_SP, timeSp());
+            rv.setInt(R.id.widget_item_root, "setBackgroundResource", isOverdue ? R.drawable.alden_widget_overdue_bg : 0);
             rv.setViewVisibility(R.id.widget_item_photo, hasPhoto ? View.VISIBLE : View.GONE);
 
             Intent editFillIn = new Intent();
