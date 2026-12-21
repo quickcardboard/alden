@@ -46,7 +46,7 @@
 
         <activity
             android:name=".WidgetActionActivity"
-            android:theme="@style/AppTheme.TransparentOverlay"
+            android:theme="@android:style/Theme.NoDisplay"
             android:taskAffinity="com.alden.app.widgetaction"
             android:noHistory="true"
             android:excludeFromRecents="true"

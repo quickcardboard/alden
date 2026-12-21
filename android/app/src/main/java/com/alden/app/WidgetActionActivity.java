@@ -11,8 +11,6 @@ import org.json.JSONObject;
 
 public class WidgetActionActivity extends Activity {
 
-    private static final long DOUBLE_TAP_WINDOW_MS = 750L;
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -35,29 +33,17 @@ public class WidgetActionActivity extends Activity {
         }
 
         if ("edit".equals(action)) {
-            long now = System.currentTimeMillis();
-            String lastId = prefs.getString(AldenWidgetProvider.KEY_LAST_TAP_ID, "");
-            long lastTime = prefs.getLong(AldenWidgetProvider.KEY_LAST_TAP_TIME, 0L);
-
-            if (entryId.equals(lastId) && (now - lastTime) <= DOUBLE_TAP_WINDOW_MS) {
-                prefs.edit()
-                        .remove(AldenWidgetProvider.KEY_LAST_TAP_ID)
-                        .remove(AldenWidgetProvider.KEY_LAST_TAP_TIME)
-                        .apply();
-                Intent qc = new Intent(this, QuickCaptureActivity.class);
-                qc.setAction("com.alden.app.WIDGET_EDIT");
-                qc.setData(android.net.Uri.parse("alden://widget/edit/" + android.net.Uri.encode(entryId)));
-                qc.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                qc.putExtra("alden_action", "edit");
-                qc.putExtra("alden_entry_id", entryId);
-                startActivity(qc);
-                overridePendingTransition(0, 0);
-            } else {
-                prefs.edit()
-                        .putString(AldenWidgetProvider.KEY_LAST_TAP_ID, entryId)
-                        .putLong(AldenWidgetProvider.KEY_LAST_TAP_TIME, now)
-                        .apply();
-            }
+            // One tap on a row opens it in the composer. (Widgets have no real
+            // double-tap: the first tap launches this activity, which covered
+            // the screen and swallowed the second tap.)
+            Intent qc = new Intent(this, QuickCaptureActivity.class);
+            qc.setAction("com.alden.app.WIDGET_EDIT");
+            qc.setData(android.net.Uri.parse("alden://widget/edit/" + android.net.Uri.encode(entryId)));
+            qc.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            qc.putExtra("alden_action", "edit");
+            qc.putExtra("alden_entry_id", entryId);
+            startActivity(qc);
+            overridePendingTransition(0, 0);
         }
     }
 

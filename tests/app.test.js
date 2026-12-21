@@ -768,7 +768,7 @@ test('v13.1: restore backup UI, markdown round-trip, and JSON restore', () => {
   assert.strictEqual(run('applyRestoredBackupData({ entries: [] })'), false, 'empty backup should return false');
 });
 
-test('v13: double-tap widget row opens overlay edit & saves in place without duplicating', () => {
+test('v13: tapping a widget row opens overlay edit & saves in place without duplicating', () => {
   run("db = defaultData(); db.settings.widgetRows = 3; state.activeWidgetTab = 'auto'; renderWidgetTimeline();");
   const wHtml = getEl('widget-timeline-list').innerHTML;
   assert.ok(wHtml.includes('openOverlayForEdit('), 'widget rows should wire double-tap openOverlayForEdit');
@@ -1854,7 +1854,9 @@ test('v17.6: native WidgetActionActivity, AldenCalendarPlugin, round glyphs, fon
   const root = path.join(__dirname, '..');
   const wa = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/WidgetActionActivity.java'), 'utf8');
   assert.ok(wa.includes('toggle_todo') && wa.includes('KEY_PENDING_TOGGLES'), 'WidgetActionActivity must handle toggle_todo');
-  assert.ok(wa.includes('DOUBLE_TAP_WINDOW_MS') && wa.includes('KEY_LAST_TAP_ID'), 'WidgetActionActivity must gate edit on double-tap');
+  assert.ok(!wa.includes('DOUBLE_TAP_WINDOW_MS'), 'widget rows open edit on a single tap (no double-tap timing)');
+  const manifestXml = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.ok(/WidgetActionActivity"\s+android:theme="@android:style\/Theme.NoDisplay"/.test(manifestXml), 'widget trampoline must be invisible (Theme.NoDisplay)');
 
   const cal = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenCalendarPlugin.java'), 'utf8');
   assert.ok(cal.includes('CalendarContract.Events') && cal.includes('upsertEvent') && cal.includes('deleteEvent') && cal.includes('openEvent'), 'AldenCalendarPlugin must implement CalendarContract sync');
@@ -2115,7 +2117,7 @@ test('v17.11: Full-width layout, search clear X, safe-area Notes bar, bigger hea
   const providerJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java'), 'utf8');
   assert.ok(providerJava.includes('intent.setAction("com.alden.app.WIDGET_"') && providerJava.includes('alden://widget/'), 'widget PendingIntents must have unique action & data URI');
   const actionJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/WidgetActionActivity.java'), 'utf8');
-  assert.ok(actionJava.includes('DOUBLE_TAP_WINDOW_MS = 750L') && actionJava.includes('com.alden.app.WIDGET_EDIT'), 'WidgetActionActivity should use 750ms window & unique edit action');
+  assert.ok(actionJava.includes('com.alden.app.WIDGET_EDIT'), 'WidgetActionActivity should use a unique edit action');
   const qcJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/QuickCaptureActivity.java'), 'utf8');
   assert.ok(qcJava.includes('voice_wait') && qcJava.includes('photo_wait') && qcJava.includes('photoLauncher') && qcJava.includes('photo_result'), 'QuickCaptureActivity must handle wait states & direct photo chooser');
   const pluginJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');

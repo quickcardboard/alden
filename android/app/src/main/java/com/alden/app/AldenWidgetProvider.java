@@ -23,8 +23,6 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_ACCENT = "widget_accent";
     public static final String KEY_FONT_SCALE = "widget_font_scale";
     public static final String KEY_PENDING_TOGGLES = "pending_toggles";
-    public static final String KEY_LAST_TAP_ID = "last_tap_id";
-    public static final String KEY_LAST_TAP_TIME = "last_tap_time";
     public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
     public static final String ACTION_NOOP = "com.alden.app.ACTION_NOOP";
 
@@ -193,7 +191,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setRemoteAdapter(R.id.widget_list, svcIntent);
         views.setEmptyView(R.id.widget_list, R.id.widget_empty);
 
-        // Route list item taps through WidgetActionActivity (single-tap checkbox toggle, double-tap edit)
+        // Route list item taps through WidgetActionActivity (tap the circle = complete, tap the row = edit)
         Intent templateIntent = new Intent(context, WidgetActionActivity.class);
         templateIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int tplFlags = PendingIntent.FLAG_UPDATE_CURRENT;

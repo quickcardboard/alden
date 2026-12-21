@@ -125,7 +125,7 @@
               ${connectBottom ? `<span class="absolute top-1/2 bottom-[-6px] left-1/2 -translate-x-1/2" style="${railBotStyle}"></span>` : ''}
               <div class="relative z-10 flex items-center justify-center">${renderNodeIcon(e, isFuture)}</div>
             </div>
-            <div ondblclick="event.stopPropagation(); openOverlayForEdit('${jsArg(e.id)}')" title="Double-tap to edit in overlay" class="flex items-center gap-1 min-w-0 cursor-pointer">
+            <div onclick="event.stopPropagation(); openOverlayForEdit('${jsArg(e.id)}')" title="Tap to edit" class="flex items-center gap-1 min-w-0 cursor-pointer">
               <span class="truncate leading-5 ${e.type === 'notes' ? 'italic opacity-90' : ''}">${escapeHTML(firstLine)}</span>
               ${e.photo ? `<button onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" class="tap-feel shrink-0 p-0.5 rounded hover:bg-[var(--ql-accent-soft)] transition" style="color: var(--ql-accent);" title="View photo">${PHOTO_ICON_SVG}</button>` : ''}
             </div>
