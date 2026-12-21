@@ -9,6 +9,7 @@
       setMobilePane('home');
       document.getElementById('capture-overlay').classList.add('is-open');
       updateComposerLive('overlay');
+      rememberEditorStart('overlay');
       setTimeout(() => {
         const inp = document.getElementById('overlay-input');
         if (inp) {
@@ -58,6 +59,7 @@
       setMobilePane('home');
       document.getElementById('capture-overlay').classList.add('is-open');
       updateComposerLive('overlay');
+      rememberEditorStart('overlay');
       setTimeout(() => {
         if (!inp) return;
         inp.focus();
@@ -77,7 +79,7 @@
 
     function closeOverlayFromBackdrop() {
       if (Date.now() < (state._ignoreOverlayBackdropUntil || 0)) return;
-      closeOverlay();
+      leaveEditor('overlay');
     }
 
     function closeOverlay() {
@@ -105,6 +107,7 @@
         const newBtn = document.getElementById('app-new-btn');
         if (newBtn) newBtn.classList.add('hidden');
         updateComposerLive('inline');
+        rememberEditorStart('inline');
         setTimeout(() => document.getElementById('inline-input').focus(), 100);
       }
     }
@@ -432,5 +435,56 @@
       } else {
         showToast(`Saved to ${MODE_LABELS[entry.type]}`);
       }
+    }
+
+    // --- LEAVING AN EDITOR: Back and tapping outside SAVE; only Cancel discards ---
+    // Each editor remembers what it looked like when it opened. Leaving it:
+    //   - new entry with text or a photo  -> save
+    //   - existing entry that was changed -> save
+    //   - nothing to save                 -> just close
+    // (DEVELOPMENT.md, rule 6.)
+    const EDITOR_INPUTS = { overlay: 'overlay-input', inline: 'inline-input', rowedit: 'rowedit-input', notesfs: 'notes-fs-textarea' };
+
+    function editorFingerprint(scope, textOverride) {
+      const el = document.getElementById(EDITOR_INPUTS[scope]);
+      const text = textOverride !== undefined ? textOverride : (el ? el.value : '');
+      const extra = scope === 'notesfs' ? (state.notesFsPhoto || null) : (state.composers[scope] || null);
+      return JSON.stringify([String(text).trim(), extra]);
+    }
+
+    function rememberEditorStart(scope, textOverride) {
+      if (!state.editorStart) state.editorStart = {};
+      state.editorStart[scope] = editorFingerprint(scope, textOverride);
+    }
+
+    function editorHasContent(scope) {
+      const el = document.getElementById(EDITOR_INPUTS[scope]);
+      const text = el ? el.value.trim() : '';
+      const photo = scope === 'notesfs' ? state.notesFsPhoto : (state.composers[scope] && state.composers[scope].photo);
+      return !!(text || photo);
+    }
+
+    function editorChanged(scope) {
+      return !state.editorStart || state.editorStart[scope] !== editorFingerprint(scope);
+    }
+
+    // Returns true if something was saved.
+    function leaveEditor(scope) {
+      const isEdit = scope === 'rowedit' ? !!state.editingEntryId
+        : scope === 'overlay' ? !!state.overlayEditId
+        : scope === 'notesfs' ? !!state.notesFsEntryId
+        : false;
+      const shouldSave = editorHasContent(scope) && (!isEdit || editorChanged(scope));
+      if (shouldSave) {
+        if (scope === 'rowedit') saveInlineEdit(state.editingEntryId);
+        else if (scope === 'notesfs') saveFullscreenNote();
+        else saveComposerEntry(scope);
+        return true;
+      }
+      if (scope === 'rowedit') cancelInlineEdit();
+      else if (scope === 'notesfs') closeFullscreenNoteEditor();
+      else if (scope === 'overlay') closeOverlay();
+      else closeInlineComposer();
+      return false;
     }
 

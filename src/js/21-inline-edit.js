@@ -128,6 +128,7 @@
       cs.photo = item.photo || null;
       state.composers.rowedit = cs;
       state.editingEntryId = id;
+      rememberEditorStart('rowedit', item.text || '');
 
       const sc = document.getElementById('rail-scroll-container');
       const td = document.getElementById('todo-scroll-container');

@@ -69,6 +69,7 @@
 
       document.getElementById('notes-fullscreen-modal').classList.add('is-open');
       syncSheetViewport();
+      rememberEditorStart('notesfs');
       setTimeout(() => {
         ta.focus();
         if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(ta.value.length, ta.value.length);

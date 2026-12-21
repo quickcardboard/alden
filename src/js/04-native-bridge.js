@@ -177,14 +177,15 @@
         if (typeof closeAllFloatingPopovers === 'function') closeAllFloatingPopovers();
         return;
       }
+      // Back saves what was typed (leaveEditor); only Cancel discards.
       const notesModal = document.getElementById('notes-fullscreen-modal');
       if (notesModal && notesModal.classList.contains('is-open')) {
-        if (typeof closeFullscreenNoteEditor === 'function') closeFullscreenNoteEditor();
+        leaveEditor('notesfs');
         return;
       }
       const ov = document.getElementById('capture-overlay');
       if (ov && ov.classList.contains('is-open')) {
-        if (typeof closeOverlay === 'function') closeOverlay();
+        leaveEditor('overlay');
         return;
       }
       finishNativeOverlayIfNeeded();
@@ -217,18 +218,19 @@
         if (typeof closeAllFloatingPopovers === 'function') closeAllFloatingPopovers();
         return;
       }
+      // Back saves what was typed (leaveEditor); only Cancel discards.
       const notesModal = document.getElementById('notes-fullscreen-modal');
       if (notesModal && notesModal.classList.contains('is-open')) {
-        if (typeof closeFullscreenNoteEditor === 'function') closeFullscreenNoteEditor();
+        leaveEditor('notesfs');
         return;
       }
       if (state.editingEntryId) {
-        if (typeof cancelInlineEdit === 'function') cancelInlineEdit();
+        leaveEditor('rowedit');
         return;
       }
       const inlineBox = document.getElementById('app-inline-composer');
       if (inlineBox && inlineBox.classList.contains('is-open')) {
-        if (typeof closeInlineComposer === 'function') closeInlineComposer();
+        leaveEditor('inline');
         return;
       }
       if (state.appTab === 'export') {
