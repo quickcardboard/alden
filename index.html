@@ -11,6 +11,7 @@
     :root {
       --alden-safe-top: env(safe-area-inset-top, 0px);
       --alden-safe-bottom: env(safe-area-inset-bottom, 0px);
+      --alden-kb-bottom: 0px;
       --ql-accent: #4d7c6f;
       --ql-accent-fg: #ffffff;
       --ql-accent-soft: color-mix(in srgb, var(--ql-accent) 12%, transparent);
@@ -746,7 +747,7 @@
       padding-top: max(12px, var(--alden-safe-top), env(safe-area-inset-top));
     }
     #notes-fs-formatbar {
-      padding-bottom: max(10px, var(--alden-safe-bottom), env(safe-area-inset-bottom));
+      padding-bottom: max(10px, var(--alden-kb-bottom), var(--alden-safe-bottom), env(safe-area-inset-bottom));
     }
     body.is-native-app #ql-root {
       max-width: none;
@@ -804,10 +805,13 @@
     }
     body.is-native-app #app-bottom-bar {
       flex-shrink: 0;
-      padding-bottom: max(12px, var(--alden-safe-bottom), env(safe-area-inset-bottom));
+      padding-bottom: max(12px, var(--alden-kb-bottom), var(--alden-safe-bottom), env(safe-area-inset-bottom));
       background: var(--background);
     }
     body.is-android-preview #exit-android-preview-btn { display: inline-flex !important; }
+    body.is-android-preview:has(#notes-fullscreen-modal.is-open) #exit-android-preview-btn,
+    body.is-android-preview:has(#goto-date-modal.is-open) #exit-android-preview-btn,
+    body.is-android-preview:has(#photo-markup-modal.is-open) #exit-android-preview-btn { display: none !important; }
     @media (max-width: 767px) {
       #ql-root:not(.no-mobile-parity) {
         padding-left: 8px;
@@ -894,7 +898,8 @@
       background: transparent !important;
       backdrop-filter: none !important;
       -webkit-backdrop-filter: none !important;
-      padding-top: max(32px, env(safe-area-inset-top)) !important;
+      padding-top: max(32px, var(--alden-safe-top), env(safe-area-inset-top)) !important;
+      padding-bottom: max(12px, var(--alden-kb-bottom), var(--alden-safe-bottom), env(safe-area-inset-bottom)) !important;
     }
 
     .no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
@@ -926,7 +931,7 @@
         </div>
       </div>
     </div>
-    <button type="button" id="exit-android-preview-btn" onclick="toggleAndroidPreviewMode()" class="hidden fixed top-2 right-2 z-[75] items-center gap-1 px-2.5 py-1 ql-pill-radius text-[11px] font-medium shadow-md border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Exit preview</button>
+    <button type="button" id="exit-android-preview-btn" onclick="toggleAndroidPreviewMode()" title="Exit Android preview" class="hidden fixed bottom-[18px] left-[72px] z-[75] items-center gap-1 px-2 py-1 ql-pill-radius text-[11px] font-medium shadow-md border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Exit preview</button>
 
     <!-- MAIN TWO-COLUMN PLAYGROUND -->
     <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
@@ -1326,19 +1331,20 @@
                 </div>
               </div>
               <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="text-[var(--muted-foreground)] font-medium">Text size</span>
-                  <div id="font-scale-controls" class="inline-flex items-center gap-1">
-                    <button type="button" data-fscale="sm" onclick="setFontScale('sm')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Small</button>
-                    <button type="button" data-fscale="md" onclick="setFontScale('md')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Default</button>
-                    <button type="button" data-fscale="lg" onclick="setFontScale('lg')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Large</button>
-                    <button type="button" data-fscale="xl" onclick="setFontScale('xl')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">XL</button>
+                <div class="space-y-1.5">
+                  <span class="text-[var(--muted-foreground)] font-medium block">Text size</span>
+                  <div id="font-scale-controls" class="grid grid-cols-4 gap-1.5 w-full">
+                    <button type="button" data-fscale="sm" onclick="setFontScale('sm')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Small</button>
+                    <button type="button" data-fscale="md" onclick="setFontScale('md')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Default</button>
+                    <button type="button" data-fscale="lg" onclick="setFontScale('lg')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Large</button>
+                    <button type="button" data-fscale="xl" onclick="setFontScale('xl')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">XL</button>
                   </div>
                 </div>
-                <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2.5">
+                <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2 overflow-hidden">
                   <span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">9:30 AM</span>
                   <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-log);"></span>
-                  <span class="text-sm truncate">Morning coffee and 20-minute walk <span class="hashtag-chip">#health</span></span>
+                  <span class="text-sm min-w-0 flex-1 truncate">Morning coffee</span>
+                  <span class="hashtag-chip shrink-0">#health</span>
                 </div>
               </div>
             </div>
@@ -1359,7 +1365,7 @@
                 <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Timeline &amp; Widget</span>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
-                    <span class="text-[var(--muted-foreground)]">Timeline pinned to-dos</span>
+                    <span class="text-[var(--muted-foreground)]">Timeline pinned <span class="whitespace-nowrap">to-dos</span></span>
                     <div class="inline-flex items-center gap-1 select-none">
                       <button type="button" id="setting-timeline-undated-dec" onclick="stepPinnedTodos('timeline', -1)" aria-label="Decrease timeline pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
                       <span id="setting-timeline-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
@@ -1367,7 +1373,7 @@
                     </div>
                   </div>
                   <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
-                    <span class="text-[var(--muted-foreground)]">Widget pinned to-dos</span>
+                    <span class="text-[var(--muted-foreground)]">Widget pinned <span class="whitespace-nowrap">to-dos</span></span>
                     <div class="inline-flex items-center gap-1 select-none">
                       <button type="button" id="setting-widget-undated-dec" onclick="stepPinnedTodos('widget', -1)" aria-label="Decrease widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
                       <span id="setting-widget-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
@@ -1863,16 +1869,14 @@
     </div>
 
     <!-- Bottom Formatting Bar pinned above keyboard -->
-    <div id="notes-fs-formatbar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-[var(--card-border)] bg-[var(--card)] text-sm">
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="wrapSelection('notesfs', '**', '**')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] font-bold">B</button>
-        <button type="button" onclick="wrapSelection('notesfs', '*', '*')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] italic">I</button>
-        <button type="button" onclick="insertBullet('notesfs')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">• List</button>
-        <button type="button" onclick="insertOrderedBullet('notesfs')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">1. List</button>
+    <div id="notes-fs-formatbar" class="shrink-0 flex items-center justify-between gap-1.5 px-3 py-2.5 border-t border-[var(--card-border)] bg-[var(--card)] text-sm overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="wrapSelection('notesfs', '**', '**')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-bold ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">B</button>
+        <button type="button" onclick="wrapSelection('notesfs', '*', '*')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm italic font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">I</button>
+        <button type="button" onclick="insertBullet('notesfs')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">• List</button>
+        <button type="button" onclick="insertOrderedBullet('notesfs')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">1. List</button>
       </div>
-      <div class="flex items-center gap-2">
-        <button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel min-w-[42px] h-10 px-3.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Photo</button>
-      </div>
+      <button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel shrink-0 min-w-[42px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap">Photo</button>
     </div>
 
     <!-- Simulated / Visual-Viewport System Keyboard Area (collapses to 0 when keyboard is hidden) -->
@@ -9050,7 +9054,7 @@
           });
         }
 
-        html += `<div class="h-[55vh] pointer-events-none" aria-hidden="true"></div>`;
+        html += `<div class="h-[90vh] pointer-events-none" aria-hidden="true"></div>`;
       } else {
         const hasFutureJumped = jumpedKey && jumpedKey > todayKey;
         let jumpedFutureInserted = false;
@@ -9286,7 +9290,7 @@
           ? `<div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]"><div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div><button type="button" onclick="openInlineForDate('${dateFilter}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button></div>`
           : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">No active to-dos — tap + New to add one.</div>`;
       }
-      aHtml += `<div class="h-[45vh] pointer-events-none" aria-hidden="true"></div>`;
+      aHtml += `<div class="h-[80vh] pointer-events-none" aria-hidden="true"></div>`;
       actEl.innerHTML = aHtml;
       actEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
@@ -9358,6 +9362,7 @@
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
         const kbdH = Math.max(0, window.innerHeight - window.visualViewport.height);
+        document.documentElement.style.setProperty('--alden-kb-bottom', kbdH > 80 ? `${Math.round(kbdH)}px` : '0px');
         const modal = document.getElementById('notes-fullscreen-modal');
         if (modal && modal.classList.contains('is-open')) {
           const spacer = document.getElementById('notes-fs-kbd-spacer');

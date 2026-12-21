@@ -17,6 +17,7 @@ public class MainActivity extends BridgeActivity {
 
     private int lastInsetTopPx = 0;
     private int lastInsetBottomPx = 0;
+    private int lastImeBottomPx = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -51,8 +52,10 @@ public class MainActivity extends BridgeActivity {
     private void installSafeAreaInsetBridge() {
         ViewCompat.setOnApplyWindowInsetsListener(getWindow().getDecorView(), (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             lastInsetTopPx = bars.top;
             lastInsetBottomPx = bars.bottom;
+            lastImeBottomPx = ime.bottom;
             injectSafeAreaInsets();
             return insets;
         });
@@ -61,13 +64,20 @@ public class MainActivity extends BridgeActivity {
 
     private void injectSafeAreaInsets() {
         if (getBridge() == null || getBridge().getWebView() == null) return;
+        WebView wv = getBridge().getWebView();
         float density = getResources().getDisplayMetrics().density;
         if (density <= 0f) density = 1f;
         int topDp = Math.round(lastInsetTopPx / density);
         int botDp = Math.round(lastInsetBottomPx / density);
+        int decorH = getWindow().getDecorView().getHeight();
+        int kbPx = 0;
+        if (lastImeBottomPx > 0 && decorH > 0 && wv.getHeight() >= decorH - lastInsetBottomPx - 30) {
+            kbPx = lastImeBottomPx;
+        }
+        int kbDp = Math.round(kbPx / density);
         final String js = "document.documentElement.style.setProperty('--alden-safe-top','" + topDp
-                + "px');document.documentElement.style.setProperty('--alden-safe-bottom','" + botDp + "px');";
-        WebView wv = getBridge().getWebView();
+                + "px');document.documentElement.style.setProperty('--alden-safe-bottom','" + botDp
+                + "px');document.documentElement.style.setProperty('--alden-kb-bottom','" + kbDp + "px');";
         wv.post(() -> wv.evaluateJavascript(js, null));
     }
 

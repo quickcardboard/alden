@@ -2181,7 +2181,7 @@ test('v17.10: Empty date rows hidden (past & future), timelineFutureCount settin
   const railHtml = getEl('timeline-list').innerHTML;
   assert.ok(!railHtml.includes(`id="day-anchor-${emptyFutKey}"`), 'empty future date must be hidden');
   assert.ok(!railHtml.includes(`id="day-anchor-${emptyPastKey}"`), 'empty past date must be hidden');
-  assert.ok(railHtml.includes('h-[55vh]'), 'missing bottom spacer so lower days can scroll to top');
+  assert.ok(railHtml.includes('h-[90vh]'), 'missing bottom spacer so lower days can scroll to top');
 
   // timelineFutureCount setting (0..20) caps visible future events & hides future zone at 0
   assert.ok(html.includes('id="setting-timeline-future-dec"') && html.includes('id="setting-timeline-future-val"') && html.includes('id="setting-timeline-future-inc"'), 'missing timeline future count stepper');
@@ -2245,7 +2245,8 @@ test('v17.11: Full-width layout, search clear X, safe-area Notes bar, bigger hea
   assert.ok(html.includes('id="app-tab-track"') && html.includes('text-base font-semibold'), 'tab headings should use text-base font-semibold');
   assert.ok(html.includes('font-size: 0.95rem;'), 'action pills should be larger than entry text');
   assert.ok(html.includes('id="notes-fs-topbar"') && html.includes('--alden-safe-top'), 'notes modal top bar must respect safe-area inset');
-  assert.ok(html.includes('id="notes-fs-formatbar"') && html.includes('min-w-[42px] h-10'), 'notes formatting buttons must be larger');
+  assert.ok(html.includes('id="notes-fs-formatbar"') && html.includes('min-w-[38px] h-10'), 'notes formatting buttons must be larger');
+  assert.ok(html.includes('id="exit-android-preview-btn"') && html.includes('bottom-[18px] left-[72px]'), 'exit preview button must sit in bottom bar clear of header & Go to date');
 
   // Overlay mode switch to Notes must NOT call closeOverlay() (which kills QuickCaptureActivity)
   const setModeSrc = html.slice(html.indexOf('function setComposerMode('), html.indexOf('function syncComposerScroll('));
@@ -2268,6 +2269,14 @@ test('v17.11: Full-width layout, search clear X, safe-area Notes bar, bigger hea
   const itemXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget_item.xml'), 'utf8');
   assert.ok(itemXml.includes('widget_rail_top') && itemXml.includes('widget_rail_bottom'), 'alden_widget_item.xml must include rail connectors');
   assert.ok(fs.existsSync(path.join(root, 'android/app/src/main/res/drawable/alden_widget_rail_line.xml')), 'missing alden_widget_rail_line.xml');
+
+  // Keyboard / IME inset protection + Text size XL overflow fix
+  const manifestXml = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.ok(manifestXml.includes('android:windowSoftInputMode="adjustResize"'), 'MainActivity must declare adjustResize');
+  const mainJava = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/MainActivity.java'), 'utf8');
+  assert.ok(mainJava.includes('WindowInsetsCompat.Type.ime()') && mainJava.includes('--alden-kb-bottom'), 'MainActivity must inject IME inset');
+  assert.ok(qcJava.includes('WindowInsetsCompat.Type.ime()') && qcJava.includes('--alden-kb-bottom'), 'QuickCaptureActivity must inject IME inset');
+  assert.ok(html.includes('--alden-kb-bottom') && html.includes('id="font-scale-controls" class="grid grid-cols-4'), 'missing --alden-kb-bottom or grid-cols-4 font-scale-controls');
 });
 
 async function runAsyncV177Tests() {
