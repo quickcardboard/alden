@@ -1778,12 +1778,9 @@ test('v17.5: QuickCaptureActivity keeps transparent blur theme, handles Back but
   assert.ok(plugin.includes('KEY_ACCENT'), 'plugin must persist KEY_ACCENT');
 });
 
-test('v17.5: offline Tailwind bundled for Android and prototype overlay hints removed', () => {
-  const root = path.join(__dirname, '..');
-  assert.ok(fs.existsSync(path.join(root, 'www/tailwindcss.min.js')), 'www/tailwindcss.min.js must exist');
-  const wwwHtml = fs.readFileSync(path.join(root, 'www/index.html'), 'utf8');
-  assert.ok(wwwHtml.includes('./tailwindcss.min.js'), 'www/index.html must reference local ./tailwindcss.min.js');
-  assert.ok(!wwwHtml.includes('https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js'), 'www/index.html must not depend on remote Tailwind CDN');
+test('v17.5: Tailwind is precompiled into the page (works offline) and prototype overlay hints removed', () => {
+  assert.ok(/<style id="tailwind">[^<]*\.flex\{display:flex\}/.test(html), 'compiled Tailwind CSS must be inlined');
+  assert.ok(!/<script[^>]+src=/i.test(html), 'the page must not load any external script');
   assert.ok(!html.includes("Try 'Pay bills"), 'prototype placeholder must be removed');
   assert.ok(!html.includes('Hold <strong>Now</strong>: 2D Cal'), 'prototype overlay hint row must be removed');
 });
