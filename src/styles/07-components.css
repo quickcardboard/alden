@@ -63,3 +63,50 @@
     .ql-btn-quiet { background: transparent; color: var(--muted-foreground); border-color: var(--card-border); }
     .ql-btn-quiet:hover { color: var(--foreground); background: var(--ql-accent-soft); }
 
+    /* Toast: themed card with a short accent rail and node, echoing the timeline. */
+    .ql-toast {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: min(92vw, 420px);
+      padding: 9px 8px 9px 12px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--foreground);
+      background: var(--card);
+      border: 1px solid var(--ql-accent-border);
+      border-radius: var(--ql-pill-radius);
+      box-shadow: 0 10px 28px -12px color-mix(in srgb, var(--ql-accent) 45%, transparent), 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+    .ql-toast-rail {
+      position: relative;
+      align-self: stretch;
+      width: 2px;
+      margin: -2px 2px;
+      border-radius: 2px;
+      background: var(--ql-accent-border);
+      flex-shrink: 0;
+    }
+    .ql-toast-node {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--ql-accent);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 3px var(--card);
+    }
+    #toast-msg { min-width: 0; }
+    .ql-toast-action {
+      flex-shrink: 0;
+      margin-left: 4px;
+      padding: 5px 10px;
+      font-weight: 700;
+      /* Mixed toward the text colour so it stays readable on dark backgrounds. */
+      color: color-mix(in srgb, var(--ql-accent) 72%, var(--foreground));
+      background: var(--ql-accent-soft);
+      border-radius: calc(var(--ql-pill-radius) * 0.8);
+    }
+    .ql-toast-action:active { transform: scale(0.95); }
