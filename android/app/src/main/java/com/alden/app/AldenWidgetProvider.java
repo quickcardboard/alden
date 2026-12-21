@@ -10,6 +10,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
@@ -20,6 +21,10 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_MODE = "widget_mode";
     public static final String KEY_FUTURE_COUNT = "future_count";
     public static final String KEY_ACCENT = "widget_accent";
+    public static final String KEY_FONT_SCALE = "widget_font_scale";
+    public static final String KEY_PENDING_TOGGLES = "pending_toggles";
+    public static final String KEY_LAST_TAP_ID = "last_tap_id";
+    public static final String KEY_LAST_TAP_TIME = "last_tap_time";
     public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
     public static final String ACTION_NOOP = "com.alden.app.ACTION_NOOP";
 
@@ -89,6 +94,20 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         return "Quick capture...";
     }
 
+    private static float triggerTextSp(String fontScale) {
+        if ("sm".equals(fontScale)) return 12f;
+        if ("lg".equals(fontScale)) return 15f;
+        if ("xl".equals(fontScale)) return 16.5f;
+        return 13.5f;
+    }
+
+    private static float pillTextSp(String fontScale) {
+        if ("sm".equals(fontScale)) return 11f;
+        if ("lg".equals(fontScale)) return 13f;
+        if ("xl".equals(fontScale)) return 14f;
+        return 12f;
+    }
+
     private static PendingIntent makeActivityPendingIntent(
             Context context,
             Class<?> targetActivity,
@@ -109,6 +128,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     static void updateWidget(Context context, AppWidgetManager mgr, int appWidgetId) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         String mode = prefs.getString(KEY_MODE, "auto");
+        String fontScale = prefs.getString(KEY_FONT_SCALE, "md");
         String accentStr = prefs.getString(KEY_ACCENT, "#4D7C6F");
         int accentColor = android.graphics.Color.parseColor("#4D7C6F");
         try {
@@ -119,9 +139,11 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.alden_widget);
         views.setTextViewText(R.id.widget_mode_pill, modeLabel(mode));
         views.setTextColor(R.id.widget_mode_pill, accentColor);
+        views.setTextViewTextSize(R.id.widget_mode_pill, TypedValue.COMPLEX_UNIT_SP, pillTextSp(fontScale));
         views.setInt(R.id.widget_open_app, "setColorFilter", accentColor);
         views.setInt(R.id.widget_mic_btn, "setColorFilter", accentColor);
         views.setTextViewText(R.id.widget_input_trigger, modePlaceholder(mode));
+        views.setTextViewTextSize(R.id.widget_input_trigger, TypedValue.COMPLEX_UNIT_SP, triggerTextSp(fontScale));
 
         Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
         int minHeight = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) : 0;
@@ -169,9 +191,9 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setRemoteAdapter(R.id.widget_list, svcIntent);
         views.setEmptyView(R.id.widget_list, R.id.widget_empty);
 
-        // Explicit mutable PendingIntentTemplate for list item fillInIntents -> QuickCaptureActivity
-        Intent templateIntent = new Intent(context, QuickCaptureActivity.class);
-        templateIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        // Route list item taps through WidgetActionActivity (single-tap checkbox toggle, double-tap edit)
+        Intent templateIntent = new Intent(context, WidgetActionActivity.class);
+        templateIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int tplFlags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             tplFlags |= PendingIntent.FLAG_MUTABLE;

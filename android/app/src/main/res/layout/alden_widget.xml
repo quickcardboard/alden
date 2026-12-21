@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/alden_widget_bg"
     android:orientation="vertical"
-    android:padding="8dp">
+    android:padding="6dp">
 
     <LinearLayout
         android:layout_width="match_parent"

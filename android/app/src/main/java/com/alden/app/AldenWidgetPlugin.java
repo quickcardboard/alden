@@ -36,14 +36,20 @@ public class AldenWidgetPlugin extends Plugin {
     private static volatile String pendingAction = "";
     private static volatile String pendingMode = "auto";
     private static volatile String pendingEntryId = "";
+    private static volatile String pendingTranscript = "";
     private static volatile boolean pendingOverlayOnly = false;
 
     private String pendingPhotoPath = null;
 
     public static void setPendingLaunch(String action, String mode, String entryId, boolean overlayOnly) {
+        setPendingLaunch(action, mode, entryId, "", overlayOnly);
+    }
+
+    public static void setPendingLaunch(String action, String mode, String entryId, String transcript, boolean overlayOnly) {
         pendingAction = action != null ? action : "";
         pendingMode = (mode != null && !mode.isEmpty()) ? mode : "auto";
         pendingEntryId = entryId != null ? entryId : "";
+        pendingTranscript = transcript != null ? transcript : "";
         pendingOverlayOnly = overlayOnly;
     }
 
@@ -52,6 +58,7 @@ public class AldenWidgetPlugin extends Plugin {
         String entriesJson = call.getString("entries", "[]");
         int futureCount = call.getInt("futureCount", 0);
         String accent = call.getString("accent", "#4D7C6F");
+        String fontScale = call.getString("fontScale", "md");
         Context ctx = getContext();
         SharedPreferences prefs = ctx.getSharedPreferences(
                 AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
@@ -59,9 +66,22 @@ public class AldenWidgetPlugin extends Plugin {
                 .putString(AldenWidgetProvider.KEY_ENTRIES, entriesJson)
                 .putInt(AldenWidgetProvider.KEY_FUTURE_COUNT, Math.max(0, futureCount))
                 .putString(AldenWidgetProvider.KEY_ACCENT, accent)
+                .putString(AldenWidgetProvider.KEY_FONT_SCALE, fontScale)
                 .apply();
         AldenWidgetProvider.refreshAllWidgets(ctx);
         call.resolve();
+    }
+
+    @PluginMethod
+    public void consumePendingToggles(PluginCall call) {
+        Context ctx = getContext();
+        SharedPreferences prefs = ctx.getSharedPreferences(
+                AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
+        String raw = prefs.getString(AldenWidgetProvider.KEY_PENDING_TOGGLES, "[]");
+        prefs.edit().remove(AldenWidgetProvider.KEY_PENDING_TOGGLES).apply();
+        JSObject ret = new JSObject();
+        ret.put("ids", raw != null ? raw : "[]");
+        call.resolve(ret);
     }
 
     @PluginMethod
@@ -70,10 +90,12 @@ public class AldenWidgetPlugin extends Plugin {
         ret.put("action", pendingAction);
         ret.put("mode", pendingMode);
         ret.put("entryId", pendingEntryId);
+        ret.put("transcript", pendingTranscript);
         ret.put("overlayOnly", pendingOverlayOnly);
         pendingAction = "";
         pendingMode = "auto";
         pendingEntryId = "";
+        pendingTranscript = "";
         pendingOverlayOnly = false;
         call.resolve(ret);
     }
@@ -112,11 +134,13 @@ public class AldenWidgetPlugin extends Plugin {
     public void startNativeDictation(PluginCall call) {
         Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault());
+        intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
         intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your entry...");
         intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         try {
             startActivityForResult(call, intent, "handleDictationResult");
-        } catch (ActivityNotFoundException e) {
+        } catch (Exception e) {
             JSObject ret = new JSObject();
             ret.put("text", "");
             ret.put("error", "unavailable");

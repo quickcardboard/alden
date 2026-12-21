@@ -43,6 +43,14 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
             android:exported="false" />
 
+        <activity
+            android:name=".WidgetActionActivity"
+            android:theme="@style/AppTheme.TransparentOverlay"
+            android:taskAffinity="com.alden.app.widgetaction"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+
         <receiver
             android:name=".AldenWidgetProvider"
             android:label="@string/widget_label"
@@ -76,4 +84,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
 </manifest>

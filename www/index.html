@@ -446,6 +446,7 @@
     .wave-bar:nth-child(5) { animation-delay: 0.06s; }
 
     #toast {
+      bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
       transform: translate(-50%, 14px) scale(0.95);
       opacity: 0;
       pointer-events: none;
@@ -735,8 +736,15 @@
     body.is-native-app { background: var(--background) !important; }
     body.is-native-app #ql-root {
       max-width: none;
-      min-height: 100dvh;
-      padding: max(8px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      height: 100dvh;
+      padding: max(8px, env(safe-area-inset-top)) 8px 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    body.is-native-app #ql-root > .grid {
+      flex: 1 1 0%;
+      min-height: 0;
       display: flex;
       flex-direction: column;
     }
@@ -745,13 +753,38 @@
     body.is-native-app #notes-fs-kbd-btn,
     body.is-native-app #notes-fs-kbd-spacer { display: none !important; }
     body.is-native-app #pane-app {
-      grid-column: 1 / -1 !important;
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
       border: none !important;
       box-shadow: none !important;
       background: transparent !important;
       padding: 0 !important;
     }
-    body.is-native-app .feed-scroll { max-height: calc(100dvh - 190px) !important; }
+    body.is-native-app #app-view-rail:not(.hidden),
+    body.is-native-app #app-view-todos:not(.hidden) {
+      flex: 1 1 0%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    body.is-native-app #app-view-export:not(.hidden) {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto;
+      padding-bottom: 12px;
+    }
+    body.is-native-app .feed-scroll {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
+      max-height: none !important;
+    }
+    body.is-native-app #app-bottom-bar {
+      flex-shrink: 0;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      background: var(--background);
+    }
 
     html:has(body.is-overlay-only),
     body.is-overlay-only {
@@ -1013,18 +1046,17 @@
 
               <!-- Bottom Action Row -->
               <div class="flex items-center justify-between gap-1.5">
-                <div class="flex items-center gap-1">
-                  <button type="button" onclick="openPhotoPicker('overlay')" title="Attach photo" class="tap-feel p-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="openPhotoPicker('overlay')" title="Attach photo" aria-label="Attach photo" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                   </button>
-                  <button type="button" id="overlay-mic-btn" onclick="triggerComposerVoice('overlay')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-xs">
-                    <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                    <span id="overlay-mic-label">Dictate</span>
+                  <button type="button" id="overlay-mic-btn" onclick="triggerComposerVoice('overlay')" title="Dictate" aria-label="Dictate" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <svg class="w-4 h-4" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
                   </button>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <button type="button" onclick="closeOverlay()" class="tap-feel px-2.5 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-                  <button type="button" onclick="saveComposerEntry('overlay')" class="tap-feel px-4 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+                  <button type="button" onclick="closeOverlay()" class="tap-feel h-8 inline-flex items-center px-3 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+                  <button type="button" onclick="saveComposerEntry('overlay')" class="tap-feel h-8 inline-flex items-center px-4 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
                 </div>
               </div>
             </div>
@@ -1038,7 +1070,7 @@
 
         <!-- Editorial Underline Nav -->
         <div class="flex items-center justify-between gap-2 border-b border-[var(--card-border)]">
-          <div class="underline-track flex items-center gap-3.5 text-xs overflow-x-auto whitespace-nowrap" id="app-tab-track">
+          <div class="underline-track flex items-center gap-2.5 sm:gap-3.5 text-xs overflow-x-auto whitespace-nowrap no-scrollbar" id="app-tab-track">
             <div id="app-tab-bar" class="underline-bar"></div>
             <button onclick="setAppTab('timeline')" data-atab="timeline" class="pb-2.5 font-medium transition">Timeline</button>
             <button onclick="setAppTab('log')" data-atab="log" class="pb-2.5 font-medium transition">Log</button>
@@ -1112,18 +1144,17 @@
           </div>
 
           <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1">
-              <button type="button" onclick="openPhotoPicker('inline')" title="Attach photo" class="tap-feel p-1.5 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openPhotoPicker('inline')" title="Attach photo" aria-label="Attach photo" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </button>
-              <button type="button" id="inline-mic-btn" onclick="triggerComposerVoice('inline')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs">
-                <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                <span id="inline-mic-label">Dictate</span>
+              <button type="button" id="inline-mic-btn" onclick="triggerComposerVoice('inline')" title="Dictate" aria-label="Dictate" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--card)] border border-[var(--card-border)]">
+                <svg class="w-4 h-4" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
               </button>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="closeInlineComposer()" class="tap-feel px-2.5 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-              <button type="button" onclick="saveComposerEntry('inline')" class="tap-feel px-4 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+              <button type="button" onclick="closeInlineComposer()" class="tap-feel h-8 inline-flex items-center px-3 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+              <button type="button" onclick="saveComposerEntry('inline')" class="tap-feel h-8 inline-flex items-center px-4 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
             </div>
           </div>
         </div>
@@ -1172,22 +1203,11 @@
               <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-2 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
             </div>
           </div>
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span id="todo-swipe-hint" class="text-[var(--muted-foreground)]">Tap or swipe → to archive.</span>
-            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-              <input id="setting-autolog-todo" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
-              <span class="text-[var(--muted-foreground)]">Auto-log completed</span>
-            </label>
-          </div>
-          <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1 space-y-2">
+          <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1">
             <div id="app-todo-future"></div>
-            <div id="todo-today-anchor" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none">
-              <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent);">TODAY</span>
-              <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
-            </div>
             <div id="app-todo-active"></div>
-            <div class="pt-2 border-t border-[var(--card-border)] space-y-1">
-              <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+            <div class="mt-2 pt-2 border-t border-[var(--card-border)] space-y-1">
+              <div class="flex items-center justify-between px-1 text-xs text-[var(--muted-foreground)]">
                 <span class="font-medium">Archived (<span id="archive-count" class="font-mono">0</span>)</span>
                 <button onclick="clearArchivedTodos()" class="hover:text-[var(--error)] transition">Clear</button>
               </div>
@@ -1303,6 +1323,10 @@
                   </label>
                   <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Brings overdue dated to-dos up under Today with a soft overdue highlight.</p>
                 </div>
+                <label class="inline-flex items-center gap-2 pt-0.5 cursor-pointer select-none">
+                  <input id="setting-autolog-todo" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Auto-log completed to-dos</span>
+                </label>
                 <label class="inline-flex items-center gap-2 pt-0.5 cursor-pointer select-none">
                   <input id="setting-haptics-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
                   <span>Haptic feedback on drums, calendar &amp; check-offs</span>
@@ -1513,13 +1537,13 @@
           </details>
         </div>
 
-        <!-- Unified Bottom App Bar: Settings Cog (left) · Hint (center) · Go to Date (right) -->
-        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--card-border)] text-xs">
-          <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="tap-feel inline-flex items-center justify-center w-8 h-8 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <!-- Unified Bottom App Bar: Settings Cog (left) · Go to Date (right) -->
+        <div id="app-bottom-bar" class="flex items-center justify-between gap-3 pt-2.5 border-t border-[var(--card-border)] text-xs">
+          <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="tap-feel inline-flex items-center justify-center w-11 h-11 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="tap-feel ml-auto ql-action-pill ql-pill-radius" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="tap-feel ml-auto inline-flex items-center gap-2 h-11 px-4 text-sm font-medium ql-action-pill ql-pill-radius" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>Go to date</span>
           </button>
         </div>
@@ -1859,7 +1883,7 @@
   </div>
 
   <!-- Toast (supports interactive Undo action) -->
-  <div id="toast" class="fixed bottom-3 left-1/2 z-[80] flex items-center gap-2.5 px-3.5 py-2 ql-pill-radius text-xs font-medium shadow-lg" style="background: var(--foreground); color: var(--background);">
+  <div id="toast" class="fixed left-1/2 z-[80] flex items-center gap-2.5 px-3.5 py-2 ql-pill-radius text-xs font-medium shadow-lg" style="background: var(--foreground); color: var(--background);">
     <span id="toast-msg"></span>
     <button type="button" id="toast-undo-btn" onclick="triggerToastUndo()" class="hidden px-2 py-0.5 rounded font-semibold hover:opacity-85 transition" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Undo</button>
   </div>
@@ -2226,13 +2250,162 @@
           return parsed;
         }
       } catch (e) {}
-      if (isNativeApp()) return { settings: defaultData().settings, entries: [] };
+      if (isNativeApp()) {
+        const s = defaultData().settings;
+        s.gcal.connected = false;
+        return { settings: s, entries: [] };
+      }
       return defaultData();
     }
 
     function saveDB() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
       syncNativeWidget();
+    }
+
+    function buildEntryRRULE(entry) {
+      if (!entry || !entry.repeat || entry.repeat === 'none') return '';
+      const iv = Math.max(1, parseInt(entry.repeatInterval || 1, 10) || 1);
+      const parts = [];
+      if (entry.repeat === 'daily') parts.push('FREQ=DAILY');
+      else if (entry.repeat === 'weekly') {
+        parts.push('FREQ=WEEKLY');
+        if (Array.isArray(entry.repeatDays) && entry.repeatDays.length) {
+          const map = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+          const days = entry.repeatDays.map(d => map[d]).filter(Boolean);
+          if (days.length) parts.push('BYDAY=' + days.join(','));
+        }
+      } else if (entry.repeat === 'monthly') {
+        parts.push('FREQ=MONTHLY');
+        if (Array.isArray(entry.repeatMonthDays) && entry.repeatMonthDays.length) {
+          parts.push('BYMONTHDAY=' + entry.repeatMonthDays.join(','));
+        }
+      } else if (entry.repeat === 'yearly') {
+        parts.push('FREQ=YEARLY');
+      } else {
+        return '';
+      }
+      if (iv > 1) parts.push(`INTERVAL=${iv}`);
+      if (entry.repeatCount && entry.repeatCount > 0) parts.push(`COUNT=${entry.repeatCount}`);
+      else if (entry.repeatUntil) {
+        const d = new Date(entry.repeatUntil);
+        if (!isNaN(d)) {
+          const pad = n => String(n).padStart(2, '0');
+          parts.push(`UNTIL=${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T235959Z`);
+        }
+      }
+      return parts.join(';');
+    }
+
+    async function syncEntryToNativeCalendar(entry) {
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
+        if (!plugin || typeof plugin.upsertEvent !== 'function' || !entry) return false;
+        if (!db.settings || !db.settings.gcal || !db.settings.gcal.connected) return false;
+        const canUpdateArchived = !!(entry.archived && entry.gcalEventId);
+        if (!canUpdateArchived && (!isGCalSynced(entry) || entry.archived)) {
+          return false;
+        }
+        const perm = await plugin.checkCalendarPermission();
+        if (!perm || !perm.granted) return false;
+
+        const d = new Date(entry.timestamp);
+        if (isNaN(d)) return false;
+        const allDay = entry.hasTime === false;
+        let startMs, endMs;
+        if (allDay) {
+          startMs = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0);
+          endMs = startMs + 86400000;
+        } else {
+          startMs = d.getTime();
+          const durMin = Math.max(15, parseInt(entry.durationMinutes || 30, 10) || 30);
+          endMs = startMs + durMin * 60000;
+        }
+        const res = await plugin.upsertEvent({
+          eventId: entry.gcalEventId || '',
+          title: (entry.text || 'Alden entry').split('\n')[0].slice(0, 160),
+          description: entry.text || '',
+          startMs,
+          endMs,
+          allDay,
+          notify: !!entry.notify,
+          rrule: buildEntryRRULE(entry)
+        });
+        if (res && res.eventId && res.eventId !== entry.gcalEventId) {
+          entry.gcalEventId = String(res.eventId);
+          saveDB();
+        }
+        return !!(res && res.eventId);
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function deleteEntryFromNativeCalendar(entry) {
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
+        if (!plugin || typeof plugin.deleteEvent !== 'function' || !entry || !entry.gcalEventId) return;
+        await plugin.deleteEvent({ eventId: String(entry.gcalEventId) });
+      } catch (e) {}
+    }
+
+    async function syncAllNativeCalendarEvents() {
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
+        if (!plugin || typeof plugin.upsertEvent !== 'function') return;
+        if (!db.settings || !db.settings.gcal || !db.settings.gcal.connected) return;
+        const perm = await plugin.requestCalendarPermission();
+        if (!perm || !perm.granted) {
+          showToast('Calendar permission denied');
+          return;
+        }
+        let count = 0;
+        for (const e of db.entries) {
+          if (e.isFuture && !e.archived && isGCalSynced(e)) {
+            if (await syncEntryToNativeCalendar(e)) count++;
+          }
+        }
+        if (count > 0) showToast(`Synced ${count} event${count === 1 ? '' : 's'} to calendar`);
+      } catch (e) {}
+    }
+
+    function consumeNativeWidgetToggles() {
+      try {
+        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+        if (!plugin || typeof plugin.consumePendingToggles !== 'function') return;
+        plugin.consumePendingToggles().then(res => {
+          if (!res || !res.ids) return;
+          let ids = [];
+          try { ids = JSON.parse(res.ids); } catch (e) {}
+          if (!Array.isArray(ids) || !ids.length) return;
+          const nowStr = new Date().toISOString();
+          let changed = false;
+          ids.forEach(id => {
+            const item = db.entries.find(e => e.id === id && e.type === 'todo');
+            if (!item) return;
+            item.archived = !item.archived;
+            if (item.archived) {
+              item.isFuture = false;
+              item.completedAt = nowStr;
+              if (db.settings.autoLogTodo) {
+                db.entries.unshift({
+                  id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+                  type: 'log', text: `Completed: ${item.text}`,
+                  timestamp: nowStr, hasTime: true, isDated: true, isFuture: false, notify: false,
+                  repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
+                  repeatCount: null, repeatUntil: null, repeatExcludeDays: [], durationMinutes: item.durationMinutes || null,
+                  reminderTimes: [], archived: false, photo: null
+                });
+              }
+            }
+            changed = true;
+          });
+          if (changed) {
+            saveDB();
+            renderAll();
+          }
+        }).catch(() => {});
+      } catch (e) {}
     }
 
     function syncNativeWidget() {
@@ -2260,8 +2433,15 @@
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
           .slice(0, undatedLimit);
         const undatedIds = new Set(undated.map(e => e.id));
+        const rollOverdue = !db.settings || db.settings.autoRollMissedTodos !== false;
+        const rolledMissed = rollOverdue
+          ? db.entries
+              .filter(e => isOverdueTodo(e) && !undatedIds.has(e.id))
+              .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+          : [];
+        const rolledIds = new Set(rolledMissed.map(e => e.id));
         const recent = db.entries
-          .filter(e => !e.isFuture && !undatedIds.has(e.id))
+          .filter(e => !e.isFuture && !e.archived && !undatedIds.has(e.id) && !rolledIds.has(e.id))
           .filter(e => {
             const dk = toLocalDateKey(e.timestamp);
             return dk === todayKey || dk === yestKey;
@@ -2270,9 +2450,9 @@
         const mapWidgetItem = e => {
           const isFut = !!e.isFuture;
           const isOverdue = !isFut && !e.archived && e.type === 'todo' && e.isDated !== false && toLocalDateKey(e.timestamp) < todayKey;
-          const timeTxt = isFut
+          const timeTxt = (isFut || isOverdue)
             ? formatShortMonthDay(e.timestamp)
-            : (isOverdue ? '' : (e.type === 'todo' && e.isDated === false ? '' : (e.hasTime === false && e.isDated !== false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp))));
+            : (e.type === 'todo' && e.isDated === false ? '' : (e.hasTime === false && e.isDated !== false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp)));
           const color = e.type === 'todo' && e.archived ? pal.done : (e.type === 'notes' ? pal.notes : (e.type === 'todo' ? pal.todo : pal.log));
           return {
             id: String(e.id || ''),
@@ -2281,24 +2461,27 @@
             time: String(timeTxt || ''),
             archived: !!e.archived,
             isFuture: isFut,
+            isOverdue: isOverdue,
             hasPhoto: !!e.photo,
             color: color || accentHex
           };
         };
         const merged = [];
         futureTodos.forEach(e => merged.push(mapWidgetItem(e)));
-        if (futureTodos.length && (undated.length || recent.length)) {
+        const midItems = undated.concat(rolledMissed);
+        if (futureTodos.length && (midItems.length || recent.length)) {
           merged.push({ isDivider: true, type: 'divider' });
         }
-        undated.forEach(e => merged.push(mapWidgetItem(e)));
-        if (undated.length && recent.length) {
+        midItems.forEach(e => merged.push(mapWidgetItem(e)));
+        if (midItems.length && recent.length) {
           merged.push({ isDivider: true, type: 'divider' });
         }
         recent.forEach(e => merged.push(mapWidgetItem(e)));
         plugin.syncWidgetData({
-          entries: JSON.stringify(merged.slice(0, 34)),
+          entries: JSON.stringify(merged.slice(0, 38)),
           futureCount: futureTodos.length,
-          accent: String(accentHex)
+          accent: String(accentHex),
+          fontScale: String((db.settings && db.settings.fontScale) || 'md')
         });
       } catch (e) {}
     }
@@ -2350,6 +2533,23 @@
         document.body.classList.add('is-overlay-only');
         if (action === 'edit' && detail.entryId) {
           openOverlayForEdit(detail.entryId);
+          return;
+        }
+        if (action === 'voice_result') {
+          const vMode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
+          const transcript = String(detail.transcript || '').trim();
+          if (vMode === 'notes') {
+            openFullscreenNoteEditor(null);
+            const ta = document.getElementById('notes-fs-textarea');
+            if (ta) { ta.value = transcript; ta.focus(); }
+            return;
+          }
+          openOverlay(vMode);
+          const inp = document.getElementById('overlay-input');
+          if (inp && transcript) {
+            inp.value = transcript;
+            updateComposerLive('overlay');
+          }
           return;
         }
         if (action === 'camera') {
@@ -2607,6 +2807,7 @@
       if (g('setting-haptics-enabled')) db.settings.hapticsEnabled = g('setting-haptics-enabled').checked;
       const lockBtn = g('lock-now-btn');
       if (lockBtn) lockBtn.classList.toggle('hidden', !db.settings.biometricLock);
+      const prevConnected = !!(db.settings && db.settings.gcal && db.settings.gcal.connected);
       const logsEl = g('setting-gcal-logs');
       db.settings.gcal = {
         connected: g('setting-gcal-connected') ? g('setting-gcal-connected').checked : false,
@@ -2615,6 +2816,9 @@
         hashtagFilter: g('setting-gcal-hashtags') ? g('setting-gcal-hashtags').value : ''
       };
       saveDB();
+      if (db.settings.gcal.connected && !prevConnected) {
+        syncAllNativeCalendarEvents();
+      }
       renderGCalSettingsUI();
       syncAutoTagCountUI();
       if (document.getElementById('autotag-rules-modal')?.classList.contains('is-open')) renderAutoTagRules();
@@ -5081,6 +5285,13 @@
     function openInGoogleCalendar(id) {
       const item = db.entries.find(e => e.id === id);
       if (!item) return;
+      const calPlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
+      if (item.gcalEventId && calPlugin && typeof calPlugin.openEvent === 'function') {
+        calPlugin.openEvent({ eventId: String(item.gcalEventId) }).catch(() => {
+          window.open(buildGoogleCalendarURL(item), '_blank', 'noopener,noreferrer');
+        });
+        return;
+      }
       window.open(buildGoogleCalendarURL(item), '_blank', 'noopener,noreferrer');
       showToast('Opening Google Calendar...');
     }
@@ -5631,6 +5842,7 @@
         }
         state.overlayEditId = null;
         saveDB();
+        if (item) syncEntryToNativeCalendar(item);
         closeOverlay();
         renderAll();
         showToast('Updated');
@@ -5664,6 +5876,7 @@
       db.entries.unshift(entry);
       triggerHaptic('medium');
       saveDB();
+      syncEntryToNativeCalendar(entry);
 
       if (scope === 'overlay') closeOverlay();
       else closeInlineComposer();
@@ -5700,7 +5913,11 @@
         const lbl = document.getElementById(`${target}-mic-label`);
         const btn = document.getElementById(`${target}-mic-btn`);
         if (lbl) lbl.textContent = 'Listening...';
-        if (btn) btn.style.borderColor = 'var(--ql-accent)';
+        if (btn) {
+          btn.style.borderColor = 'var(--ql-accent)';
+          btn.style.background = 'var(--ql-accent-soft)';
+          btn.classList.add('animate-pulse');
+        }
       }
 
       const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
@@ -5833,7 +6050,11 @@
         const lbl = document.getElementById(`${s}-mic-label`);
         const btn = document.getElementById(`${s}-mic-btn`);
         if (lbl) lbl.textContent = 'Dictate';
-        if (btn) btn.style.borderColor = 'var(--card-border)';
+        if (btn) {
+          btn.style.borderColor = 'var(--card-border)';
+          btn.style.background = s === 'overlay' ? 'var(--background)' : 'var(--card)';
+          btn.classList.remove('animate-pulse');
+        }
       });
       if (!silent && target === 'widget' && currentText) finishVoiceCapture('widget', currentText);
     }
@@ -6075,19 +6296,19 @@
             item.repeatCount -= 1;
             if (item.repeatCount <= 0 || !nextTs) {
               item.archived = true; item.isFuture = false; item.timestamp = nowStr; item.completedAt = nowStr;
-              showToast('Completed final recurring to-do!');
+              showToast('Completed final recurring to-do!', undoFn);
             } else {
               item.timestamp = nextTs;
               item.isFuture = new Date(nextTs).getTime() > Date.now() + 5 * 60 * 1000;
-              showToast(`Logged · ${item.repeatCount} left`);
+              showToast(`Logged · ${item.repeatCount} left`, undoFn);
             }
           } else if (!nextTs) {
             item.archived = true; item.isFuture = false; item.timestamp = nowStr; item.completedAt = nowStr;
-            showToast('Completed final event in date range!');
+            showToast('Completed final event in date range!', undoFn);
           } else {
             item.timestamp = nextTs;
             item.isFuture = new Date(nextTs).getTime() > Date.now() + 5 * 60 * 1000;
-            showToast(`Logged & next set for ${formatDate(item.timestamp)}`);
+            showToast(`Logged & next set for ${formatDate(item.timestamp)}`, undoFn);
           }
         } else {
           item.archived = true;
@@ -6097,7 +6318,9 @@
           item.completedAt = nowStr;
           showToast(wasFuture ? 'Archived & moved to Today' : (db.settings.autoLogTodo ? 'Archived & logged' : 'Archived'), undoFn);
         }
-        saveDB(); renderAll();
+        saveDB();
+        if ((item.isFuture && !item.archived) || (wasFuture && item.gcalEventId)) syncEntryToNativeCalendar(item);
+        renderAll();
       }, 500);
     }
     const completeEntryAnimated = archiveTodoAnimated;
@@ -6123,9 +6346,12 @@
 
     function deleteEntry(id) {
       const snap = JSON.parse(JSON.stringify(db.entries));
+      const removed = db.entries.find(e => e.id === id);
       db.entries = db.entries.filter(e => e.id !== id);
       triggerHaptic('medium');
-      saveDB(); renderAll();
+      saveDB();
+      if (removed) deleteEntryFromNativeCalendar(removed);
+      renderAll();
       showToast('Removed', () => { db.entries = snap; saveDB(); renderAll(); });
     }
 
@@ -6469,19 +6695,18 @@
             <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'rowedit')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('rowedit')" class="text-[var(--error)] hover:underline">Remove</button></div>
           </div>
 
-          <div class="flex items-center justify-between gap-1 flex-nowrap">
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="openPhotoPicker('rowedit')" title="Attach photo" class="tap-feel p-1.5 shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
-                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <div class="flex items-center justify-between gap-1.5 flex-nowrap">
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="openPhotoPicker('rowedit')" title="Attach photo" aria-label="Attach photo" class="tap-feel w-8 h-8 inline-flex items-center justify-center shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </button>
-              <button type="button" id="rowedit-mic-btn" onclick="triggerComposerVoice('rowedit')" class="tap-feel inline-flex items-center gap-1 px-2 py-1 shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[11px]">
-                <svg class="w-3.5 h-3.5" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                <span id="rowedit-mic-label">Dictate</span>
+              <button type="button" id="rowedit-mic-btn" onclick="triggerComposerVoice('rowedit')" title="Dictate" aria-label="Dictate" class="tap-feel w-8 h-8 inline-flex items-center justify-center shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)]">
+                <svg class="w-4 h-4" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
               </button>
             </div>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" onclick="cancelInlineEdit()" class="tap-feel px-2 py-1 shrink-0 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-              <button type="button" onclick="saveInlineEdit('${e.id}')" class="tap-feel px-3 py-1 shrink-0 ql-pill-radius text-[11px] font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="cancelInlineEdit()" class="tap-feel h-8 inline-flex items-center px-3 shrink-0 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+              <button type="button" onclick="saveInlineEdit('${e.id}')" class="tap-feel h-8 inline-flex items-center px-3.5 shrink-0 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
             </div>
           </div>
         </div>
@@ -6600,6 +6825,7 @@
       if (sc) { sc.classList.remove('is-editing-pad'); sc.style.paddingBottom = ''; }
       if (td) { td.classList.remove('is-editing-pad'); td.style.paddingBottom = ''; }
       saveDB();
+      syncEntryToNativeCalendar(item);
       renderAll();
       showToast('Updated');
     }
@@ -7285,7 +7511,13 @@
       const schedBits = [];
       const repStr = repeatSummary(e);
       if (repStr) schedBits.push(`↻ ${repStr}`);
-      if (hasEntryTime && e.reminderTimes && e.reminderTimes.length && isFuture) schedBits.push(e.reminderTimes.map(formatHHMM).join(', '));
+      if (hasEntryTime && e.reminderTimes && e.reminderTimes.length && isFuture) {
+        const dt = new Date(e.timestamp);
+        const pad = n => String(n).padStart(2, '0');
+        const mainHHMM = isNaN(dt) ? '' : `${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+        const extraTimes = e.reminderTimes.filter(t => t !== mainHHMM);
+        if (extraTimes.length) schedBits.push(extraTimes.map(formatHHMM).join(', '));
+      }
 
       const hasGCal = isGCalSynced(e);
       const leftStampText = e.isDated === false
@@ -7293,7 +7525,7 @@
         : ((isFuture || overdue) ? formatShortMonthDay(e.timestamp) : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp)));
 
       return `
-        <div data-swipe-id="${e.id}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${e.id}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${e.id}')"` : ''} class="todo-row group grid grid-cols-[minmax(4.2rem,auto)_16px_1fr] gap-x-3 px-1.5 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+        <div data-swipe-id="${e.id}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${e.id}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${e.id}')"` : ''} class="todo-row group grid grid-cols-[minmax(3.1rem,auto)_16px_1fr] gap-x-2 pl-0 pr-1 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
           <!-- Column 1: Timestamp (Clickable in accent color ONLY when synced to Google Calendar) -->
           <div class="text-right">
             ${leftStampText ? (hasGCal
@@ -7330,7 +7562,7 @@
               }
               <div class="flex items-center gap-0.5 shrink-0 h-5">
                 ${isFuture ? renderBellToggle(e) : ''}
-                <button onclick="event.stopPropagation(); deleteEntry('${e.id}')" title="Delete" class="opacity-0 group-hover:opacity-100 text-[var(--muted-foreground)] hover:text-[var(--error)] transition p-0.5">
+                <button onclick="event.stopPropagation(); deleteEntry('${e.id}')" title="Delete" class="hidden sm:inline-flex opacity-0 group-hover:opacity-100 text-[var(--muted-foreground)] hover:text-[var(--error)] transition p-0.5">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
                 </button>
               </div>
@@ -8079,6 +8311,7 @@
 
     function renderTodos() {
       const dateFilter = state.activeDateFilter;
+      const todayKey = toLocalDateKey(new Date());
       const q = ((document.getElementById('todo-search') && document.getElementById('todo-search').value) || '').toLowerCase().trim();
       const filterByDate = (e, useCompleted = false) => !dateFilter || toLocalDateKey(useCompleted ? (e.completedAt || e.timestamp) : e.timestamp) === dateFilter;
       const filterByQ = (e) => !q || (e.text || '').toLowerCase().includes(q);
@@ -8093,88 +8326,95 @@
         }
       }
 
-      const futureTodos = db.entries.filter(e => e.type === 'todo' && e.isFuture && !e.archived && filterByDate(e) && filterByQ(e)).sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-      const active = db.entries
-        .filter(e => e.type === 'todo' && !e.isFuture && !e.archived && filterByDate(e) && filterByQ(e))
-        .sort((a, b) => {
-          if (db.settings.autoRollMissedTodos !== false) {
-            const ao = isOverdueTodo(a) ? 1 : 0;
-            const bo = isOverdueTodo(b) ? 1 : 0;
-            if (ao !== bo) return bo - ao;
-          }
-          return new Date(b.timestamp) - new Date(a.timestamp);
-        });
+      const futureTodos = db.entries
+        .filter(e => e.type === 'todo' && e.isFuture && !e.archived && filterByDate(e) && filterByQ(e))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      const allActive = db.entries
+        .filter(e => e.type === 'todo' && !e.isFuture && !e.archived && filterByDate(e) && filterByQ(e));
+      const rollOverdue = db.settings.autoRollMissedTodos !== false && !dateFilter;
+      const overdueTodos = rollOverdue
+        ? allActive.filter(e => isOverdueTodo(e)).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+        : [];
+      const overdueIds = new Set(overdueTodos.map(e => e.id));
+      const undatedTodos = allActive
+        .filter(e => !overdueIds.has(e.id) && e.isDated === false)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      const undatedIds = new Set(undatedTodos.map(e => e.id));
+      const datedTodos = allActive
+        .filter(e => !overdueIds.has(e.id) && !undatedIds.has(e.id))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
       const archived = db.entries.filter(e => e.type === 'todo' && e.archived && !e.hiddenFromTodoArchive && filterByDate(e, true) && filterByQ(e));
 
-      document.getElementById('tab-todo-count').textContent = active.length ? `${active.length}` : '';
+      document.getElementById('tab-todo-count').textContent = allActive.length ? `${allActive.length}` : '';
       document.getElementById('archive-count').textContent = archived.length;
-      document.getElementById('setting-autolog-todo').checked = !!db.settings.autoLogTodo;
-      const tHint = document.getElementById('todo-swipe-hint');
-      if (tHint) tHint.textContent = db.settings.gesturesEnabled !== false ? 'Tap or swipe → to archive.' : 'Tap circle to archive.';
+      const autoLogEl = document.getElementById('setting-autolog-todo');
+      if (autoLogEl) autoLogEl.checked = !!db.settings.autoLogTodo;
 
       const futEl = document.getElementById('app-todo-future');
-      futEl.innerHTML = futureTodos.length ? `
-        <div class="future-zone p-2 space-y-1">
-          <div class="text-xs font-medium px-1" style="color: var(--ql-col-todo);">Upcoming &amp; Scheduled</div>
-          ${futureTodos.map(f => {
-            const isEditing = state.editingEntryId === f.id;
-            if (isEditing) return `<div class="py-1">${renderInlineEditComposer(f)}</div>`;
-            const timeTxt = f.hasTime !== false && f.reminderTimes && f.reminderTimes.length ? ` · ${f.reminderTimes.map(formatHHMM).join(', ')}` : (f.hasTime !== false ? ` · ${formatTime(f.timestamp)}` : '');
-            return `
-            <div data-swipe-id="${f.id}" data-swipe-todo="1" data-todo-id="${f.id}" class="todo-row group flex items-center justify-between gap-2 px-1 py-1.5 text-xs">
-              <button onclick="completeEntryAnimated('${f.id}')" class="flex items-center gap-2.5 flex-1 text-left min-w-0">
-                <span class="check-box w-4 h-4 rounded-full border-2 border-dashed flex items-center justify-center shrink-0 hover:scale-110 transition-transform" style="border-color: var(--ql-col-todo);">
-                  <span class="check-ring absolute inset-0 rounded-full border-2 pointer-events-none opacity-0" style="border-color: var(--ql-col-done);"></span>
-                  <svg class="check-svg w-2.5 h-2.5" style="color: var(--ql-accent-fg);" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg>
-                </span>
-                <div class="min-w-0">
-                  <div ondblclick="event.stopPropagation(); event.preventDefault(); startInlineEdit('${f.id}')" class="text-sm break-words">${renderTextWithHashtags(f.text)}</div>
-                  <div class="font-mono text-[var(--muted-foreground)]">
-                    ${isGCalSynced(f)
-                      ? `<span onclick="event.stopPropagation(); event.preventDefault(); openInGoogleCalendar('${f.id}')" title="Open in Google Calendar" class="cursor-pointer hover:underline font-medium" style="color: var(--ql-accent);">${formatShortMonthDay(f.timestamp)}${timeTxt}</span>`
-                      : `<span>${formatShortMonthDay(f.timestamp)}${timeTxt}</span>`}${repeatSummary(f) ? ` · ↻ ${repeatSummary(f)}` : ''}
-                  </div>
-                </div>
-              </button>
-              <div class="flex items-center gap-0.5 shrink-0">
-                ${renderBellToggle(f)}
-              </div>
-            </div>
-          `; }).join('')}
-        </div>
-      ` : '';
+      if (futureTodos.length) {
+        let fHtml = `<div class="future-zone py-1 mb-1">`;
+        let lastFutDay = null;
+        futureTodos.forEach((f, i) => {
+          const dayKey = toLocalDateKey(f.timestamp);
+          if (dayKey !== lastFutDay) {
+            lastFutDay = dayKey;
+            fHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, false);
+          }
+          const nextDiff = i < futureTodos.length - 1 && toLocalDateKey(futureTodos[i + 1].timestamp) !== dayKey;
+          const prevDiff = i === 0 || toLocalDateKey(futureTodos[i - 1].timestamp) !== dayKey;
+          fHtml += renderRailRow(f, i, futureTodos.length, {
+            isFuture: true,
+            connectTop: !prevDiff,
+            connectBottom: i < futureTodos.length - 1 && !nextDiff
+          });
+        });
+        fHtml += `</div>`;
+        futEl.innerHTML = fHtml;
+      } else {
+        futEl.innerHTML = '';
+      }
       futEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
       const actEl = document.getElementById('app-todo-active');
-      actEl.innerHTML = active.length ? active.map(t => {
-        const isEditing = state.editingEntryId === t.id;
-        if (isEditing) return `<div class="py-1">${renderInlineEditComposer(t)}</div>`;
-        const overdue = isOverdueTodo(t);
-        return `
-        <div data-swipe-id="${t.id}" data-swipe-todo="1" data-todo-id="${t.id}" class="todo-row group flex items-center justify-between gap-2 py-2 ${overdue ? 'overdue-row px-2 my-0.5' : 'px-1'} ${state.lastAddedId === t.id ? 'entry-new' : ''}">
-          <button onclick="completeEntryAnimated('${t.id}')" class="flex items-center gap-3 flex-1 text-left min-w-0">
-            <span class="check-box w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 hover:scale-110 transition-transform" style="border-color: ${overdue ? 'var(--ql-overdue)' : 'var(--ql-col-todo)'};">
-              <span class="check-ring absolute inset-0 rounded-full border-2 pointer-events-none opacity-0" style="border-color: var(--ql-col-done);"></span>
-              <svg class="check-svg w-2.5 h-2.5" style="color: var(--ql-accent-fg);" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg>
-            </span>
-            <div class="min-w-0">
-              <div ondblclick="event.stopPropagation(); event.preventDefault(); startInlineEdit('${t.id}')" class="text-sm break-words">${renderTextWithHashtags(t.text)}</div>
-              <div class="text-xs font-mono ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'}" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${t.isDated === false ? 'No date' : (overdue ? formatShortMonthDay(t.timestamp) : (t.hasTime === false ? formatShortMonthDay(t.timestamp) : `${formatShortMonthDay(t.timestamp)} · ${formatTime(t.timestamp)}`))}</div>
-            </div>
-          </button>
-          <div class="flex items-center gap-0.5 shrink-0">
-            <button onclick="deleteEntry('${t.id}')" title="Delete" class="opacity-0 group-hover:opacity-100 text-[var(--muted-foreground)] hover:text-[var(--error)] p-1 transition">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
-            </button>
-          </div>
-        </div>
-      `; }).join('') : (dateFilter ? `
-        <div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]">
-          <div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div>
-          <button type="button" onclick="openInlineForDate('${dateFilter}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button>
-        </div>
-      ` : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">All clear.</div>`);
-
+      let aHtml = `<div id="todo-today-anchor">${renderDateDividerHTML(todayKey, 'TODAY', true, false).replace('id="today-anchor"', '')}</div>`;
+      if (overdueTodos.length) {
+        aHtml += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
+        aHtml += `<div class="px-1 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${overdueTodos.length}</div>`;
+        aHtml += overdueTodos.map((t, i) =>
+          renderRailRow(t, i, overdueTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+        ).join('');
+        aHtml += `</div>`;
+      }
+      if (undatedTodos.length) {
+        aHtml += `<div class="mb-1.5 pb-1.5 border-b border-[var(--card-border)]">`;
+        aHtml += undatedTodos.map((t, i) =>
+          renderRailRow(t, i, undatedTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+        ).join('');
+        aHtml += `</div>`;
+      }
+      if (datedTodos.length) {
+        let lastDayKey = todayKey;
+        datedTodos.forEach((t, i) => {
+          const dayKey = toLocalDateKey(t.timestamp);
+          if (dayKey !== lastDayKey) {
+            lastDayKey = dayKey;
+            aHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, false);
+          }
+          const nextDiff = i < datedTodos.length - 1 && toLocalDateKey(datedTodos[i + 1].timestamp) !== dayKey;
+          const prevDiff = i === 0 || toLocalDateKey(datedTodos[i - 1].timestamp) !== dayKey;
+          aHtml += renderRailRow(t, i, datedTodos.length, {
+            isFuture: false,
+            connectTop: !prevDiff,
+            connectBottom: i < datedTodos.length - 1 && !nextDiff
+          });
+        });
+      }
+      if (!allActive.length) {
+        aHtml += dateFilter
+          ? `<div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]"><div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div><button type="button" onclick="openInlineForDate('${dateFilter}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button></div>`
+          : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">All clear.</div>`;
+      }
+      actEl.innerHTML = aHtml;
       actEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
       document.getElementById('app-todo-archived').innerHTML = archived.length ? archived.map(t => `
@@ -8185,7 +8425,7 @@
           </div>
           <button onclick="restoreTodo('${t.id}')" class="hover:underline shrink-0" style="color: var(--ql-accent);">Restore</button>
         </div>
-      `).join('') : `<div class="py-2 text-xs text-[var(--muted-foreground)]">Empty.</div>`;
+      `).join('') : `<div class="py-2 px-1 text-xs text-[var(--muted-foreground)]">Empty.</div>`;
 
       if (!state.todoInitialScrollDone && futureTodos.length && state.appTab === 'todos') {
         state.todoInitialScrollDone = true;
@@ -8283,6 +8523,7 @@
       } else {
         if (isNativeApp() && !state.isOverlayOnly) {
           db = loadDB();
+          consumeNativeWidgetToggles();
           renderAll();
         }
         if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
@@ -8300,6 +8541,7 @@
     if (isNativeApp()) {
       window.addEventListener('alden-widget-launch', e => handleWidgetLaunchAction(e.detail));
       window.addEventListener('alden-overlay-back', handleNativeOverlayBack);
+      consumeNativeWidgetToggles();
       syncNativeWidget();
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;

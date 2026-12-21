@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
@@ -26,6 +27,7 @@ public class AldenWidgetService extends RemoteViewsService {
     static class AldenWidgetFactory implements RemoteViewsFactory {
         private final Context context;
         private final List<JSONObject> items = new ArrayList<>();
+        private String fontScale = "md";
 
         AldenWidgetFactory(Context context) {
             this.context = context;
@@ -47,6 +49,7 @@ public class AldenWidgetService extends RemoteViewsService {
                     AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
             String mode = prefs.getString(AldenWidgetProvider.KEY_MODE, "auto");
             String raw = prefs.getString(AldenWidgetProvider.KEY_ENTRIES, "[]");
+            fontScale = prefs.getString(AldenWidgetProvider.KEY_FONT_SCALE, "md");
             boolean allowDividers = "auto".equals(mode) || "todo".equals(mode);
             try {
                 JSONArray arr = new JSONArray(raw);
@@ -77,6 +80,27 @@ public class AldenWidgetService extends RemoteViewsService {
             }
         }
 
+        private float textSp() {
+            if ("sm".equals(fontScale)) return 14f;
+            if ("lg".equals(fontScale)) return 17f;
+            if ("xl".equals(fontScale)) return 19f;
+            return 15.5f;
+        }
+
+        private float timeSp() {
+            if ("sm".equals(fontScale)) return 11.5f;
+            if ("lg".equals(fontScale)) return 13.5f;
+            if ("xl".equals(fontScale)) return 15f;
+            return 12.5f;
+        }
+
+        private float glyphSp() {
+            if ("sm".equals(fontScale)) return 15f;
+            if ("lg".equals(fontScale)) return 18.5f;
+            if ("xl".equals(fontScale)) return 20f;
+            return 17f;
+        }
+
         @Override
         public void onDestroy() {
             items.clear();
@@ -102,6 +126,7 @@ public class AldenWidgetService extends RemoteViewsService {
             String time = obj.optString("time", "");
             boolean archived = obj.optBoolean("archived", false);
             boolean isFuture = obj.optBoolean("isFuture", false);
+            boolean isOverdue = obj.optBoolean("isOverdue", false);
             boolean hasPhoto = obj.optBoolean("hasPhoto", false);
             String colorStr = obj.optString("color", "#4D7C6F");
             int parsedColor = ContextCompat.getColor(context, R.color.widget_accent);
@@ -109,22 +134,38 @@ public class AldenWidgetService extends RemoteViewsService {
                 parsedColor = Color.parseColor(colorStr);
             } catch (Exception ignored) {
             }
+            int overdueColor = Color.parseColor("#D9534F");
 
             RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.alden_widget_item);
-            String glyph = isFuture ? "◇" : ("todo".equals(type) ? (archived ? "✓" : "□") : "●");
+            String glyph = isFuture ? "◌" : ("todo".equals(type) ? (archived ? "✓" : "○") : "●");
             rv.setTextViewText(R.id.widget_item_glyph, glyph);
-            rv.setTextColor(R.id.widget_item_glyph, parsedColor);
+            rv.setTextColor(R.id.widget_item_glyph, isOverdue ? overdueColor : parsedColor);
+            rv.setTextViewTextSize(R.id.widget_item_glyph, TypedValue.COMPLEX_UNIT_SP, glyphSp());
+
             rv.setTextViewText(R.id.widget_item_text, text);
+            rv.setTextViewTextSize(R.id.widget_item_text, TypedValue.COMPLEX_UNIT_SP, textSp());
+
             rv.setTextViewText(R.id.widget_item_time, time);
             rv.setTextColor(
                     R.id.widget_item_time,
-                    isFuture ? parsedColor : ContextCompat.getColor(context, R.color.widget_muted));
+                    isOverdue ? overdueColor : (isFuture ? parsedColor : ContextCompat.getColor(context, R.color.widget_muted)));
+            rv.setTextViewTextSize(R.id.widget_item_time, TypedValue.COMPLEX_UNIT_SP, timeSp());
             rv.setViewVisibility(R.id.widget_item_photo, hasPhoto ? View.VISIBLE : View.GONE);
 
-            Intent fillIn = new Intent();
-            fillIn.putExtra("alden_action", "edit");
-            fillIn.putExtra("alden_entry_id", id);
-            rv.setOnClickFillInIntent(R.id.widget_item_root, fillIn);
+            Intent editFillIn = new Intent();
+            editFillIn.putExtra("alden_action", "edit");
+            editFillIn.putExtra("alden_entry_id", id);
+            rv.setOnClickFillInIntent(R.id.widget_item_root, editFillIn);
+            rv.setOnClickFillInIntent(R.id.widget_item_text, editFillIn);
+
+            if ("todo".equals(type)) {
+                Intent toggleFillIn = new Intent();
+                toggleFillIn.putExtra("alden_action", "toggle_todo");
+                toggleFillIn.putExtra("alden_entry_id", id);
+                rv.setOnClickFillInIntent(R.id.widget_item_glyph, toggleFillIn);
+            } else {
+                rv.setOnClickFillInIntent(R.id.widget_item_glyph, editFillIn);
+            }
             return rv;
         }
 

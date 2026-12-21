@@ -799,8 +799,8 @@ test('v13: Settings moved to bottom-left cog button, removed from top tabs', () 
 
 test('v13: Cancel button on overlay & inline +New composer, never Close', () => {
   assert.ok(!html.includes("textContent = 'Close'"), 'should never rename + New to Close');
-  assert.ok(html.includes('onclick="closeOverlay()" class="tap-feel px-2.5 py-1.5'), 'overlay Cancel button missing');
-  assert.ok(html.includes('onclick="closeInlineComposer()" class="tap-feel px-2.5 py-1.5'), 'inline Cancel button missing');
+  assert.ok(html.includes('onclick="closeOverlay()" class="tap-feel h-8 inline-flex items-center px-3'), 'overlay Cancel button missing');
+  assert.ok(html.includes('onclick="closeInlineComposer()" class="tap-feel h-8 inline-flex items-center px-3'), 'inline Cancel button missing');
   run("setAppTab('timeline'); document.getElementById('app-inline-composer').classList.remove('is-open'); toggleInlineComposer();");
   assert.ok(getEl('app-inline-composer').classList.contains('is-open'));
   assert.ok(getEl('app-new-btn').classList.contains('hidden'), '+ New should hide when inline composer is open');
@@ -872,7 +872,7 @@ test('v13.1: gesturesEnabled toggle, settings instructions, and footer hint remo
   run('attachSwipe(__fakeEl, "x", true);');
   assert.strictEqual(added, 0, 'attachSwipe must skip listeners when gestures disabled');
   run('renderTodos();');
-  assert.strictEqual(getEl('todo-swipe-hint').textContent, 'Tap circle to archive.');
+  assert.ok(!html.includes('id="todo-swipe-hint"'), 'todo-swipe-hint sub-bar should be removed in unified To-Do layout');
 });
 
 test('v13.1: restore backup UI, markdown round-trip, and JSON restore', () => {
@@ -1660,7 +1660,7 @@ test('v17.3: QuickCaptureActivity, transparent theme, queries, and ACTION_NOOP r
   const qca = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/QuickCaptureActivity.java'), 'utf8');
   assert.ok(qca.includes('registerPlugin(AldenWidgetPlugin.class)'), 'QuickCaptureActivity must register AldenWidgetPlugin');
   assert.ok(qca.includes('Color.TRANSPARENT'), 'QuickCaptureActivity WebView must be transparent');
-  assert.ok(qca.includes('setPendingLaunch(action, mode, entryId, true)'), 'QuickCaptureActivity must pass overlayOnly=true');
+  assert.ok(qca.includes('setPendingLaunch(action, mode, entryId, transcript, true)'), 'QuickCaptureActivity must pass overlayOnly=true');
 
   const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
   assert.ok(manifest.includes('android:name=".QuickCaptureActivity"'), 'manifest missing QuickCaptureActivity');
@@ -1729,7 +1729,7 @@ test('v17.4: compact and full renderRailRow use auto-scaling timestamp columns w
   assert.ok(!html.includes('grid-cols-[36px_16px_1fr]'), 'fixed 36px compact column should be replaced');
   assert.ok(!html.includes('grid-cols-[54px_16px_1fr]'), 'fixed 54px timeline column should be replaced');
   assert.ok(html.includes('grid-cols-[minmax(3.8rem,auto)_16px_1fr]'), 'compact row should use minmax(3.8rem,auto)');
-  assert.ok(html.includes('grid-cols-[minmax(4.2rem,auto)_16px_1fr]'), 'timeline row should use minmax(4.2rem,auto)');
+  assert.ok(html.includes('grid-cols-[minmax(3.1rem,auto)_16px_1fr]'), 'timeline row should use minmax(3.1rem,auto)');
   run('db = defaultData();');
   const log = run("db.entries.find(e => e.type === 'log')");
   const compactHtml = run('renderRailRow(' + JSON.stringify(log) + ', 0, 1, { compact: true })');
@@ -1929,6 +1929,98 @@ test('v17.5: offline Tailwind bundled for Android and prototype overlay hints re
   assert.ok(!wwwHtml.includes('https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js'), 'www/index.html must not depend on remote Tailwind CDN');
   assert.ok(!html.includes("Try 'Pay bills"), 'prototype placeholder must be removed');
   assert.ok(!html.includes('Hold <strong>Now</strong>: 2D Cal'), 'prototype overlay hint row must be removed');
+});
+
+// ---------- J. v17.6 Pixel 8 & Small-Phone Widget + App Polish Tests ----------
+test('v17.6: syncNativeWidget includes overdue to-dos with short date and fontScale', () => {
+  let payload = null;
+  mockWindow.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: { AldenWidget: { syncWidgetData: p => { payload = p; } } }
+  };
+  try {
+    run("db = defaultData(); db.settings.fontScale = 'lg'; db.settings.autoRollMissedTodos = true; db.entries.push({ id:'ov_test', type:'todo', text:'Claim blue Cross', timestamp: new Date(Date.now() - 86400000*5).toISOString(), hasTime:false, isFuture:false, isDated:true, archived:false }); syncNativeWidget();");
+    assert.ok(payload, 'syncWidgetData should be called');
+    assert.strictEqual(payload.fontScale, 'lg', 'fontScale must sync to native widget');
+    const items = JSON.parse(payload.entries);
+    const ov = items.find(x => x.id === 'ov_test');
+    assert.ok(ov, 'overdue to-do must appear in native widget payload');
+    assert.strictEqual(ov.isOverdue, true, 'overdue flag must be set');
+    assert.ok(ov.time && ov.time.length > 0, 'overdue to-do must include short date timestamp');
+  } finally {
+    delete mockWindow.Capacitor;
+  }
+});
+
+test('v17.6: renderRailRow suppresses duplicate main HH:MM subtitle while keeping repeat and extra reminder times', () => {
+  run("db = defaultData(); db.settings.timeFormat = '24h';");
+  const d = new Date(Date.now() + 86400000 * 3);
+  d.setHours(15, 30, 0, 0);
+  const dupEntry = { id: 'f_dup', type: 'todo', text: 'Mla09 exam', timestamp: d.toISOString(), hasTime: true, isFuture: true, isDated: true, repeat: 'none', reminderTimes: ['15:30'], archived: false };
+  const rowDup = run('renderRailRow(' + JSON.stringify(dupEntry) + ', 0, 1, { isFuture: true })');
+  const matches = rowDup.match(/15:30/g) || [];
+  assert.strictEqual(matches.length, 1, 'duplicate 15:30 subtitle should be suppressed, got: ' + matches.length);
+
+  const extraEntry = { ...dupEntry, id: 'f_extra', repeat: 'daily', reminderTimes: ['15:30', '09:00'] };
+  const rowExtra = run('renderRailRow(' + JSON.stringify(extraEntry) + ', 0, 1, { isFuture: true })');
+  assert.ok(rowExtra.includes('↻') && rowExtra.includes('09:00'), 'repeat summary and extra reminder time must remain');
+  assert.strictEqual((rowExtra.match(/15:30/g) || []).length, 1, 'main 15:30 should still appear only once');
+});
+
+test('v17.6: archiveTodoAnimated passes undoFn on all completion branches and toast clears bottom bar', () => {
+  const fnStart = html.indexOf('function archiveTodoAnimated(');
+  const fnEnd = html.indexOf('const completeEntryAnimated', fnStart);
+  const fnBody = html.slice(fnStart, fnEnd);
+  const calls = [...fnBody.matchAll(/showToast\([^;]+;/g)].map(m => m[0]);
+  assert.strictEqual(calls.length, 5, 'expected 5 showToast calls in archiveTodoAnimated');
+  calls.forEach(c => assert.ok(c.includes('undoFn'), `missing undoFn in: ${c}`));
+  assert.ok(html.includes('bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px))'), '#toast must clear pinned bottom bar');
+});
+
+test('v17.6: icon-only dictate buttons, enlarged pinned bottom bar, and unified renderTodos rail layout', () => {
+  for (const id of ['overlay-mic-btn', 'inline-mic-btn', 'rowedit-mic-btn']) {
+    const m = html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>[\\s\\S]*?<\\/button>`));
+    assert.ok(m, `missing #${id}`);
+    assert.ok(m[0].includes('w-8 h-8'), `#${id} should be w-8 h-8 to match neighbouring buttons`);
+    assert.ok(!m[0].includes('Dictate<'), `#${id} should be icon-only with no visible Dictate text`);
+  }
+  assert.ok(html.includes('id="app-bottom-bar"'), 'missing #app-bottom-bar');
+  const cog = html.match(/<button[^>]*id="app-settings-cog-btn"[^>]*>/);
+  const goBtn = html.match(/<button[^>]*id="app-goto-date-btn"[^>]*>/);
+  assert.ok(cog && cog[0].includes('w-11 h-11'), 'settings cog should be enlarged to w-11 h-11');
+  assert.ok(goBtn && goBtn[0].includes('h-11'), 'Go to date button should be enlarged to h-11');
+  assert.ok(html.includes('id="setting-autolog-todo"') && html.indexOf('id="setting-autolog-todo"') > html.indexOf('data-settings-group="behavior"'), 'Auto-log completed should live in Settings > Behavior');
+  run("db = defaultData(); state.editingEntryId = null; renderTodos();");
+  const activeHtml = getEl('app-todo-active').innerHTML;
+  assert.ok(activeHtml.includes('grid-cols-[minmax(3.1rem,auto)_16px_1fr]'), 'renderTodos must use unified renderRailRow grid');
+  assert.ok(activeHtml.includes('id="todo-today-anchor"'), 'renderTodos must keep #todo-today-anchor');
+});
+
+test('v17.6: native WidgetActionActivity, AldenCalendarPlugin, round glyphs, font scaling, and direct speech launcher', () => {
+  const root = path.join(__dirname, '..');
+  const wa = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/WidgetActionActivity.java'), 'utf8');
+  assert.ok(wa.includes('toggle_todo') && wa.includes('KEY_PENDING_TOGGLES'), 'WidgetActionActivity must handle toggle_todo');
+  assert.ok(wa.includes('DOUBLE_TAP_WINDOW_MS') && wa.includes('KEY_LAST_TAP_ID'), 'WidgetActionActivity must gate edit on double-tap');
+
+  const cal = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenCalendarPlugin.java'), 'utf8');
+  assert.ok(cal.includes('CalendarContract.Events') && cal.includes('upsertEvent') && cal.includes('deleteEvent') && cal.includes('openEvent'), 'AldenCalendarPlugin must implement CalendarContract sync');
+
+  const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
+  assert.ok(svc.includes('"◌"') && svc.includes('"○"') && svc.includes('"●"') && svc.includes('"✓"'), 'AldenWidgetService must use round app-matching glyphs');
+  assert.ok(svc.includes('setTextViewTextSize'), 'AldenWidgetService must scale text from KEY_FONT_SCALE');
+  assert.ok(svc.includes('toggle_todo') && svc.includes('R.id.widget_item_glyph'), 'todo checkbox glyph must bind toggle_todo fill-in intent');
+
+  const qc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/QuickCaptureActivity.java'), 'utf8');
+  assert.ok(qc.includes('speechLauncher') && qc.includes('voice_result') && qc.includes('AldenCalendarPlugin'), 'QuickCaptureActivity must launch speech directly and register AldenCalendarPlugin');
+  assert.ok(qc.indexOf('super.onCreate(savedInstanceState);') < qc.indexOf('speechLauncher = registerForActivityResult('), 'speechLauncher must register after super.onCreate');
+
+  const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+  assert.ok(manifest.includes('WidgetActionActivity'), 'manifest must register WidgetActionActivity');
+  assert.ok(manifest.includes('READ_CALENDAR') && manifest.includes('WRITE_CALENDAR'), 'manifest must declare calendar permissions');
+
+  const itemXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget_item.xml'), 'utf8');
+  assert.ok(itemXml.includes('android:paddingStart="0dp"'), 'widget item should tighten left padding');
+  assert.ok(itemXml.includes('android:layout_width="26dp"'), 'todo checkbox glyph should have wide tap target');
 });
 
 console.log(`TOTAL: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);

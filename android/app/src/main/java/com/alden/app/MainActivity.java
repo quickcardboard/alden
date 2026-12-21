@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AldenWidgetPlugin.class);
+        registerPlugin(AldenCalendarPlugin.class);
         super.onCreate(savedInstanceState);
         captureWidgetIntent(getIntent(), false);
     }
