@@ -92,15 +92,30 @@
       return _photoIdbPromise;
     }
 
+    // Photos IndexedDB has confirmed it stored: key -> the exact data URL stored.
+    // saveDB() only replaces a photo with an "idb:" reference when it is in here,
+    // so localStorage never points at a photo that was not actually written.
+    const PHOTO_PERSISTED = new Map();
+    const PHOTO_WRITING = new Map();
+
+    // Resolves true once the photo is committed to IndexedDB, false otherwise.
     function idbPutPhoto(id, dataUrl) {
-      if (!id || !dataUrl) return;
+      if (!id || !dataUrl) return Promise.resolve(false);
       PHOTO_CACHE.set(id, dataUrl);
-      openPhotoIDB().then(dbInst => {
-        if (!dbInst) return;
+      if (PHOTO_PERSISTED.get(id) === dataUrl) return Promise.resolve(true);
+      if (PHOTO_WRITING.get(id) === dataUrl) return Promise.resolve(false);
+      PHOTO_WRITING.set(id, dataUrl);
+      return openPhotoIDB().then(dbInst => new Promise(resolve => {
+        if (!dbInst) { resolve(false); return; }
         try {
           const tx = dbInst.transaction(PHOTO_IDB_STORE, 'readwrite');
           tx.objectStore(PHOTO_IDB_STORE).put(dataUrl, id);
-        } catch (e) {}
+          tx.oncomplete = () => { PHOTO_PERSISTED.set(id, dataUrl); resolve(true); };
+          tx.onerror = tx.onabort = () => resolve(false);
+        } catch (e) { resolve(false); }
+      })).then(ok => {
+        if (PHOTO_WRITING.get(id) === dataUrl) PHOTO_WRITING.delete(id);
+        return ok;
       });
     }
 
@@ -136,6 +151,7 @@
               rq.onsuccess = () => {
                 if (rq.result) {
                   PHOTO_CACHE.set(key, rq.result);
+                  PHOTO_PERSISTED.set(key, rq.result);
                   e.photo = rq.result;
                   updated = true;
                 }
@@ -175,30 +191,51 @@
       } catch (e) {}
     }
 
+    // Builds what goes into localStorage. Large photos become "idb:<id>"
+    // references, but only once IndexedDB has confirmed storing them
+    // (or when forceRefs is set, as a last resort when localStorage is full).
+    function serializeForStorage(forceRefs) {
+      const unconfirmed = [];
+      const entries = (db.entries || []).map(e => {
+        if (!(e && typeof e.photo === 'string' && e.photo.startsWith('data:') && e.photo.length > 4096 && e.id)) return e;
+        if (PHOTO_PERSISTED.get(e.id) === e.photo || forceRefs) return Object.assign({}, e, { photo: `idb:${e.id}` });
+        unconfirmed.push(e);
+        return e;
+      });
+      return { json: JSON.stringify({ settings: db.settings, entries }), unconfirmed };
+    }
+
+    let _photoResaveTimer = null;
     function saveDB() {
       if (storageBlocked) {
         if (typeof showToast === 'function') showToast(storageProblem || 'Saving is paused', null, { duration: 6000 });
         return;
       }
+      const useIdb = typeof indexedDB !== 'undefined';
       try {
-        const useIdb = typeof indexedDB !== 'undefined';
-        const serializable = useIdb
-          ? {
-              settings: db.settings,
-              entries: (db.entries || []).map(e => {
-                if (e && typeof e.photo === 'string' && e.photo.startsWith('data:') && e.photo.length > 4096) {
-                  const key = e.id || ('p_' + Date.now());
-                  idbPutPhoto(key, e.photo);
-                  return Object.assign({}, e, { photo: `idb:${key}` });
-                }
-                return e;
-              })
-            }
-          : db;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+        if (!useIdb) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        } else {
+          const { json, unconfirmed } = serializeForStorage(false);
+          try {
+            localStorage.setItem(STORAGE_KEY, json);
+          } catch (quotaErr) {
+            // Too big with the new photos inline: store references instead.
+            // The photo writes below are already under way.
+            localStorage.setItem(STORAGE_KEY, serializeForStorage(true).json);
+          }
+          // Move new photos into IndexedDB, then save again so they become references.
+          unconfirmed.forEach(e => {
+            idbPutPhoto(e.id, e.photo).then(ok => {
+              if (!ok) return;
+              clearTimeout(_photoResaveTimer);
+              _photoResaveTimer = setTimeout(saveDB, 50);
+            });
+          });
+        }
       } catch (e) {
         if (typeof showToast === 'function') {
-          showToast('Storage almost full — back up now and remove large photos');
+          showToast('Could not save: storage is full. Back up now and remove large photos.', null, { duration: 6000 });
         }
       }
       syncNativeWidget();

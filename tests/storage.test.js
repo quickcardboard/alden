@@ -56,3 +56,50 @@ test('valid saved data loads and keeps unknown fields', () => {
   assert.strictEqual(recoveryKeys(store).length, 0);
 });
 
+const bigPhoto = 'data:image/jpeg;base64,' + 'A'.repeat(6000);
+
+test('a new photo stays inline until IndexedDB confirms it, then becomes a reference', async () => {
+  const idb = fakeIndexedDB();
+  const { run, store } = loadApp({ capacitor: nativeCapacitor(), globals: { indexedDB: idb } });
+  run(`db.entries.push(makeDemoEntry({ id: 'p1', type: 'log', text: 'pic', timestamp: new Date().toISOString(), photo: ${JSON.stringify(bigPhoto)} })); saveDB();`);
+
+  const first = JSON.parse(store[KEY]).entries.find(e => e.id === 'p1');
+  assert.strictEqual(first.photo, bigPhoto, 'inline before the write is confirmed');
+
+  await tick(120);
+  const second = JSON.parse(store[KEY]).entries.find(e => e.id === 'p1');
+  assert.strictEqual(second.photo, 'idb:p1', 'reference after the write is confirmed');
+  assert.strictEqual(idb.data.get('p1'), bigPhoto);
+});
+
+test('saving again does not rewrite photos that are already stored', async () => {
+  const idb = fakeIndexedDB();
+  const { run } = loadApp({ capacitor: nativeCapacitor(), globals: { indexedDB: idb } });
+  run(`db.entries.push(makeDemoEntry({ id: 'p1', type: 'log', text: 'pic', timestamp: new Date().toISOString(), photo: ${JSON.stringify(bigPhoto)} })); saveDB();`);
+  await tick(120);
+  const putsAfterFirst = idb.stats.puts;
+  for (let i = 0; i < 5; i++) run('saveDB()');
+  await tick(120);
+  assert.strictEqual(idb.stats.puts, putsAfterFirst, 'no extra photo writes');
+});
+
+test('photos loaded from IndexedDB are not written back on save', async () => {
+  const idb = fakeIndexedDB();
+  idb.data.set('p1', bigPhoto);
+  const saved = { settings: {}, entries: [{ id: 'p1', type: 'log', text: 'pic', timestamp: '2026-01-01T10:00:00.000Z', photo: 'idb:p1' }] };
+  const { run, store } = loadApp({ storage: { [KEY]: JSON.stringify(saved) }, capacitor: nativeCapacitor(), globals: { indexedDB: idb } });
+  await run('idbHydratePhotos()');
+  assert.strictEqual(run("db.entries[0].photo"), bigPhoto, 'hydrated in memory');
+  run('saveDB()');
+  await tick(60);
+  assert.strictEqual(idb.stats.puts, 0);
+  assert.strictEqual(JSON.parse(store[KEY]).entries[0].photo, 'idb:p1');
+});
+
+test('if IndexedDB fails, the photo stays inline instead of being lost', async () => {
+  const idb = fakeIndexedDB({ fail: true });
+  const { run, store } = loadApp({ capacitor: nativeCapacitor(), globals: { indexedDB: idb } });
+  run(`db.entries.push(makeDemoEntry({ id: 'p1', type: 'log', text: 'pic', timestamp: new Date().toISOString(), photo: ${JSON.stringify(bigPhoto)} })); saveDB();`);
+  await tick(120);
+  assert.strictEqual(JSON.parse(store[KEY]).entries.find(e => e.id === 'p1').photo, bigPhoto);
+});

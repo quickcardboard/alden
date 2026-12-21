@@ -1993,7 +1993,7 @@ test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circle
   for (const fn of ['openPhotoIDB', 'idbPutPhoto', 'idbHydratePhotos', 'getEntryPhotoSrc', 'syncNativeNotifications', 'handleNativeAppBack', 'toggleRowExpand']) {
     assert.strictEqual(run(`typeof ${fn}`), 'function', `missing function ${fn}`);
   }
-  assert.ok(html.includes('Storage almost full'), 'saveDB must warn on localStorage quota error');
+  assert.ok(html.includes('Could not save: storage is full'), 'saveDB must warn on localStorage quota error');
 
   // Larger invisible touch target around check circle
   run('db = defaultData();');
