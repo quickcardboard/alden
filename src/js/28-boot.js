@@ -36,34 +36,51 @@
     syncDateTimeControlsUI();
     renderTimeQuickJumps();
     renderGCalSettingsUI();
-    setAppTab('timeline');
-    if (isNativeApp()) setMobilePane('app');
-    else renderPaneVisibility();
-    renderAll();
-    idbHydratePhotos();
-    if (isNativeApp()) {
+
+    // Everything the full app needs. The widget overlay skips this: it never
+    // shows the app, and rendering a year of entries costs ~0.5 s on a phone.
+    function bootFullApp() {
+      setAppTab('timeline');
+      if (isNativeApp()) setMobilePane('app');
+      else renderPaneVisibility();
+      renderAll();
+      idbHydratePhotos();
+      if (isNativeApp()) {
+        syncNativeWidget();
+        syncNativeNotifications();
+        loadDeviceCalendars();
+        pullNativeCalendarEvents();
+      }
+      setTimeout(moveAppUnderline, 60);
+    }
+
+    if (!isNativeApp()) {
+      bootFullApp();
+    } else {
       window.addEventListener('alden-widget-launch', e => handleWidgetLaunchAction(e.detail));
       window.addEventListener('alden-overlay-back', handleNativeOverlayBack);
       window.addEventListener('alden-app-back', handleNativeAppBack);
-      consumeNativeWidgetToggles();
-      syncNativeWidget();
-      syncNativeNotifications();
-      loadDeviceCalendars();
-      pullNativeCalendarEvents();
       // Show the page only once we know whether this is the app or the widget
       // overlay. The timeout is a safety net if the native call never answers.
       const revealAfterBoot = () => document.documentElement.classList.remove('alden-booting');
       setTimeout(revealAfterBoot, 1500);
-      try {
-        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
-        if (plugin && typeof plugin.consumePendingLaunch === 'function') {
-          plugin.consumePendingLaunch()
-            .then(res => { try { handleWidgetLaunchAction(res); } finally { requestAnimationFrame(revealAfterBoot); } })
-            .catch(revealAfterBoot);
-        } else {
-          revealAfterBoot();
-        }
-      } catch (e) { revealAfterBoot(); }
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+      const launch = (plugin && typeof plugin.consumePendingLaunch === 'function')
+        ? plugin.consumePendingLaunch()
+        : Promise.resolve(null);
+      // Apply widget check-offs first, so nothing this page saves can undo them.
+      Promise.resolve(consumeNativeWidgetToggles())
+        .catch(() => {})
+        .then(() => launch)
+        .then(res => {
+          if (res && res.overlayOnly) {
+            state.isOverlayOnly = true;
+            return idbHydratePhotos().then(() => handleWidgetLaunchAction(res));
+          }
+          bootFullApp();
+          handleWidgetLaunchAction(res);
+        })
+        .catch(() => { if (!state.isOverlayOnly) bootFullApp(); })
+        .finally(() => requestAnimationFrame(revealAfterBoot));
     }
-    setTimeout(moveAppUnderline, 60);
     if (storageProblem) showToast(storageProblem, null, { duration: 9000 });

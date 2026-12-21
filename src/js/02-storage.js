@@ -139,7 +139,7 @@
           let updated = false;
           const done = () => {
             if (--pending <= 0) {
-              if (updated && typeof renderAll === 'function') renderAll();
+              if (updated && typeof renderAll === 'function' && !state.isOverlayOnly) renderAll();
               resolve();
             }
           };
