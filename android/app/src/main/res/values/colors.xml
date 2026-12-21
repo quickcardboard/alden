@@ -8,4 +8,6 @@
     <color name="widget_accent">#4D7C6F</color>
     <color name="widget_accent_soft">#1F4D7C6F</color>
     <color name="widget_divider">#E5E1D8</color>
+    <color name="widget_bg_solid">#F7F5F2</color>
+    <color name="widget_bg_clear">#00F7F5F2</color>
 </resources>

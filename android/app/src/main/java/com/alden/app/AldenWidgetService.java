@@ -28,6 +28,7 @@ public class AldenWidgetService extends RemoteViewsService {
         private final Context context;
         private final List<JSONObject> items = new ArrayList<>();
         private String fontScale = "md";
+        private final java.util.Set<String> expanded = new java.util.HashSet<>();
 
         AldenWidgetFactory(Context context) {
             this.context = context;
@@ -50,6 +51,10 @@ public class AldenWidgetService extends RemoteViewsService {
             String mode = prefs.getString(AldenWidgetProvider.KEY_MODE, "auto");
             String raw = prefs.getString(AldenWidgetProvider.KEY_ENTRIES, "[]");
             fontScale = prefs.getString(AldenWidgetProvider.KEY_FONT_SCALE, "md");
+            expanded.clear();
+            for (String x : prefs.getString(AldenWidgetProvider.KEY_EXPANDED, "").split(",")) {
+                if (!x.isEmpty()) expanded.add(x);
+            }
             boolean allowDividers = "auto".equals(mode) || "todo".equals(mode);
             try {
                 JSONArray arr = new JSONArray(raw);
@@ -123,6 +128,9 @@ public class AldenWidgetService extends RemoteViewsService {
             String id = obj.optString("id", "");
             String type = obj.optString("type", "log");
             String text = obj.optString("text", "");
+            String full = obj.optString("full", text);
+            boolean canExpand = full.length() > 34 || full.contains("\n") || !full.equals(text);
+            boolean isExpanded = canExpand && expanded.contains(id);
             String time = obj.optString("time", "");
             boolean archived = obj.optBoolean("archived", false);
             boolean isFuture = obj.optBoolean("isFuture", false);
@@ -136,13 +144,14 @@ public class AldenWidgetService extends RemoteViewsService {
             }
             int overdueColor = Color.parseColor("#D9534F");
 
-            RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.alden_widget_item);
+            RemoteViews rv = new RemoteViews(context.getPackageName(),
+                    isExpanded ? R.layout.alden_widget_item_expanded : R.layout.alden_widget_item);
             String glyph = isFuture ? "◌" : ("todo".equals(type) ? (archived ? "✓" : "○") : "●");
             rv.setTextViewText(R.id.widget_item_glyph, glyph);
             rv.setTextColor(R.id.widget_item_glyph, isOverdue ? overdueColor : parsedColor);
             rv.setTextViewTextSize(R.id.widget_item_glyph, TypedValue.COMPLEX_UNIT_SP, glyphSp());
 
-            rv.setTextViewText(R.id.widget_item_text, text);
+            rv.setTextViewText(R.id.widget_item_text, isExpanded ? full : text);
             rv.setTextViewTextSize(R.id.widget_item_text, TypedValue.COMPLEX_UNIT_SP, textSp());
 
             rv.setTextViewText(R.id.widget_item_time, time);
@@ -159,8 +168,9 @@ public class AldenWidgetService extends RemoteViewsService {
             rv.setViewVisibility(R.id.widget_rail_bottom, connectBottom ? View.VISIBLE : View.INVISIBLE);
 
             Intent editFillIn = new Intent();
-            editFillIn.putExtra("alden_action", "edit");
+            editFillIn.putExtra("alden_action", "tap");
             editFillIn.putExtra("alden_entry_id", id);
+            editFillIn.putExtra("alden_can_expand", canExpand);
             rv.setOnClickFillInIntent(R.id.widget_item_root, editFillIn);
             rv.setOnClickFillInIntent(R.id.widget_item_text, editFillIn);
 
@@ -205,7 +215,7 @@ public class AldenWidgetService extends RemoteViewsService {
 
         @Override
         public int getViewTypeCount() {
-            return 2;
+            return 3;
         }
 
         @Override

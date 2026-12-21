@@ -757,10 +757,21 @@ test('v13.1: restore backup UI, markdown round-trip, and JSON restore', () => {
   assert.strictEqual(run('applyRestoredBackupData({ entries: [] })'), false, 'empty backup should return false');
 });
 
+test('widget preview row: a tap unfolds a long row, a double tap edits', () => {
+  run(`db = defaultData(); state.widgetExpanded = {}; state.widgetLastTap = null;
+    db.entries.unshift({ id: 'long1', type: 'log', text: 'A long entry that needs more than one line to read in full', timestamp: new Date().toISOString(), hasTime: true });
+    closeOverlay && closeOverlay();`);
+  run("widgetRowTap('long1')");
+  assert.strictEqual(run("!!state.widgetExpanded.long1"), true, 'first tap unfolds');
+  run("widgetRowTap('long1')");
+  assert.strictEqual(run("!!state.widgetExpanded.long1"), false, 'double tap undoes the unfold');
+  assert.strictEqual(run("state.overlayEditId"), 'long1', 'double tap edits');
+});
+
 test('v13: tapping a widget row opens overlay edit & saves in place without duplicating', () => {
   run("db = defaultData(); db.settings.widgetRows = 3; state.activeWidgetTab = 'auto'; renderWidgetTimeline();");
   const wHtml = getEl('widget-timeline-list').innerHTML;
-  assert.ok(wHtml.includes('openOverlayForEdit('), 'widget rows should wire double-tap openOverlayForEdit');
+  assert.ok(wHtml.includes('widgetRowTap('), 'widget rows: tap shows in full, double-tap edits');
   const target = run("db.entries.find(e => e.type === 'log')");
   const beforeLen = run('db.entries.length');
   run('openOverlayForEdit(' + JSON.stringify(target.id) + ')');
@@ -842,7 +853,7 @@ test('v13.2: widget renders thin divider between pinned To-Dos & log, scrollable
   assert.ok(wHtml.includes('data-widget-pinned-divider="1"'), 'missing thin divider between pinned To-Dos and dated entries');
   assert.ok(wHtml.includes('Yesterday'), 'widget should include Yesterday section header');
   // Verify widgetRows=2 does NOT truncate today+yesterday entries to just 2 items
-  const rowCount = (wHtml.match(/openOverlayForEdit\(/g) || []).length;
+  const rowCount = (wHtml.match(/widgetRowTap\(/g) || []).length;
   assert.ok(rowCount > 2, 'widget should render all pinned + today + yesterday rows for scrolling, got ' + rowCount);
   // Ensure entries from 5 days ago are NOT included
   const oldEntry = run("db.entries.find(e => e.id === 'd6a')");
@@ -1746,7 +1757,7 @@ test('v17.5: Android widget item puts timestamp LEFT of dot icon and supports di
   assert.ok(widgetXml.includes('android:id="@+id/widget_root"'), 'widget root ID required for ACTION_NOOP');
 
   const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
-  assert.ok(svc.includes('return 2;'), 'AldenWidgetService getViewTypeCount must return 2');
+  assert.ok(svc.includes('return 3;'), 'AldenWidgetService getViewTypeCount: item, expanded item, divider');
   assert.ok(svc.includes('isDivider') && svc.includes('alden_widget_divider'), 'AldenWidgetService must render dividers');
   assert.ok(svc.includes('hasPhoto') && svc.includes('widget_item_photo'), 'AldenWidgetService must toggle photo icon');
 
@@ -1865,7 +1876,7 @@ test('v17.6: native WidgetActionActivity, AldenCalendarPlugin, round glyphs, fon
 
   const itemXml = fs.readFileSync(path.join(root, 'android/app/src/main/res/layout/alden_widget_item.xml'), 'utf8');
   assert.ok(itemXml.includes('android:paddingStart="0dp"'), 'widget item should tighten left padding');
-  assert.ok(itemXml.includes('android:layout_width="26dp"'), 'todo checkbox glyph should have wide tap target');
+  assert.ok(itemXml.includes('android:layout_width="34dp"'), 'todo checkbox glyph should have wide tap target');
 });
 
 // ---------- K. v17.7 Native SAF Storage, Calendar Pull & Android Preview Parity Tests ----------

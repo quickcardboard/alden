@@ -32,19 +32,64 @@ public class WidgetActionActivity extends Activity {
             return;
         }
 
-        if ("edit".equals(action)) {
-            // One tap on a row opens it in the composer. (Widgets have no real
-            // double-tap: the first tap launches this activity, which covered
-            // the screen and swallowed the second tap.)
-            Intent qc = new Intent(this, QuickCaptureActivity.class);
-            qc.setAction("com.alden.app.WIDGET_EDIT");
-            qc.setData(android.net.Uri.parse("alden://widget/edit/" + android.net.Uri.encode(entryId)));
-            qc.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            qc.putExtra("alden_action", "edit");
-            qc.putExtra("alden_entry_id", entryId);
-            startActivity(qc);
-            overridePendingTransition(0, 0);
+        if ("tap".equals(action)) {
+            handleRowTap(prefs, entryId, intent.getBooleanExtra("alden_can_expand", false));
+            return;
         }
+
+        if ("edit".equals(action)) {
+            openEditor(entryId);
+        }
+    }
+
+    // Widgets get no double-tap event, so this activity (no window, finishes at
+    // once) compares each row tap with the previous one: a second tap on the
+    // same row within DOUBLE_TAP_MS opens the editor; otherwise a tap shows a
+    // long row in full or folds it back, and does nothing on a short one.
+    private static final long DOUBLE_TAP_MS = 550;
+
+    private void handleRowTap(SharedPreferences prefs, String entryId, boolean canExpand) {
+        long now = System.currentTimeMillis();
+        String lastId = prefs.getString(AldenWidgetProvider.KEY_LAST_TAP_ID, "");
+        long lastAt = prefs.getLong(AldenWidgetProvider.KEY_LAST_TAP_AT, 0);
+        boolean lastToggled = prefs.getBoolean(AldenWidgetProvider.KEY_LAST_TAP_TOGGLED, false);
+        SharedPreferences.Editor ed = prefs.edit();
+        if (entryId.equals(lastId) && now - lastAt >= 0 && now - lastAt < DOUBLE_TAP_MS) {
+            ed.remove(AldenWidgetProvider.KEY_LAST_TAP_ID).remove(AldenWidgetProvider.KEY_LAST_TAP_AT)
+                    .remove(AldenWidgetProvider.KEY_LAST_TAP_TOGGLED);
+            if (lastToggled) toggleExpanded(prefs, ed, entryId); // undo the first tap's fold/unfold
+            ed.apply();
+            if (lastToggled) AldenWidgetProvider.refreshLists(this);
+            openEditor(entryId);
+            return;
+        }
+        ed.putString(AldenWidgetProvider.KEY_LAST_TAP_ID, entryId)
+                .putLong(AldenWidgetProvider.KEY_LAST_TAP_AT, now)
+                .putBoolean(AldenWidgetProvider.KEY_LAST_TAP_TOGGLED, canExpand);
+        if (canExpand) toggleExpanded(prefs, ed, entryId);
+        ed.apply();
+        if (canExpand) AldenWidgetProvider.refreshLists(this);
+    }
+
+    private static void toggleExpanded(SharedPreferences prefs, SharedPreferences.Editor ed, String entryId) {
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<>();
+        for (String x : prefs.getString(AldenWidgetProvider.KEY_EXPANDED, "").split(",")) {
+            if (!x.isEmpty()) set.add(x);
+        }
+        if (!set.remove(entryId)) set.add(entryId);
+        while (set.size() > 20) set.remove(set.iterator().next());
+        ed.putString(AldenWidgetProvider.KEY_EXPANDED, android.text.TextUtils.join(",", set));
+    }
+
+    private void openEditor(String entryId) {
+        Intent qc = new Intent(this, QuickCaptureActivity.class);
+        qc.setAction("com.alden.app.WIDGET_EDIT");
+        qc.setData(android.net.Uri.parse("alden://widget/edit/" + android.net.Uri.encode(entryId)));
+        qc.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        qc.putExtra("alden_action", "edit");
+        qc.putExtra("alden_entry_id", entryId);
+        startActivity(qc);
+        overridePendingTransition(0, 0);
     }
 
     private void handleToggleTodo(SharedPreferences prefs, String entryId) {

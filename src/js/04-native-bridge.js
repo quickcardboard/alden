@@ -126,6 +126,7 @@
             ts: String(e.timestamp || ''),
             type: String(e.type || 'log'),
             text: String((e.text || '').split('\n')[0]).slice(0, 120),
+            full: String(e.text || '').slice(0, 600),
             time: String(timeTxt || ''),
             dayKey: (e.type === 'todo' && e.isDated === false && !isFut && !isOverdue) ? 'undated' : toLocalDateKey(e.timestamp),
             archived: !!e.archived,

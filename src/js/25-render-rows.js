@@ -122,19 +122,20 @@
 
       if (compact) {
         const firstLine = (e.text || '').split('\n')[0];
+        const widgetExpanded = !!(state.widgetExpanded && state.widgetExpanded[e.id]);
         const stamp = isFuture
           ? formatShortMonthDay(e.timestamp)
           : ((e.isDated === false || overdue) ? '' : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp)));
         return `
-          <div ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} class="todo-row relative grid grid-cols-[minmax(3.8rem,auto)_16px_1fr] gap-x-2.5 items-center py-1.5 text-xs ${overdue ? 'overdue-row px-1' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+          <div ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} class="todo-row relative grid grid-cols-[minmax(3.8rem,auto)_16px_1fr] gap-x-2.5 ${widgetExpanded ? 'items-start' : 'items-center'} py-1.5 text-xs ${overdue ? 'overdue-row px-1' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
             <span class="font-mono ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} text-right leading-5 whitespace-nowrap" style="${overdue ? 'color: var(--ql-overdue);' : (isFuture ? 'color: var(--ql-col-todo);' : '')}">${stamp}</span>
             <div class="relative h-full flex items-center justify-center">
               ${connectTop ? `<span class="absolute top-[-6px] bottom-1/2 left-1/2 -translate-x-1/2" style="${railTopStyle}"></span>` : ''}
               ${connectBottom ? `<span class="absolute top-1/2 bottom-[-6px] left-1/2 -translate-x-1/2" style="${railBotStyle}"></span>` : ''}
               <div class="relative z-10 flex items-center justify-center">${renderNodeIcon(e, isFuture)}</div>
             </div>
-            <div onclick="event.stopPropagation(); openOverlayForEdit('${jsArg(e.id)}')" title="Tap to edit" class="flex items-center gap-1 min-w-0 cursor-pointer">
-              <span class="truncate leading-5 ${e.type === 'notes' ? 'italic opacity-90' : ''}">${escapeHTML(firstLine)}</span>
+            <div onclick="event.stopPropagation(); widgetRowTap('${jsArg(e.id)}')" title="Tap to show in full · Double-tap to edit" class="flex items-center gap-1 min-w-0 cursor-pointer">
+              <span class="${widgetExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'} leading-5 ${e.type === 'notes' ? 'italic opacity-90' : ''}">${escapeHTML(widgetExpanded ? (e.text || '') : firstLine)}</span>
               ${e.photo ? `<button onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" class="tap-feel shrink-0 p-0.5 rounded hover:bg-[var(--ql-accent-soft)] transition" style="color: var(--ql-accent);" title="View photo">${PHOTO_ICON_SVG}</button>` : ''}
             </div>
           </div>
@@ -232,6 +233,30 @@
           </div>
         </div>
       `;
+    }
+
+    // Same as the home-screen widget: a tap shows a long row in full (or folds
+    // it), a second tap on the same row within WIDGET_DOUBLE_TAP_MS edits it.
+    const WIDGET_DOUBLE_TAP_MS = 550;
+    function widgetRowTap(id) {
+      const now = Date.now();
+      const last = state.widgetLastTap;
+      state.widgetExpanded = state.widgetExpanded || {};
+      if (last && last.id === id && now - last.at < WIDGET_DOUBLE_TAP_MS) {
+        state.widgetLastTap = null;
+        if (last.toggled) state.widgetExpanded[id] = !state.widgetExpanded[id];
+        renderWidgetTimeline();
+        openOverlayForEdit(id);
+        return;
+      }
+      const e = db.entries.find(x => x.id === id);
+      const text = (e && e.text) || '';
+      const canExpand = text.length > 34 || text.includes('\n');
+      state.widgetLastTap = { id, at: now, toggled: canExpand };
+      if (canExpand) {
+        state.widgetExpanded[id] = !state.widgetExpanded[id];
+        renderWidgetTimeline();
+      }
     }
 
     function renderWidgetTimeline() {

@@ -23,6 +23,11 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_ACCENT = "widget_accent";
     public static final String KEY_FONT_SCALE = "widget_font_scale";
     public static final String KEY_PENDING_TOGGLES = "pending_toggles";
+    /** Comma-separated ids of rows shown in full (toggled by a tap on the row). */
+    public static final String KEY_EXPANDED = "expanded_ids";
+    public static final String KEY_LAST_TAP_ID = "last_tap_id";
+    public static final String KEY_LAST_TAP_AT = "last_tap_at";
+    public static final String KEY_LAST_TAP_TOGGLED = "last_tap_toggled";
     public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
     public static final String ACTION_NOOP = "com.alden.app.ACTION_NOOP";
 
@@ -66,6 +71,14 @@ public class AldenWidgetProvider extends AppWidgetProvider {
             int appWidgetId,
             Bundle newOptions) {
         updateWidget(context, appWidgetManager, appWidgetId);
+    }
+
+    /** Re-reads the list only (keeps its scroll position). */
+    public static void refreshLists(Context context) {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+        int[] ids = mgr.getAppWidgetIds(new ComponentName(context, AldenWidgetProvider.class));
+        if (ids == null || ids.length == 0) return;
+        mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
     }
 
     public static void refreshAllWidgets(Context context) {
@@ -140,7 +153,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_mode_pill, modeLabel(mode));
         views.setTextColor(R.id.widget_mode_pill, accentColor);
         views.setTextViewTextSize(R.id.widget_mode_pill, TypedValue.COMPLEX_UNIT_SP, pillTextSp(fontScale));
-        views.setInt(R.id.widget_open_app, "setColorFilter", accentColor);
+        views.setInt(R.id.widget_logo_bg, "setColorFilter", accentColor);
         views.setInt(R.id.widget_mic_btn, "setColorFilter", accentColor);
         views.setTextViewText(R.id.widget_input_trigger, modePlaceholder(mode));
         views.setTextViewTextSize(R.id.widget_input_trigger, TypedValue.COMPLEX_UNIT_SP, triggerTextSp(fontScale));
@@ -191,7 +204,8 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setRemoteAdapter(R.id.widget_list, svcIntent);
         views.setEmptyView(R.id.widget_list, R.id.widget_empty);
 
-        // Route list item taps through WidgetActionActivity (tap the circle = complete, tap the row = edit)
+        // Route list item taps through WidgetActionActivity: tap the circle = complete,
+        // tap the row = show it in full, double-tap the row = edit
         Intent templateIntent = new Intent(context, WidgetActionActivity.class);
         templateIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         int tplFlags = PendingIntent.FLAG_UPDATE_CURRENT;
