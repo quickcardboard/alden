@@ -98,6 +98,17 @@
         new RegExp(`\\b(${SPOKEN_ORD_RE})(\\s+of\\s+(?:every|each)\\s+month)\\b`, 'gi'),
         (_, ord, post) => `${SPOKEN_ORD_MAP[ord.toLowerCase()] || ord}${post}`
       );
+      // Spoken clock hours ("half past six", "quarter to seven")
+      out = out.replace(
+        /\b(half\s+past|quarter\s+past|quarter\s+to|half)\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi,
+        (_, pre, w) => `${pre} ${SPOKEN_NUM_MAP[w.toLowerCase()]}`
+      );
+      // "first thing tomorrow" -> "tomorrow morning"; a bare "first thing" -> "morning"
+      out = out.replace(
+        /\bfirst\s+thing(?:\s+in\s+the\s+morning)?\s+(tomorrow|today|(?:on\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun))\b/gi,
+        (_, when) => `${when} morning`
+      );
+      out = out.replace(/\bfirst\s+thing(?:\s+in\s+the\s+morning|\s*$)/gi, 'morning');
       return out;
     }
 
@@ -455,6 +466,26 @@
           }
         }
 
+        // 1C2. One-off nth weekday of this or next month ("last friday of the month", "first monday of next month")
+        if (repeat === 'none' && !dateDetected) {
+          const nthOne = lower.match(new RegExp(`\\b(?:on\\s+the\\s+|the\\s+)?(1st|first|2nd|second|3rd|third|4th|fourth|last)\\s+(${DAY_RE})\\s+of\\s+(the|this|next)\\s+month\\b`));
+          if (nthOne) {
+            const ordMap = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4, last: -1 };
+            const nth = ordMap[nthOne[1]];
+            const wd = parseWeekdayToken(nthOne[2]);
+            const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+            let cand;
+            if (nthOne[3] === 'next') cand = getNthWeekdayOfMonth(now.getFullYear(), now.getMonth() + 1, wd, nth);
+            else {
+              cand = getNthWeekdayOfMonth(now.getFullYear(), now.getMonth(), wd, nth);
+              if (cand.getTime() < todayMid) cand = getNthWeekdayOfMonth(now.getFullYear(), now.getMonth() + 1, wd, nth);
+            }
+            targetDate = cand;
+            dateDetected = true;
+            stripMatch(new RegExp(escapeRegex(nthOne[0]), 'i'));
+          }
+        }
+
         // 1D. Shorthand multi-weekday ("every m/w/f", "every t/th")
         if (repeat === 'none') {
           const slash = parseShorthandSlashDays(lower);
@@ -552,7 +583,12 @@
 
         // 1F. Multi-weekday recurrence ("every tue and thur", "every mon, wed and fri")
         if (repeat === 'none') {
-          const multiDay = lower.match(new RegExp(`\\bevery\\s+(${DAY_RE}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*)${DAY_RE})+)\\b`));
+          // "every mon and wed", "every mon wed", or a bare list of two or more days ("gym mon wed fri") when not past tense.
+          const multiDay = (() => {
+            const m = lower.match(new RegExp(`\\b(every\\s+|on\\s+)?(${DAY_RE}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*|\\s+)${DAY_RE})+)\\b`));
+            if (!m || (isPastTense && !/^every/.test(m[1] || ''))) return null;
+            return [m[0], m[2]];
+          })();
           if (multiDay) {
             const tokens = multiDay[1].match(new RegExp(`\\b${DAY_RE}\\b`, 'g')) || [];
             repeatDays = [...new Set(tokens.map(parseWeekdayToken))].sort((a, b) => a - b);
@@ -745,6 +781,7 @@
           const inAnHr = lower.match(/\bin\s+an\s+hour\b/);
           const inTimeUnits = lower.match(/\bin\s+(\d+)\s+(hour|minute)s?\b/);
           const inAUnit = lower.match(/\bin\s+a\s+(day|week|month)\b/);
+          const endOfMonthName = lower.match(new RegExp(`\\b(?:by\\s+)?(?:the\\s+)?end\\s+of\\s+(${MONTH_RE})\\b`));
           const inDateUnits = lower.match(/\bin\s+(\d+)\s+(day|week|month)s?\b/);
           const weekFromDay = lower.match(new RegExp(`\\ba\\s+week\\s+from\\s+(today|tomorrow|${DAY_RE})\\b`));
 
@@ -808,10 +845,18 @@
             dateDetected = true;
             setTimeFromHM(17, 0);
             stripMatch(/\b(?:by\s+)?(?:eod|end\s+of\s+day)\b/i);
-          } else if (/\b(?:by\s+)?(?:eom|end\s+of\s+month)\b/.test(lower)) {
+          } else if (endOfMonthName) {
+            const mo = parseMonthToken(endOfMonthName[1]);
+            targetDate = new Date(now.getFullYear(), mo + 1, 0, 9, 0, 0, 0);
+            if (targetDate.getTime() < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) {
+              targetDate = new Date(now.getFullYear() + 1, mo + 1, 0, 9, 0, 0, 0);
+            }
+            dateDetected = true;
+            stripMatch(new RegExp(escapeRegex(endOfMonthName[0]), 'i'));
+          } else if (/\b(?:by\s+)?(?:eom|(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?month)\b/.test(lower)) {
             targetDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 9, 0, 0, 0);
             dateDetected = true;
-            stripMatch(/\b(?:by\s+)?(?:eom|end\s+of\s+month)\b/i);
+            stripMatch(/\b(?:by\s+)?(?:eom|(?:the\s+)?end\s+of\s+(?:the\s+|this\s+)?month)\b/i);
           } else if (/\b(?:next|this)\s+weekend\b/.test(lower)) {
             const m = lower.match(/\b(next|this)\s+weekend\b/);
             const diff = ((6 - now.getDay() + 7) % 7) || (m[1] === 'next' ? 7 : 0);
