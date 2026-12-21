@@ -37,7 +37,7 @@
             <div class="flex flex-wrap items-center gap-1 min-w-0">
               <button id="inline-date-btn"
                 onpointerdown="onDatePillDown(event, 'inline')"
-                title="Tap: pick time (tap again to reset to Now / auto-detect) · Hold & glide: 2D Calendar"
+                title="Tap: date & time · Hold & slide: calendar"
                 class="tap-feel inline-flex items-center gap-1 px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs font-mono select-none touch-none whitespace-nowrap shrink-0">
                 <span id="inline-date-dot" class="hidden w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-future-dot);"></span>
                 <span id="inline-date-text" class="whitespace-nowrap">Now</span>
@@ -297,17 +297,17 @@
                   </div>
                 </div>
                 <div class="space-y-1">
-                  <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for NL phrases &amp; time picker presets · hold &amp; drag)</span>
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for “morning”, “evening” and the time presets · tap to change)</span>
                   <div class="grid grid-cols-3 gap-1.5">
-                    <button type="button" id="setting-hour-morning-btn" onpointerdown="onSettingsDayHourDown(event, 'morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                    <button type="button" id="setting-hour-morning-btn" onclick="openSettingsTimeDrum('morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
                       <span class="text-[10px] text-[var(--muted-foreground)]">Morning</span>
                       <span id="setting-hour-morning-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">9:00 AM</span>
                     </button>
-                    <button type="button" id="setting-hour-afternoon-btn" onpointerdown="onSettingsDayHourDown(event, 'afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                    <button type="button" id="setting-hour-afternoon-btn" onclick="openSettingsTimeDrum('afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
                       <span class="text-[10px] text-[var(--muted-foreground)]">Afternoon</span>
                       <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">3:00 PM</span>
                     </button>
-                    <button type="button" id="setting-hour-evening-btn" onpointerdown="onSettingsDayHourDown(event, 'evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                    <button type="button" id="setting-hour-evening-btn" onclick="openSettingsTimeDrum('evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
                       <span class="text-[10px] text-[var(--muted-foreground)]">Evening</span>
                       <span id="setting-hour-evening-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">6:00 PM</span>
                     </button>
@@ -364,7 +364,7 @@
                     <span>Morning reminder for non-dated to-dos</span>
                   </label>
                   <div class="flex items-center gap-1.5">
-                    <button type="button" id="setting-morning-time-btn" onpointerdown="onSettingsMorningTimeDown(event)" title="Hold &amp; drag to scroll from 9:00 AM · Release to set" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
+                    <button type="button" id="setting-morning-time-btn" onclick="openSettingsTimeDrum('morningTodo')" title="Pick the reminder time" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
                   </div>
                 </div>
               </div>

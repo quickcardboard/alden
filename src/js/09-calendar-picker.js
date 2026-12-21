@@ -30,10 +30,10 @@
     function closeAllFloatingPopovers() {
       clearRailDwell();
       document.getElementById('floating-cal-2d').classList.remove('is-open');
-      document.getElementById('floating-time-pop').classList.remove('is-open');
       document.getElementById('floating-repeat-pop').classList.remove('is-open');
       const sDrum = document.getElementById('settings-time-drum-pop');
       if (sDrum) sDrum.classList.remove('is-open');
+      if (typeof closeWhenSheet === 'function') closeWhenSheet();
     }
 
     // --- IDEA C: HOLD-AND-SLIDE 2D CALENDAR (-1 MONTH LEFT RAIL, +5 MONTHS RIGHT RAIL) ---
@@ -103,26 +103,17 @@
       buildIdeaCCalendar();
     }
 
-    function clickCalDay(iso) {
-      if (state.isHoldingCal) return;
-      const c = state.composers[state.activeComposer];
-      c.manualDateISO = iso;
-      c.manualHasTime = false;
-      c.reminderTimes = [];
-      document.getElementById('floating-cal-2d').classList.remove('is-open');
-      updateComposerLive(state.activeComposer);
-      openTimePopover(state.activeComposer);
+    // Puts a day picked in the slide calendar into the composer and opens the When sheet for the time.
+    function pickSlideCalDay(scope, iso) {
+      const d = new Date(iso);
+      openWhenSheet(scope);
+      whenPickDay(d.getFullYear(), d.getMonth(), d.getDate());
     }
 
-    function openCalClickMode() {
-      closeAllFloatingPopovers();
-      state.calMonthOffset = 0;
-      buildIdeaCCalendar();
-      document.getElementById('cal-2d-readout').textContent = 'Pick a date';
-      const cal = document.getElementById('floating-cal-2d');
-      const btn = document.getElementById(`${state.activeComposer}-date-btn`);
-      positionFloatingEl(cal, btn, state.activeComposer === 'overlay', true);
-      cal.classList.add('is-open');
+    function clickCalDay(iso) {
+      if (state.isHoldingCal) return;
+      document.getElementById('floating-cal-2d').classList.remove('is-open');
+      pickSlideCalDay(state.activeComposer, iso);
     }
 
     function onDatePillDown(e, scope) {
@@ -193,38 +184,10 @@
         if (state.isHoldingCal) {
           state.isHoldingCal = false;
           document.getElementById('floating-cal-2d').classList.remove('is-open');
-          if (state.hoveredCalISO) {
-            const c = state.composers[scope];
-            c.manualDateISO = state.hoveredCalISO;
-            c.manualHasTime = false;
-            c.reminderTimes = [];
-            updateComposerLive(scope);
-            openTimePopover(scope);
-          }
+          if (state.hoveredCalISO) pickSlideCalDay(scope, state.hoveredCalISO);
         } else {
-          // Quick tap & release:
-          // If a manual date/time is already selected, reset back to Now & re-detect NL dates in message.
-          const c = state.composers[scope];
-          if (c.manualDateISO) {
-            c.manualDateISO = null;
-            c.manualHasTime = false;
-            c.reminderTimes = [];
-            closeAllFloatingPopovers();
-            updateComposerLive(scope);
-            showToast('Reset to Now / auto-detect');
-            return;
-          }
-          const pop = document.getElementById('floating-time-pop');
-          if (pop.classList.contains('is-open')) {
-            closeAllFloatingPopovers();
-          } else {
-            const rawText = (document.getElementById(`${scope}-input`)?.value || '');
-            const parsed = parseEntry(rawText, c);
-            c.manualDateISO = parsed.dateDetected ? parsed.timestamp : new Date().toISOString();
-            c.manualHasTime = false;
-            updateComposerLive(scope);
-            openTimePopover(scope);
-          }
+          // A quick tap opens (or closes) the When sheet.
+          toggleWhenSheet(scope);
         }
       };
 

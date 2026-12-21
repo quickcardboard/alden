@@ -219,8 +219,8 @@ Add any new sheet of that kind to the list.
 | 06-settings | settings save, toast, haptics |
 | 07-theme-lock | themes, font size, dark mode, 12/24h, biometric lock |
 | 08-widget-preview | the simulated widget on desktop |
-| 09-calendar-picker | hold-and-glide 2D date picker |
-| 10-time-drum | drum time pickers |
+| 09-calendar-picker | hold-the-date-pill slide calendar; `closeAllFloatingPopovers` |
+| 10-time-drum | When sheet (tap the date pill), scroll drum, Settings time popover |
 | 11-repeat-popover | repeat rules popover |
 | 12-parser | `parseEntry()` natural-language parser |
 | 13-gcal-link | Google Calendar links |
@@ -315,6 +315,14 @@ These exist because past changes repeatedly fixed one thing and broke another.
   * `.ql-seg` for a choice group; mark the chosen option with
     `setSegActive(buttons, predicate)`, never by painting inline colours.
   * Corners follow the Soft/Sharp setting via `--ql-btn-radius`.
+* Picking a date and time: tapping a composer's date pill opens the **When
+  sheet** (`.ql-when`, `openWhenSheet(scope)`) below that composer, so the text
+  and Save stay visible. It shows two weeks of days, a Calendar button (any
+  month), Morning/Afternoon/Evening/No time and an exact-time **scroll drum**.
+  Holding the pill still opens the slide calendar; releasing on a day opens the
+  sheet. Tapping the pill again closes the sheet; only **Clear** resets to what
+  the text says. Any new time picker should reuse `mountScrollDrum()` (swipe to
+  scroll, tap a time), not a hold-and-drag control.
 
 ---
 

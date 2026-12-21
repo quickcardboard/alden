@@ -402,7 +402,7 @@ test('saveComposerEntry respects db.settings.defaultNotify = false/true', () => 
     db.settings.defaultNotify = false;
     state.composers.inline = makeComposerState('auto');
   `);
-  getEl('inline-input').value = 'Submit tax forms tomorrow at 9am';
+  document.getElementById('inline-input').value = 'Submit tax forms tomorrow at 9am';
   const before = run('db.entries.length');
   run(`saveComposerEntry('inline')`);
   assert.strictEqual(run('db.entries.length'), before + 1);
@@ -411,7 +411,7 @@ test('saveComposerEntry respects db.settings.defaultNotify = false/true', () => 
   assert.strictEqual(created.isDated, true);
 
   run(`db.settings.defaultNotify = true; state.composers.inline = makeComposerState('auto');`);
-  getEl('inline-input').value = 'Call bank tomorrow at 2pm';
+  document.getElementById('inline-input').value = 'Call bank tomorrow at 2pm';
   run(`saveComposerEntry('inline')`);
   const created2 = run('db.entries[0]');
   assert.strictEqual(created2.notify, true, `expected notify=true, got ${created2.notify}`);
@@ -419,7 +419,7 @@ test('saveComposerEntry respects db.settings.defaultNotify = false/true', () => 
 
 test('saveComposerEntry marks undated todo isDated === false', () => {
   run(`db = defaultData(); state.composers.inline = makeComposerState('auto');`);
-  getEl('inline-input').value = 'Organize desk drawer';
+  document.getElementById('inline-input').value = 'Organize desk drawer';
   run(`saveComposerEntry('inline')`);
   const created = run('db.entries[0]');
   assert.strictEqual(created.isDated, false);
@@ -677,39 +677,23 @@ test('v13: stepPinnedTodos clamps timeline 0..10 and widget 0..6', () => {
   assert.strictEqual(run('db.settings.widgetUndatedCount'), 0);
 });
 
-test('v13.1: settings morning time picker anchors to 9am, drags to scroll, auto-closes on release', () => {
-  assert.ok(html.includes('id="settings-time-drum-pop"'), 'missing settings time drum popover');
-  assert.ok(html.includes('onpointerdown="onSettingsMorningTimeDown(event)"'), 'button should use onpointerdown');
-  assert.ok(!html.includes('onclick="closeSettingsTimeDrum()"'), 'Done button should be removed from settings drum');
-  const listeners = {};
-  const origAdd = mockWindow.addEventListener;
-  const origRem = mockWindow.removeEventListener;
-  const origTO = ctx.setTimeout;
-  mockWindow.addEventListener = (ev, fn) => { listeners[ev] = fn; };
-  mockWindow.removeEventListener = (ev) => { delete listeners[ev]; };
-  ctx.setTimeout = (fn) => { fn(); return 0; };
-  try {
-    run('db = defaultData(); db.settings.morningTodoTime = "07:00";');
-    run('onSettingsMorningTimeDown({ preventDefault(){}, stopPropagation(){}, clientY: 100 });');
-    assert.ok(getEl('settings-time-drum-pop').classList.contains('is-open'), 'drum should open on press');
-    assert.strictEqual(run('db.settings.morningTodoTime'), '09:00', 'should anchor to 9:00 AM');
-    assert.strictEqual(getEl('setting-morning-time-label').textContent, '9:00 AM');
-    // Drag down 36px (+2 steps = +60 min => 10:00 AM)
-    assert.ok(listeners.pointermove, 'pointermove listener missing');
-    listeners.pointermove({ clientY: 136 });
-    assert.strictEqual(run('db.settings.morningTodoTime'), '10:00', 'drag down should advance to 10:00 AM');
-    assert.strictEqual(getEl('setting-morning-time-label').textContent, '10:00 AM');
-    // Drag up 54px from start (-3 steps = -90 min => 7:30 AM)
-    listeners.pointermove({ clientY: 46 });
-    assert.strictEqual(run('db.settings.morningTodoTime'), '07:30', 'drag up should move to 7:30 AM');
-    // Release closes automatically
-    listeners.pointerup();
-    assert.ok(!getEl('settings-time-drum-pop').classList.contains('is-open'), 'drum should auto-close on release');
-  } finally {
-    mockWindow.addEventListener = origAdd;
-    mockWindow.removeEventListener = origRem;
-    ctx.setTimeout = origTO;
-  }
+test('settings time popover opens on tap and saves the time picked on the drum', () => {
+  assert.ok(html.includes('id="settings-time-drum-pop"'), 'missing settings time popover');
+  assert.ok(html.includes(`onclick="openSettingsTimeDrum('morningTodo')"`), 'reminder time button should open on tap');
+  assert.ok(!html.includes('onSettingsMorningTimeDown'), 'hold-to-drag handler should be gone');
+  run('db = defaultData(); db.settings.morningTodoTime = "07:00";');
+  run("openSettingsTimeDrum('morningTodo')");
+  assert.ok(getEl('settings-time-drum-pop').classList.contains('is-open'), 'popover should open on tap');
+  assert.ok(getEl('settings-time-drum-host').innerHTML.includes('data-min="420"'), 'drum should list 7:00');
+  run("pickDrumItem('settings-time-drum', 600)");
+  assert.strictEqual(run('db.settings.morningTodoTime'), '10:00');
+  assert.strictEqual(getEl('setting-morning-time-label').textContent, '10:00 AM');
+  run("openSettingsTimeDrum('evening')");
+  run("pickDrumItem('settings-time-drum', 1170)");
+  assert.strictEqual(run('db.settings.dayHours.evening'), '19:30');
+  assert.strictEqual(run('db.settings.morningTodoTime'), '10:00', 'reminder time unchanged');
+  run("closeAllFloatingPopovers()");
+  assert.ok(!getEl('settings-time-drum-pop').classList.contains('is-open'));
 });
 
 test('v13.1: gesturesEnabled toggle, settings instructions, and footer hint removed', () => {
@@ -1265,10 +1249,11 @@ test('v16: custom morning/afternoon/evening hours drive NL parsing and 3 time pi
   assert.strictEqual(p('call tomorrow morning').reminderTimes[0], '07:30');
   assert.strictEqual(p('had lunch yesterday afternoon').reminderTimes[0], '14:15');
   assert.strictEqual(p('walk dog tomorrow evening').reminderTimes[0], '19:45');
-  run("setTimeFormat('24h'); renderTimeQuickJumps();");
-  const jumps = getEl('time-quick-jumps').innerHTML;
-  assert.ok(jumps.includes('07:30') && jumps.includes('14:15') && jumps.includes('19:45'), 'expected 3 custom anchors in time-quick-jumps: ' + jumps);
-  assert.strictEqual((jumps.match(/<button/g) || []).length, 3, 'expected exactly 3 anchor buttons');
+  run("setTimeFormat('24h'); document.getElementById('inline-input').value = 'call mom'; state.composers.inline = makeComposerState('auto'); openWhenSheet('inline');");
+  const sheet = getEl('when-sheet').innerHTML;
+  assert.ok(sheet.includes('07:30') && sheet.includes('14:15') && sheet.includes('19:45'), 'expected the 3 custom hours in the When sheet: ' + sheet);
+  assert.strictEqual((sheet.match(/class="ql-when-time /g) || []).length, 4, 'expected Morning, Afternoon, Evening and No time');
+  run('closeWhenSheet()');
   run("setTimeFormat('12h');");
 });
 
@@ -1399,7 +1384,7 @@ test('v17: Auto-Tag Rules CRUD, word-boundary + scope matching, dismiss, and GCa
 
   // Live preview pills + dismiss
   run("state.composers.inline = makeComposerState('auto');");
-  getEl('inline-input').value = 'Pay visa tomorrow at 10am';
+  document.getElementById('inline-input').value = 'Pay visa tomorrow at 10am';
   run("updateComposerLive('inline');");
   assert.ok(!getEl('inline-autotag-bar').classList.contains('hidden'), 'auto-tag bar should show');
   assert.ok(getEl('inline-autotag-bar').innerHTML.includes('#bills · Cal'), 'should show #bills · Cal badge');
@@ -1412,7 +1397,7 @@ test('v17: Auto-Tag Rules CRUD, word-boundary + scope matching, dismiss, and GCa
 
   // Dismiss prevents auto-tagging on save
   run("state.composers.inline = makeComposerState('auto');");
-  getEl('inline-input').value = 'Pay visa tomorrow at 11am';
+  document.getElementById('inline-input').value = 'Pay visa tomorrow at 11am';
   run("dismissComposerAutoTag('inline', '#bills');");
   assert.ok(getEl('inline-autotag-bar').classList.contains('hidden'), 'dismissed tag should hide bar');
   run("saveComposerEntry('inline');");

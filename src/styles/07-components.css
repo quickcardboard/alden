@@ -283,3 +283,87 @@
     .ql-seg-compact > button { padding: 0 2px; }
     .ql-seg-compact > button.is-active::before { display: none; }
     .ql-seg > input { flex-shrink: 0; }
+
+    /* --- When sheet: opens below the composer from the date pill --- */
+    .ql-when { display: none; }
+    .ql-when.is-open {
+      display: flex; flex-direction: column; gap: 12px;
+      margin: 8px 0; padding: 12px;
+      background: var(--card); border: 1px solid var(--card-border);
+      border-radius: var(--ql-radius);
+      box-shadow: 0 14px 30px -20px rgba(0,0,0,.45);
+      animation: ql-when-in 0.24s var(--spring);
+    }
+    @keyframes ql-when-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    @media (prefers-reduced-motion: reduce) { .ql-when.is-open { animation: none; } }
+    .ql-when-head { display: flex; align-items: center; gap: 6px; }
+    .ql-when-label {
+      font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase;
+      color: color-mix(in srgb, var(--ql-accent) 75%, var(--foreground));
+    }
+    .ql-when-rule { flex: 1; height: 1px; background: var(--ql-accent-border); }
+    .ql-when-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+    .ql-when-day {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      min-height: 46px; border-radius: 14px; border: 1px solid var(--card-border);
+      background: var(--background); color: var(--foreground);
+      transition: transform .18s var(--spring), background .15s ease;
+    }
+    .ql-when-day:active { transform: scale(.94); }
+    .ql-when-day.is-today { border: 1.5px solid var(--ql-accent); }
+    .ql-when-day.is-selected { background: var(--ql-accent); border-color: var(--ql-accent); color: var(--ql-accent-fg); }
+    .ql-when-wd { font-size: 10px; font-weight: 600; opacity: .75; }
+    .ql-when-num { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ql-when-cal { display: flex; flex-direction: column; gap: 6px; }
+    .ql-when-cal-head { display: flex; align-items: center; gap: 8px; }
+    .ql-when-cal-head .ql-icon-btn { width: 2.25rem; height: 2.25rem; }
+    .ql-when-cal-head .ql-icon-btn svg { width: 14px; height: 14px; }
+    .ql-when-cal-title { flex: 1; text-align: center; font-size: 14px; font-weight: 700; }
+    .ql-when-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .ql-when-cal-wd { text-align: center; font-size: 10px; font-weight: 600; color: var(--muted-foreground); padding-bottom: 2px; }
+    .ql-when-day.is-cal { min-height: 38px; border-radius: 999px; border-color: transparent; background: none; font-size: 14px; font-weight: 600; }
+    .ql-when-day.is-cal.is-today { border-color: var(--ql-accent); }
+    .ql-when-day.is-cal.is-selected { background: var(--ql-accent); }
+    .ql-when-times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+    .ql-when-time {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      min-height: 48px; border-radius: 999px; border: 1px solid var(--card-border);
+      background: var(--background); color: var(--foreground);
+      transition: transform .18s var(--spring);
+    }
+    .ql-when-time:active { transform: scale(.95); }
+    .ql-when-time.is-selected { background: var(--ql-accent); border-color: var(--ql-accent); color: var(--ql-accent-fg); }
+    .ql-when-time-label { font-size: 12px; font-weight: 600; }
+    .ql-when-time-sub { font: 500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; opacity: .8; }
+    .ql-when-exact {
+      display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px;
+      border-radius: 999px; background: var(--background); border: 1px solid var(--card-border);
+      font-size: 13px; font-weight: 600; color: var(--muted-foreground);
+    }
+    .ql-when-exact-val { margin-left: auto; font: 700 14px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--foreground); }
+    .ql-when-chev { width: 16px; height: 16px; transition: transform .2s var(--spring); }
+    .ql-when-exact.is-open .ql-when-chev { transform: rotate(180deg); }
+    .ql-when-hint { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--muted-foreground); }
+
+    /* --- Scroll drum: swipe to scroll, tap a time; snaps to the centre band --- */
+    .ql-drum { position: relative; height: 180px; }
+    .ql-drum-band {
+      position: absolute; left: 0; right: 0; top: 72px; height: 36px; pointer-events: none;
+      border-radius: 999px; background: var(--ql-accent-soft); border: 1.5px solid var(--ql-accent-border);
+    }
+    .ql-drum-viewport {
+      position: relative; height: 180px; overflow-y: auto; scroll-snap-type: y mandatory;
+      overscroll-behavior: contain; scrollbar-width: none;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 70%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0, #000 30%, #000 70%, transparent 100%);
+    }
+    .ql-drum-viewport::-webkit-scrollbar { display: none; }
+    .ql-drum-pad { height: 72px; }
+    .ql-drum-item {
+      display: flex; align-items: center; justify-content: center; width: 100%; height: 36px;
+      scroll-snap-align: center; background: none; border: 0;
+      font: 500 14px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted-foreground);
+      opacity: .45; transition: opacity .15s ease, color .15s ease, transform .2s var(--spring);
+    }
+    .ql-drum-item.is-near { opacity: .75; }
+    .ql-drum-item.is-active { opacity: 1; color: var(--foreground); font-weight: 700; transform: scale(1.08); }

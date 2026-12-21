@@ -290,8 +290,6 @@
       expandedNotes: {},
       editingEntryId: null,
       overlayEditId: null,
-      settingsDrumBuilt: false,
-      settingsDrumMin: 480,
       settingsDrumSlot: 'morningTodo',
       hashtagFilter: null,
       activeDateFilter: null,
@@ -325,8 +323,7 @@
       initialScrollDone: false,
       todoInitialScrollDone: false,
       // Smooth GPU Drum pickers state
-      drumBuilt: false,
-      drumActiveMin: 540,
+      when: null,
       yearDrumBuilt: false,
       yearDrumYear: new Date().getFullYear(),
       yearHoldTimer: null,

@@ -79,7 +79,7 @@
     }
 
     /* Idea C 2D Calendar, Time Drum & Repeat Popovers (Fixed-position so they NEVER clip!) */
-    #floating-cal-2d, #floating-time-pop, #floating-repeat-pop, #settings-time-drum-pop {
+    #floating-cal-2d, #floating-repeat-pop, #settings-time-drum-pop {
       position: fixed;
       z-index: 60;
       opacity: 0;
@@ -87,7 +87,7 @@
       transform: translateY(8px) scale(0.92);
       transition: transform 0.26s var(--spring), opacity 0.16s ease;
     }
-    #floating-cal-2d.is-open, #floating-time-pop.is-open, #floating-repeat-pop.is-open, #settings-time-drum-pop.is-open {
+    #floating-cal-2d.is-open, #floating-repeat-pop.is-open, #settings-time-drum-pop.is-open {
       opacity: 1;
       pointer-events: auto;
       transform: translateY(0) scale(1);

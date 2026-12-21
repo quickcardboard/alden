@@ -1,16 +1,4 @@
-    /* Vertical Drum Time Picker (Expands only while holding a preset anchor) */
-    #time-drum-wrap {
-      max-height: 0;
-      opacity: 0;
-      overflow: hidden;
-      margin-top: 0;
-      transition: max-height 0.24s var(--spring), opacity 0.18s ease, margin-top 0.2s ease;
-    }
-    #time-drum-wrap.is-expanded {
-      max-height: 164px;
-      opacity: 1;
-      margin-top: 6px;
-    }
+    /* Year drum in Go to date (drag-driven track) */
     .drum-shell {
       position: relative;
       height: 156px;

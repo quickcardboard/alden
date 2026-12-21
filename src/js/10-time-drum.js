@@ -1,170 +1,132 @@
-    // --- PRESET-TRIGGERED GPU-SMOOTH VERTICAL DRUM TIME PICKER (Hold preset -> drum opens -> slide -> release) ---
-    function buildTimeDrum() {
-      const vp = document.getElementById('time-drum-scroll');
-      if (!vp || state.drumBuilt) return;
-      state.drumBuilt = true;
-      let html = `<div id="time-drum-track" class="drum-track">`;
-      for (let mins = 0; mins <= 1410; mins += 30) {
-        const hhmm = minutesToHHMM(mins);
-        html += `<div class="drum-item" data-drum-min="${mins}">${formatHHMM(hhmm)}</div>`;
+    // --- SCROLL DRUM ---
+    // A snapping list of times: swipe to scroll, tap a time to pick it. The
+    // value is committed when the scroll settles. Used by the When sheet
+    // (15-minute steps) and the Settings time popover (30-minute steps).
+    const DRUM_ITEM_PX = 36;
+    const drumHandlers = {};
+
+    function renderScrollDrum(id, stepMin) {
+      let items = '';
+      for (let m = 0; m < 1440; m += stepMin) {
+        items += `<button type="button" class="ql-drum-item" data-min="${m}" onclick="pickDrumItem('${id}', ${m})">${formatHHMM(minutesToHHMM(m))}</button>`;
       }
-      html += `</div>`;
-      vp.innerHTML = html;
+      return `<div class="ql-drum"><div class="ql-drum-band" aria-hidden="true"></div>`
+        + `<div id="${id}" class="ql-drum-viewport" data-step="${stepMin}" onscroll="onScrollDrum(this)">`
+        + `<div class="ql-drum-pad"></div>${items}<div class="ql-drum-pad"></div></div></div>`;
     }
 
-    function highlightDrumItem(mins) {
-      const track = document.getElementById('time-drum-track');
-      if (!track) return;
-      const activeIdx = Math.max(0, Math.min(47, Math.round(mins / 30)));
-      track.querySelectorAll('.drum-item').forEach((el, idx) => {
-        el.classList.toggle('is-active', idx === activeIdx);
-        el.classList.toggle('is-near', Math.abs(idx - activeIdx) === 1);
+    // Mounts a drum into host, centred on valueMin; onChange(mins) runs when the user settles on a time.
+    function mountScrollDrum(host, id, stepMin, valueMin, onChange) {
+      if (!host) return;
+      host.innerHTML = renderScrollDrum(id, stepMin);
+      drumHandlers[id] = { onChange, last: drumSnap(valueMin, stepMin), timer: null, shown: null };
+      const vp = document.getElementById(id);
+      if (vp) {
+        vp.scrollTop = (drumSnap(valueMin, stepMin) / stepMin) * DRUM_ITEM_PX;
+        highlightDrum(vp, drumSnap(valueMin, stepMin));
+      }
+    }
+
+    function drumSnap(mins, stepMin) {
+      return Math.max(0, Math.min(1440 - stepMin, Math.round((mins || 0) / stepMin) * stepMin));
+    }
+
+    function highlightDrum(vp, mins) {
+      const h = drumHandlers[vp.id];
+      if (h && h.shown === mins) return;
+      if (h) h.shown = mins;
+      vp.querySelectorAll('.ql-drum-item').forEach(el => {
+        const d = Math.abs(parseInt(el.dataset.min, 10) - mins) / (parseInt(vp.dataset.step, 10) || 30);
+        el.classList.toggle('is-active', d === 0);
+        el.classList.toggle('is-near', d === 1);
       });
     }
 
-    function scrollDrumTo(mins, instant = false) {
-      const track = document.getElementById('time-drum-track');
-      if (!track) return;
-      const idx = Math.max(0, Math.min(47, Math.round(mins / 30)));
-      if (instant) {
-        track.classList.add('is-instant');
-        track.style.transform = `translateY(${60 - idx * 36}px)`;
-        void track.offsetHeight;
-        track.classList.remove('is-instant');
-      } else {
-        track.style.transform = `translateY(${60 - idx * 36}px)`;
-      }
-      highlightDrumItem(idx * 30);
-      if (state.drumActiveMin !== idx * 30 && !instant) triggerHaptic('light');
-      state.drumActiveMin = idx * 30;
+    function onScrollDrum(vp) {
+      const h = drumHandlers[vp.id];
+      if (!h) return;
+      const step = parseInt(vp.dataset.step, 10) || 30;
+      const mins = drumSnap(Math.round(vp.scrollTop / DRUM_ITEM_PX) * step, step);
+      if (h.shown !== mins) triggerHaptic('light');
+      highlightDrum(vp, mins);
+      clearTimeout(h.timer);
+      h.timer = setTimeout(() => commitDrum(vp.id, mins), 140);
     }
 
-    // --- SETTINGS MORNING REMINDER TIME DRUM PICKER ---
+    function commitDrum(id, mins) {
+      const h = drumHandlers[id];
+      if (!h || h.last === mins) return;
+      h.last = mins;
+      if (typeof h.onChange === 'function') h.onChange(mins);
+    }
+
+    function pickDrumItem(id, mins) {
+      const vp = document.getElementById(id);
+      const step = vp ? (parseInt(vp.dataset.step, 10) || 30) : 30;
+      if (vp) {
+        const top = (mins / step) * DRUM_ITEM_PX;
+        if (typeof vp.scrollTo === 'function') vp.scrollTo({ top, behavior: 'smooth' });
+        else vp.scrollTop = top;
+        highlightDrum(vp, mins);
+      }
+      commitDrum(id, mins);
+    }
+
+    // --- SETTINGS TIME POPOVER (Morning / Afternoon / Evening hours and the morning reminder) ---
     function parseHHMMToMinutes(hhmm) {
       if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return 480;
       const [h, m] = hhmm.split(':').map(Number);
       return Math.max(0, Math.min(1410, Math.round((h * 60 + m) / 30) * 30));
     }
 
-    function buildSettingsTimeDrum() {
-      const vp = document.getElementById('settings-time-drum-scroll');
-      if (!vp || state.settingsDrumBuilt) return;
-      state.settingsDrumBuilt = true;
-      let html = '<div id="settings-time-drum-track" class="drum-track">';
-      for (let mins = 0; mins <= 1410; mins += 30) {
-        const hhmm = minutesToHHMM(mins);
-        html += `<div class="drum-item" data-sdrum-min="${mins}" onclick="selectSettingsDrumMin(${mins})">${formatHHMM(hhmm)}</div>`;
-      }
-      html += '</div>';
-      vp.innerHTML = html;
+    const SETTINGS_TIME_SLOTS = {
+      morning: { title: 'Morning', btn: 'setting-hour-morning-btn' },
+      afternoon: { title: 'Afternoon', btn: 'setting-hour-afternoon-btn' },
+      evening: { title: 'Evening', btn: 'setting-hour-evening-btn' },
+      morningTodo: { title: 'Reminder time', btn: 'setting-morning-time-btn' }
+    };
+
+    function settingsSlotMinutes(slot) {
+      if (slot === 'morningTodo') return parseHHMMToMinutes(db.settings.morningTodoTime || '08:00');
+      const dh = db.settings.dayHours || {};
+      return parseHHMMToMinutes(dh[slot] || (slot === 'morning' ? '09:00' : slot === 'afternoon' ? '15:00' : '18:00'));
     }
 
-    function highlightSettingsDrumItem(mins) {
-      const track = document.getElementById('settings-time-drum-track');
-      if (!track) return;
-      const activeIdx = Math.max(0, Math.min(47, Math.round(mins / 30)));
-      track.querySelectorAll('.drum-item').forEach((el, idx) => {
-        el.classList.toggle('is-active', idx === activeIdx);
-        el.classList.toggle('is-near', Math.abs(idx - activeIdx) === 1);
-      });
-    }
-
-    function scrollSettingsTimeDrumTo(mins, instant = false) {
-      buildSettingsTimeDrum();
-      const clamped = Math.max(0, Math.min(1410, Math.round(mins / 30) * 30));
-      const idx = Math.round(clamped / 30);
-      const track = document.getElementById('settings-time-drum-track');
-      if (track) {
-        if (instant) {
-          track.classList.add('is-instant');
-          track.style.transform = `translateY(${60 - idx * 36}px)`;
-          void track.offsetHeight;
-          track.classList.remove('is-instant');
-        } else {
-          track.style.transform = `translateY(${60 - idx * 36}px)`;
-        }
+    // Saves a settings time and updates its label.
+    function setSettingsTime(slot, mins) {
+      const hhmm = minutesToHHMM(drumSnap(mins, 30));
+      if (slot === 'morningTodo') {
+        db.settings.morningTodoTime = hhmm;
+        const lbl = document.getElementById('setting-morning-time-label');
+        if (lbl) lbl.textContent = formatHHMM(hhmm);
+      } else {
+        if (!db.settings.dayHours) db.settings.dayHours = { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+        db.settings.dayHours[slot] = hhmm;
+        const lbl = document.getElementById(`setting-hour-${slot}-label`);
+        if (lbl) lbl.textContent = formatHHMM(hhmm);
+        if (isWhenSheetOpen()) renderWhenSheet();
       }
-      highlightSettingsDrumItem(clamped);
-      state.settingsDrumMin = clamped;
-      const hhmm = minutesToHHMM(clamped);
-      db.settings.morningTodoTime = hhmm;
-      const lbl = document.getElementById('setting-morning-time-label');
-      if (lbl) lbl.textContent = formatHHMM(hhmm);
-      saveDB();
-    }
-
-    function applySettingsDayHourSlot(slot, mins, instant = false) {
-      buildSettingsTimeDrum();
-      const clamped = Math.max(0, Math.min(1410, Math.round(mins / 30) * 30));
-      const idx = Math.round(clamped / 30);
-      const track = document.getElementById('settings-time-drum-track');
-      if (track) {
-        if (instant) {
-          track.classList.add('is-instant');
-          track.style.transform = `translateY(${60 - idx * 36}px)`;
-          void track.offsetHeight;
-          track.classList.remove('is-instant');
-        } else {
-          track.style.transform = `translateY(${60 - idx * 36}px)`;
-        }
-      }
-      highlightSettingsDrumItem(clamped);
-      state.settingsDrumMin = clamped;
-      if (!db.settings.dayHours) db.settings.dayHours = { morning: '09:00', afternoon: '15:00', evening: '18:00' };
-      const hhmm = minutesToHHMM(clamped);
-      db.settings.dayHours[slot] = hhmm;
-      const lbl = document.getElementById(`setting-hour-${slot}-label`);
-      if (lbl) lbl.textContent = formatHHMM(hhmm);
-      renderTimeQuickJumps();
       saveDB();
     }
 
     function selectSettingsDrumMin(mins) {
-      const slot = state.settingsDrumSlot;
-      if (slot === 'morning' || slot === 'afternoon' || slot === 'evening') {
-        applySettingsDayHourSlot(slot, mins, false);
-      } else {
-        scrollSettingsTimeDrumTo(mins, false);
-      }
+      setSettingsTime(state.settingsDrumSlot || 'morningTodo', mins);
     }
 
-    function onSettingsMorningTimeDown(e) {
-      if (e) { e.preventDefault(); e.stopPropagation(); }
+    function openSettingsTimeDrum(slot) {
+      const meta = SETTINGS_TIME_SLOTS[slot];
       const pop = document.getElementById('settings-time-drum-pop');
-      if (!pop) return;
+      if (!meta || !pop) return;
+      const wasOpenForSlot = pop.classList.contains('is-open') && state.settingsDrumSlot === slot;
       closeAllFloatingPopovers();
-      buildSettingsTimeDrum();
-      state.settingsDrumSlot = 'morningTodo';
-
-      const anchorMins = 540; // Anchored to 9:00 AM, matching composer time pickers
-      let currentMins = anchorMins;
-      const startY = e ? e.clientY : 0;
-
-      scrollSettingsTimeDrumTo(anchorMins, true);
-      const btn = document.getElementById('setting-morning-time-btn');
-      if (btn) positionFloatingEl(pop, btn, true, true);
+      if (wasOpenForSlot) return;
+      state.settingsDrumSlot = slot;
+      const title = document.getElementById('settings-time-drum-title');
+      if (title) title.textContent = meta.title;
+      mountScrollDrum(document.getElementById('settings-time-drum-host'), 'settings-time-drum', 30, settingsSlotMinutes(slot), m => setSettingsTime(slot, m));
+      const btn = document.getElementById(meta.btn);
       pop.classList.add('is-open');
-
-      const onMove = (ev) => {
-        const steps = Math.round((ev.clientY - startY) / 18);
-        const nextMins = Math.max(0, Math.min(1410, anchorMins + steps * 30));
-        if (nextMins !== currentMins) {
-          currentMins = nextMins;
-          scrollSettingsTimeDrumTo(currentMins, false);
-        }
-      };
-
-      const finish = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('pointercancel', finish);
-        scrollSettingsTimeDrumTo(currentMins, false);
-        setTimeout(() => pop.classList.remove('is-open'), 120);
-      };
-
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', finish);
-      window.addEventListener('pointercancel', finish);
+      if (btn) positionFloatingEl(pop, btn, true, true);
     }
 
     function closeSettingsTimeDrum() {
@@ -172,174 +134,235 @@
       if (pop) pop.classList.remove('is-open');
     }
 
-    function resetPresetBtnStyles() {
-      document.querySelectorAll('.time-preset-btn').forEach(btn => {
-        btn.style.background = 'var(--ql-accent-soft)';
-        btn.style.color = 'var(--ql-accent)';
-        btn.style.borderColor = 'var(--ql-accent-border)';
-      });
-    }
+    // --- WHEN SHEET ---
+    // Tap the date pill: a sheet opens below the composer, so the text and
+    // Save stay visible. Pick a day (two weeks shown, or the month calendar),
+    // then a time (presets, No time, or the drum for an exact time).
+    // Holding the pill still opens the slide-to-pick calendar (09-calendar-picker.js).
+    const WHEN_CONTAINERS = '#app-inline-composer, #overlay-sheet, [data-rowedit-box]';
 
-    function onSettingsDayHourDown(e, slot) {
-      if (e) { e.preventDefault(); e.stopPropagation(); }
-      const pop = document.getElementById('settings-time-drum-pop');
-      if (!pop) return;
-      closeAllFloatingPopovers();
-      buildSettingsTimeDrum();
-      state.settingsDrumSlot = slot;
-
-      if (!db.settings.dayHours) db.settings.dayHours = { morning: '09:00', afternoon: '15:00', evening: '18:00' };
-      const anchorMins = parseHHMMToMinutes(db.settings.dayHours[slot] || (slot === 'morning' ? '09:00' : slot === 'afternoon' ? '15:00' : '18:00'));
-      let currentMins = anchorMins;
-      const startY = e ? e.clientY : 0;
-
-      applySettingsDayHourSlot(slot, anchorMins, true);
-      const btn = document.getElementById(`setting-hour-${slot}-btn`);
-      if (btn) positionFloatingEl(pop, btn, true, true);
-      pop.classList.add('is-open');
-
-      const onMove = (ev) => {
-        const steps = Math.round((ev.clientY - startY) / 18);
-        const nextMins = Math.max(0, Math.min(1410, anchorMins + steps * 30));
-        if (nextMins !== currentMins) {
-          currentMins = nextMins;
-          applySettingsDayHourSlot(slot, currentMins, false);
-          triggerHaptic('light');
-        }
-      };
-
-      const finish = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('pointercancel', finish);
-        applySettingsDayHourSlot(slot, currentMins, false);
-        triggerHaptic('medium');
-        setTimeout(() => pop.classList.remove('is-open'), 120);
-      };
-
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', finish);
-      window.addEventListener('pointercancel', finish);
-    }
-
-    function renderTimeQuickJumps() {
-      const box = document.getElementById('time-quick-jumps');
-      if (!box) return;
-      const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours)
-        ? db.settings.dayHours
-        : { morning: '09:00', afternoon: '15:00', evening: '18:00' };
-      const slots = [
-        { label: 'Morning', hhmm: dh.morning || '09:00' },
-        { label: 'Afternoon', hhmm: dh.afternoon || '15:00' },
-        { label: 'Evening', hhmm: dh.evening || '18:00' }
-      ];
-      box.innerHTML = slots.map(sl => {
-        const mins = parseHHMMToMinutes(sl.hhmm);
-        return `<button type="button" data-anchor-min="${mins}" onpointerdown="onTimePresetDown(event, ${mins})" class="time-preset-btn tap-feel flex flex-col items-center py-1 ql-pill-radius text-[11px] font-medium select-none touch-none cursor-ns-resize" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);"><span class="text-[9px] opacity-75 font-sans">${sl.label}</span><span>${formatHHMM(sl.hhmm)}</span></button>`;
-      }).join('');
-    }
-
-    function openTimePopover(scope) {
-      closeAllFloatingPopovers();
-      state.activeComposer = scope;
-      const c = state.composers[scope];
-      const base = c.manualDateISO ? new Date(c.manualDateISO) : new Date();
-      document.getElementById('time-pop-date-label').textContent = `${formatDate(base.toISOString())} · Time`;
-
-      renderTimeQuickJumps();
-      const wrap = document.getElementById('time-drum-wrap');
-      if (wrap) wrap.classList.remove('is-expanded');
-      resetPresetBtnStyles();
-
-      const pop = document.getElementById('floating-time-pop');
-      const btn = document.getElementById(`${scope}-date-btn`);
-      positionFloatingEl(pop, btn, scope === 'overlay');
-      pop.classList.add('is-open');
-    }
-
-    function onTimePresetDown(e, anchorMins) {
-      e.preventDefault();
-      e.stopPropagation();
-      buildTimeDrum();
-      resetPresetBtnStyles();
-
-      const btn = e.currentTarget;
-      if (btn) {
-        btn.style.background = 'var(--ql-accent)';
-        btn.style.color = 'var(--ql-accent-fg)';
-        btn.style.borderColor = 'var(--ql-accent)';
+    function whenSheetEl() {
+      let el = document.getElementById('when-sheet');
+      if (!el && document.body) {
+        el = document.createElement('div');
+        el.id = 'when-sheet';
+        el.className = 'ql-when';
+        document.body.appendChild(el);
       }
-
-      const wrap = document.getElementById('time-drum-wrap');
-      if (wrap) wrap.classList.add('is-expanded');
-
-      let currentMins = anchorMins;
-      const startY = e.clientY;
-      const pop = document.getElementById('floating-time-pop');
-      const anchorBtn = document.getElementById(`${state.activeComposer}-date-btn`);
-
-      scrollDrumTo(currentMins, true);
-      applyMinutesToComposer(state.activeComposer, currentMins);
-      updateComposerLive(state.activeComposer);
-      requestAnimationFrame(() => positionFloatingEl(pop, anchorBtn, state.activeComposer === 'overlay'));
-
-      const onMove = (ev) => {
-        const steps = Math.round((ev.clientY - startY) / 18);
-        const nextMins = Math.max(0, Math.min(1410, anchorMins + steps * 30));
-        if (nextMins !== currentMins) {
-          currentMins = nextMins;
-          scrollDrumTo(currentMins, false);
-          applyMinutesToComposer(state.activeComposer, currentMins);
-          updateComposerLive(state.activeComposer);
-        }
-      };
-
-      const finish = () => {
-        window.removeEventListener('pointermove', onMove);
-        window.removeEventListener('pointerup', finish);
-        window.removeEventListener('pointercancel', finish);
-        applyMinutesToComposer(state.activeComposer, currentMins);
-        updateComposerLive(state.activeComposer);
-        setTimeout(() => {
-          document.getElementById('floating-time-pop').classList.remove('is-open');
-          if (wrap) wrap.classList.remove('is-expanded');
-          resetPresetBtnStyles();
-        }, 120);
-      };
-
-      window.addEventListener('pointermove', onMove);
-      window.addEventListener('pointerup', finish);
-      window.addEventListener('pointercancel', finish);
+      return el;
     }
 
-    function applyMinutesToComposer(scope, totalMin) {
-      const clamped = Math.max(0, Math.min(1410, totalMin));
-      const hhmm = minutesToHHMM(clamped);
-      const [h, m] = hhmm.split(':').map(Number);
+    function isWhenSheetOpen() {
+      return !!(state.when && state.when.open);
+    }
+
+    // What the composer currently resolves to: the day and (if any) time.
+    function whenCurrent(scope) {
       const c = state.composers[scope];
-      const d = c.manualDateISO ? new Date(c.manualDateISO) : new Date();
-      d.setHours(h, m, 0, 0);
-      c.manualDateISO = d.toISOString();
-      c.manualHasTime = true;
-      c.reminderTimes = [hhmm];
-      return hhmm;
+      const text = document.getElementById(`${scope}-input`)?.value || '';
+      const parsed = parseEntry(text, c);
+      const at = parsed.dateDetected ? new Date(parsed.timestamp) : new Date();
+      const day = new Date(at.getFullYear(), at.getMonth(), at.getDate());
+      let timeMin = null;
+      if (parsed.hasTime) {
+        const t = (parsed.reminderTimes && parsed.reminderTimes[0]) || `${at.getHours()}:${at.getMinutes()}`;
+        const [h, m] = t.split(':').map(Number);
+        timeMin = h * 60 + m;
+      }
+      return { c, parsed, day, timeMin, hasDate: !!parsed.dateDetected };
     }
 
-    function clearActiveTimeOnly() {
-      const c = state.composers[state.activeComposer];
-      c.manualHasTime = false;
-      c.reminderTimes = [];
-      if (!c.manualDateISO) c.manualDateISO = new Date().toISOString();
+    function openWhenSheet(scope) {
       closeAllFloatingPopovers();
-      updateComposerLive(state.activeComposer);
+      const cur = whenCurrent(scope);
+      state.activeComposer = scope;
+      state.when = { open: true, scope, cal: false, drum: false, calY: cur.day.getFullYear(), calM: cur.day.getMonth() };
+      const el = whenSheetEl();
+      if (!el) return;
+      const btn = document.getElementById(`${scope}-date-btn`);
+      const box = btn && btn.closest ? btn.closest(WHEN_CONTAINERS) : null;
+      if (box && typeof box.insertAdjacentElement === 'function') box.insertAdjacentElement('afterend', el);
+      // Drop the keyboard so the sheet has room; typing again closes the sheet.
+      const inp = document.getElementById(`${scope}-input`);
+      if (inp && typeof inp.blur === 'function') inp.blur();
+      renderWhenSheet();
+      el.classList.add('is-open');
+      setTimeout(() => { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
     }
 
-    function resetActiveDate() {
-      const c = state.composers[state.activeComposer];
+    function closeWhenSheet() {
+      if (!state.when) return;
+      state.when.open = false;
+      const el = document.getElementById('when-sheet');
+      if (el) { el.classList.remove('is-open'); el.innerHTML = ''; }
+    }
+
+    function toggleWhenSheet(scope) {
+      if (isWhenSheetOpen() && state.when.scope === scope) closeWhenSheet();
+      else openWhenSheet(scope);
+    }
+
+    function whenApply(opts) {
+      updateComposerLive(state.when.scope);
+      renderWhenSheet(opts);
+    }
+
+    function whenPickDay(y, m, d) {
+      if (!isWhenSheetOpen()) return;
+      const { c } = whenCurrent(state.when.scope);
+      // A time picked by hand stays; a time typed in the text is parsed again on top of the new day.
+      let h = 9, mi = 0;
+      if (c.manualHasTime && c.manualDateISO) { const prev = new Date(c.manualDateISO); h = prev.getHours(); mi = prev.getMinutes(); }
+      c.manualDateISO = new Date(y, m, d, h, mi, 0, 0).toISOString();
+      state.when.cal = false;
+      triggerHaptic('light');
+      whenApply();
+    }
+
+    // mins: minutes after midnight, or null for "No time".
+    function whenPickTime(mins, close = false, fromDrum = false) {
+      if (!isWhenSheetOpen()) return;
+      const { c, day } = whenCurrent(state.when.scope);
+      if (mins === null) {
+        c.manualDateISO = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0, 0, 0).toISOString();
+        c.manualHasTime = false;
+        c.reminderTimes = [];
+      } else {
+        const hhmm = minutesToHHMM(mins);
+        c.manualDateISO = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(mins / 60), mins % 60, 0, 0).toISOString();
+        c.manualHasTime = true;
+        c.reminderTimes = [hhmm];
+      }
+      triggerHaptic('light');
+      if (close) { updateComposerLive(state.when.scope); closeWhenSheet(); }
+      else whenApply({ keepDrum: fromDrum });
+    }
+
+    // Back to whatever the text says (or Now).
+    function whenClear() {
+      if (!isWhenSheetOpen()) return;
+      const c = state.composers[state.when.scope];
       c.manualDateISO = null;
       c.manualHasTime = false;
       c.reminderTimes = [];
-      closeAllFloatingPopovers();
-      updateComposerLive(state.activeComposer);
+      const cur = whenCurrent(state.when.scope);
+      state.when.cal = false;
+      state.when.calY = cur.day.getFullYear();
+      state.when.calM = cur.day.getMonth();
+      whenApply();
     }
 
+    function toggleWhenCalendar() {
+      if (!isWhenSheetOpen()) return;
+      state.when.cal = !state.when.cal;
+      if (state.when.cal) {
+        const { day } = whenCurrent(state.when.scope);
+        state.when.calY = day.getFullYear();
+        state.when.calM = day.getMonth();
+      }
+      renderWhenSheet();
+    }
+
+    function whenShiftMonth(delta) {
+      if (!isWhenSheetOpen()) return;
+      const d = new Date(state.when.calY, state.when.calM + delta, 1);
+      state.when.calY = d.getFullYear();
+      state.when.calM = d.getMonth();
+      renderWhenSheet();
+    }
+
+    function toggleWhenDrum() {
+      if (!isWhenSheetOpen()) return;
+      state.when.drum = !state.when.drum;
+      renderWhenSheet();
+    }
+
+    const WHEN_ICON_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
+    const WHEN_ICON_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>';
+    const WHEN_ICON_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
+
+    function whenDayButton(dt, selKey, todayKey, top, bottom, extraClass = '') {
+      const key = dt.toDateString();
+      const cls = key === selKey ? 'is-selected' : (key === todayKey ? 'is-today' : '');
+      const aria = dt.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
+      return `<button type="button" class="ql-when-day ${extraClass} ${cls}" aria-label="${aria}" aria-pressed="${key === selKey}" onclick="whenPickDay(${dt.getFullYear()}, ${dt.getMonth()}, ${dt.getDate()})">${top}${bottom}</button>`;
+    }
+
+    function renderWhenSheet(opts = {}) {
+      const el = document.getElementById('when-sheet');
+      if (!el || !isWhenSheetOpen()) return;
+      // A time set from the drum keeps the drum as it is, so its scroll isn't reset.
+      const keptDrum = opts.keepDrum ? document.getElementById('when-drum-host') : null;
+      if (keptDrum && keptDrum.parentNode && typeof keptDrum.remove === 'function') keptDrum.remove();
+      const w = state.when;
+      const { day, timeMin, hasDate } = whenCurrent(w.scope);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const selKey = day.toDateString(), todayKey = today.toDateString();
+      const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+      let days = '';
+      if (!w.cal) {
+        let cells = '';
+        for (let i = 0; i < 14; i++) {
+          const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+          cells += whenDayButton(dt, selKey, todayKey, `<span class="ql-when-wd">${i === 0 ? 'Today' : WD[dt.getDay()]}</span>`, `<span class="ql-when-num">${dt.getDate()}</span>`);
+        }
+        days = `<div class="ql-when-days">${cells}</div>`;
+      } else {
+        const weekStart = db.settings.weekStart === 1 ? 1 : 0;
+        const first = new Date(w.calY, w.calM, 1);
+        const lead = (first.getDay() - weekStart + 7) % 7;
+        const count = new Date(w.calY, w.calM + 1, 0).getDate();
+        let cells = '';
+        for (let i = 0; i < 7; i++) cells += `<span class="ql-when-cal-wd">${WD[(i + weekStart) % 7]}</span>`;
+        for (let i = 0; i < lead; i++) cells += '<span></span>';
+        for (let n = 1; n <= count; n++) {
+          cells += whenDayButton(new Date(w.calY, w.calM, n), selKey, todayKey, '', `${n}`, 'is-cal');
+        }
+        const title = first.toLocaleDateString([], { month: 'long', year: 'numeric' });
+        days = `<div class="ql-when-cal">
+          <div class="ql-when-cal-head">
+            <button type="button" class="ql-icon-btn" aria-label="Previous month" onclick="whenShiftMonth(-1)">${WHEN_ICON_PREV}</button>
+            <span class="ql-when-cal-title">${title}</span>
+            <button type="button" class="ql-icon-btn" aria-label="Next month" onclick="whenShiftMonth(1)">${WHEN_ICON_NEXT}</button>
+          </div>
+          <div class="ql-when-cal-grid">${cells}</div>
+        </div>`;
+      }
+
+      const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+      const exactMin = (hhmm, dflt) => { const [h, m] = String(hhmm || dflt).split(':').map(Number); return h * 60 + m; };
+      const presets = [
+        { label: 'Morning', min: exactMin(dh.morning, '09:00') },
+        { label: 'Afternoon', min: exactMin(dh.afternoon, '15:00') },
+        { label: 'Evening', min: exactMin(dh.evening, '18:00') },
+        { label: 'No time', min: null }
+      ];
+      const times = presets.map(p => {
+        // "No time" only counts as chosen once there is a date (the pill says Now otherwise).
+        const on = p.min === null ? (hasDate && timeMin === null) : p.min === timeMin;
+        const sub = p.min === null ? 'date only' : formatHHMM(minutesToHHMM(p.min));
+        return `<button type="button" class="ql-when-time ${on ? 'is-selected' : ''}" aria-pressed="${on}" onclick="whenPickTime(${p.min === null ? 'null' : p.min}, true)"><span class="ql-when-time-label">${p.label}</span><span class="ql-when-time-sub">${sub}</span></button>`;
+      }).join('');
+
+      const exactLabel = timeMin === null ? 'Set' : formatHHMM(minutesToHHMM(timeMin));
+      el.innerHTML = `
+        <div class="ql-when-head">
+          <span class="ql-when-label">When</span><span class="ql-when-rule"></span>
+          <button type="button" class="ql-btn ${w.cal ? 'ql-btn-primary' : 'ql-btn-soft'} ql-btn-sm" onclick="toggleWhenCalendar()"><span class="ql-btn-icon">${WHEN_ICON_CAL}</span>${w.cal ? 'Days' : 'Calendar'}</button>
+          <button type="button" class="ql-btn ql-btn-quiet ql-btn-sm" onclick="whenClear()">Clear</button>
+          <button type="button" class="ql-btn ql-btn-primary ql-btn-sm" onclick="closeWhenSheet()">Done</button>
+        </div>
+        ${days}
+        <div class="ql-when-times">${times}</div>
+        <button type="button" class="ql-when-exact ${w.drum ? 'is-open' : ''}" aria-expanded="${w.drum}" onclick="toggleWhenDrum()">
+          <span>Exact time</span><span class="ql-when-exact-val">${exactLabel}</span>
+          <svg class="ql-when-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div id="when-drum-host" class="${w.drum ? '' : 'hidden'}"></div>
+        <p class="ql-when-hint">Tip: hold the date pill and slide to pick a day without lifting your thumb.</p>`;
+      if (!w.drum) return;
+      const host = document.getElementById('when-drum-host');
+      if (keptDrum && host && typeof host.replaceWith === 'function') host.replaceWith(keptDrum);
+      else mountScrollDrum(host, 'when-drum', 15, timeMin === null ? 540 : timeMin, m => whenPickTime(m, false, true));
+    }

@@ -48,7 +48,7 @@
             <div class="flex flex-wrap items-center gap-1 min-w-0">
               <button type="button" id="rowedit-date-btn"
                 onpointerdown="onDatePillDown(event, 'rowedit')"
-                title="Tap: pick time (tap again to reset) · Hold & glide: 2D Calendar"
+                title="Tap: date & time · Hold & slide: calendar"
                 class="tap-feel inline-flex items-center gap-1 px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs font-mono select-none touch-none whitespace-nowrap shrink-0">
                 <span id="rowedit-date-dot" class="hidden w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-future-dot);"></span>
                 <span id="rowedit-date-text" class="whitespace-nowrap">Now</span>

@@ -133,10 +133,8 @@
 
     function setTimeFormat(fmt) {
       db.settings.timeFormat = fmt === '24h' ? '24h' : '12h';
-      state.drumBuilt = false;
-      state.settingsDrumBuilt = false;
       syncDateTimeControlsUI();
-      renderTimeQuickJumps();
+      if (isWhenSheetOpen()) renderWhenSheet();
       saveDB();
       renderAll();
       triggerHaptic('light');

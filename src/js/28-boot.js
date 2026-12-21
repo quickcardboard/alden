@@ -37,7 +37,6 @@
     applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
     applyFontScale(db.settings.fontScale || 'md');
     syncDateTimeControlsUI();
-    renderTimeQuickJumps();
     renderGCalSettingsUI();
 
     // Everything the full app needs. The widget overlay skips this: it never
