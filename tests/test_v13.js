@@ -2057,6 +2057,37 @@ test('v17.7: Android preview mode toggle and mobile layout parity CSS exist', ()
   assert.strictEqual(run("!document.body.classList.contains('is-native-app') && !document.body.classList.contains('is-android-preview')"), true, 'second toggle should exit native preview mode');
 });
 
+// ---------- L. v17.8 Minimal 1-Line Future & Recurring Row Tests ----------
+test('v17.8: future rows show time only (no duplicate date) and recurring rows use minimal ↻ peek button', () => {
+  run("db = defaultData(); db.settings.timeFormat = '24h';");
+  const d = new Date(Date.now() + 86400000 * 5);
+  d.setHours(15, 30, 0, 0);
+  const shortDate = run('formatShortMonthDay(' + JSON.stringify(d.toISOString()) + ')');
+  const rec = {
+    id: 'rec_min_1', type: 'todo', text: 'MLA09 class',
+    timestamp: d.toISOString(), hasTime: true, isFuture: true, isDated: true,
+    repeat: 'weekly', repeatDays: [1, 2], repeatCount: 13,
+    reminderTimes: ['15:30'], archived: false
+  };
+  run('db.entries.push(' + JSON.stringify(rec) + ');');
+  const rowHtml = run('renderRailRow(' + JSON.stringify(rec) + ', 0, 1, { isFuture: true })');
+  assert.ok(rowHtml.includes('15:30'), 'future row should show time in left column');
+  assert.ok(!rowHtml.includes(shortDate), `future row must NOT duplicate date (${shortDate}) from divider`);
+  assert.ok(rowHtml.includes('data-repeat-peek="rec_min_1"'), 'recurring row should render minimal ↻ peek button');
+  assert.ok(!rowHtml.includes('mt-0.5 text-xs text-[var(--muted-foreground)]'), 'recurring row must stay strictly 1 line with no second-line subtitle');
+
+  // All-day future entry should show quiet dash rather than duplicating date
+  const allDay = { ...rec, id: 'rec_allday', hasTime: false, repeat: 'none', repeatDays: [], repeatCount: null, reminderTimes: [] };
+  const allDayHtml = run('renderRailRow(' + JSON.stringify(allDay) + ', 0, 1, { isFuture: true })');
+  assert.ok(!allDayHtml.includes(shortDate), 'all-day future row must not duplicate date');
+  assert.ok(allDayHtml.includes('—'), 'all-day future row should show subtle dash');
+
+  // peekRepeatSchedule shows full schedule in toast
+  run("peekRepeatSchedule('rec_min_1');");
+  const toastText = getEl('toast-msg').textContent;
+  assert.ok(toastText.startsWith('↻') && toastText.includes('Mon, Tue') && toastText.includes('13 left'), 'unexpected repeat peek toast: ' + toastText);
+});
+
 async function runAsyncV177Tests() {
   let asyncPassed = 0;
   let asyncFailed = 0;
