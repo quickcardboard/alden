@@ -88,8 +88,15 @@
     function renderRepeatSection(r, day) {
       const freq = r.repeat === 'weekdays' || r.repeat === 'weekends' ? 'weekly' : (r.repeat || 'none');
       const freqs = [['none', 'None'], ['daily', 'Daily'], ['weekly', 'Weekly'], ['monthly', 'Monthly'], ['yearly', 'Yearly']];
+      const open = !!state.when.repeat;
+      const val = freq === 'none' ? 'Never' : describeRepeat(r, day);
       let html = `<div id="when-repeat" class="ql-when-repeat">
-        <div class="ql-when-head"><span class="ql-when-label">Repeat</span><span class="ql-when-rule"></span></div>
+        <button type="button" class="ql-when-exact ql-when-repeat-toggle ${open ? 'is-open' : ''}" aria-expanded="${open}" onclick="toggleWhenRepeat()">
+          <span>Repeat</span><span class="ql-when-repeat-val">${escapeHTML(val)}</span>
+          <svg class="ql-when-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>`;
+      if (!open) return html + '</div>';
+      html += `
         <div class="ql-seg grid grid-cols-5 ql-when-freq">${seg(freqs.map(([f, label]) => ({ on: f === freq, label, click: `whenSetRepeat('${f}')` })))}</div>`;
       if (freq === 'none') return html + '</div>';
 
@@ -123,8 +130,16 @@
         if (state.when.untilY === undefined) { state.when.untilY = until.getFullYear(); state.when.untilM = until.getMonth(); }
         html += whenMonthHTML(state.when.untilY, state.when.untilM, until.toDateString(), today.toDateString(), 'whenPickUntil', 'whenShiftUntilMonth');
       }
-      html += `<p class="ql-when-summary">${escapeHTML(describeRepeat(r, day))}</p></div>`;
+      html += '</div>';
       return html;
+    }
+
+    // Repeat starts collapsed to one row showing the current rule; the repeat
+    // pill (section 'repeat') opens the sheet with it expanded.
+    function toggleWhenRepeat() {
+      if (!isWhenSheetOpen()) return;
+      state.when.repeat = !state.when.repeat;
+      renderWhenSheet();
     }
 
     function mountRepeatCountDrum(r) {

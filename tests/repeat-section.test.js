@@ -110,3 +110,12 @@ test('editing a saved repeating entry keeps its repeat', () => {
   assert.strictEqual(r.repeat, 'weekly');
   assert.deepStrictEqual(r.repeatDays, [1, 3]);
 });
+
+test('Repeat starts collapsed when the sheet opens from the date pill', () => {
+  run(`db = defaultData(); state.composers.inline = makeComposerState('auto'); document.getElementById('inline-input').value = 'gym every monday 7am'; closeAllFloatingPopovers(); openWhenSheet('inline');`);
+  assert.ok(sheet().includes('aria-expanded="false" onclick="toggleWhenRepeat()"'), sheet());
+  assert.ok(sheet().includes('Every week on Mon'), 'the collapsed row shows the rule');
+  assert.ok(!sheet().includes("whenSetRepeat('weekly')"), 'frequency buttons hidden');
+  run('toggleWhenRepeat()');
+  assert.ok(sheet().includes("whenSetRepeat('weekly')"));
+});

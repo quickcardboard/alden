@@ -323,7 +323,7 @@ These exist because past changes repeatedly fixed one thing and broke another.
   sheet. Tapping the pill again closes the sheet; only **Clear** resets to what
   the text says. Any new picker of a value should reuse `mountScrollDrum()`
   (swipe to scroll, tap a value), not a hold-and-drag control.
-* Repeat is a section of the same sheet (`11-repeat-section.js`); the ↻ pill
+* Repeat is a section of the same sheet (`11-repeat-section.js`), collapsed to one row showing the rule until tapped; the ↻ pill
   opens the sheet at it. It shows what the parser read from the text. The
   first change copies that into the composer and sets `composer.repeatSet`;
   from then on the sheet's choice wins (the parser still reads the text, so a

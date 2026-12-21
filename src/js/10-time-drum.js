@@ -183,7 +183,7 @@
       closeAllFloatingPopovers();
       const cur = whenCurrent(scope);
       state.activeComposer = scope;
-      state.when = { open: true, scope, cal: false, drum: false, calY: cur.day.getFullYear(), calM: cur.day.getMonth() };
+      state.when = { open: true, scope, cal: false, drum: false, repeat: section === 'repeat', calY: cur.day.getFullYear(), calM: cur.day.getMonth() };
       const el = whenSheetEl();
       if (!el) return;
       const btn = document.getElementById(`${scope}-date-btn`);

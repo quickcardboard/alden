@@ -343,6 +343,7 @@
     .ql-when-exact-val { margin-left: auto; font: 700 14px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--foreground); }
     .ql-when-chev { width: 16px; height: 16px; transition: transform .2s var(--spring); }
     .ql-when-exact.is-open .ql-when-chev { transform: rotate(180deg); }
+    .ql-when-repeat-val { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; color: var(--foreground); }
     .ql-when-hint { margin: 0; font-size: 11.5px; line-height: 1.4; color: var(--muted-foreground); }
 
     /* --- Scroll drum: swipe to scroll, tap a time; snaps to the centre band --- */
@@ -377,8 +378,3 @@
     .ql-when-row { display: flex; align-items: center; gap: 8px; }
     .ql-when-row-label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); min-width: 2.6rem; }
     .ql-when-grow { flex: 1; }
-    .ql-when-summary {
-      margin: 0; padding: 8px 12px; border-radius: 12px;
-      background: var(--ql-accent-soft); color: var(--foreground);
-      font-size: 13px; font-weight: 600; line-height: 1.35;
-    }
