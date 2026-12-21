@@ -172,6 +172,53 @@
       return entries;
     }
 
+    // Turns one backup entry into a valid entry WITHOUT dropping fields we
+    // don't list here (calendar links, future fields): start from the raw
+    // object, then fix up the fields the app depends on.
+    function normalizeRestoredEntry(raw, i, nowMs) {
+      const type = raw.type === 'notes' ? 'notes' : (raw.type === 'todo' ? 'todo' : 'log');
+      const ts = raw.timestamp && !isNaN(new Date(raw.timestamp).getTime()) ? raw.timestamp : new Date().toISOString();
+      const isFuture = typeof raw.isFuture === 'boolean'
+        ? (raw.isFuture && type === 'todo')
+        : (type === 'todo' && !raw.archived && new Date(ts).getTime() > nowMs + 60000);
+      const arr = v => Array.isArray(v) ? v : [];
+      return makeDemoEntry(Object.assign({}, raw, {
+        id: raw.id ? String(raw.id) : ('res_' + nowMs + '_' + i),
+        type,
+        text: String(raw.text || ''),
+        timestamp: ts,
+        hasTime: raw.hasTime !== false,
+        isFuture,
+        isDated: raw.isDated !== false,
+        notify: !!raw.notify,
+        repeat: raw.repeat || 'none',
+        repeatDays: arr(raw.repeatDays),
+        repeatMonthDays: arr(raw.repeatMonthDays),
+        repeatInterval: raw.repeatInterval || 1,
+        repeatByDay: raw.repeatByDay || null,
+        repeatCount: raw.repeatCount || null,
+        repeatUntil: raw.repeatUntil || null,
+        repeatExcludeDays: arr(raw.repeatExcludeDays),
+        durationMinutes: raw.durationMinutes || null,
+        reminderTimes: arr(raw.reminderTimes),
+        archived: !!raw.archived,
+        completedAt: raw.completedAt || null,
+        photo: raw.photo || null
+      }));
+    }
+
+    // Same type + same minute + same text = the same entry. Used to match
+    // Markdown backups, whose entries have no stable ids.
+    function entrySignature(e) {
+      const t = new Date(e.timestamp).getTime();
+      return `${e.type}|${isNaN(t) ? '' : Math.floor(t / 60000)}|${String(e.text || '').trim()}`;
+    }
+
+    // Restore MERGES the backup into the current data:
+    //   - an entry in both (same id, or same signature) takes the backup version,
+    //   - entries only in the backup are added,
+    //   - entries created since the backup are kept.
+    // The previous state can be brought back with Undo.
     function applyRestoredBackupData(payload) {
       let incomingEntries = null;
       let incomingSettings = null;
@@ -181,52 +228,52 @@
         incomingEntries = payload.entries;
         if (payload.settings && typeof payload.settings === 'object') incomingSettings = payload.settings;
       }
-      if (!incomingEntries || !incomingEntries.length) {
+      incomingEntries = (incomingEntries || []).filter(e => e && typeof e === 'object');
+      if (!incomingEntries.length) {
         showToast('No entries found in backup');
         return false;
       }
 
       const nowMs = Date.now();
-      const normalized = incomingEntries.map((raw, i) => {
-        const type = raw.type === 'notes' ? 'notes' : (raw.type === 'todo' ? 'todo' : 'log');
-        const ts = raw.timestamp && !isNaN(new Date(raw.timestamp).getTime()) ? raw.timestamp : new Date().toISOString();
-        const isFuture = typeof raw.isFuture === 'boolean' ? (raw.isFuture && type === 'todo') : (type === 'todo' && !raw.archived && new Date(ts).getTime() > nowMs + 60000);
-        return makeDemoEntry({
-          id: raw.id || ('res_' + nowMs + '_' + i),
-          type,
-          text: String(raw.text || ''),
-          timestamp: ts,
-          hasTime: raw.hasTime !== false,
-          isFuture,
-          isDated: raw.isDated !== false,
-          notify: !!raw.notify,
-          repeat: raw.repeat || 'none',
-          repeatDays: Array.isArray(raw.repeatDays) ? raw.repeatDays : [],
-          repeatMonthDays: Array.isArray(raw.repeatMonthDays) ? raw.repeatMonthDays : [],
-          repeatInterval: raw.repeatInterval || 1,
-          repeatByDay: raw.repeatByDay || null,
-          repeatCount: raw.repeatCount || null,
-          repeatUntil: raw.repeatUntil || null,
-          repeatExcludeDays: Array.isArray(raw.repeatExcludeDays) ? raw.repeatExcludeDays : [],
-          durationMinutes: raw.durationMinutes || null,
-          reminderTimes: Array.isArray(raw.reminderTimes) ? raw.reminderTimes : [],
-          archived: !!raw.archived,
-          completedAt: raw.completedAt || null,
-          photo: raw.photo || null
-        });
+      const restored = incomingEntries.map((raw, i) => normalizeRestoredEntry(raw, i, nowMs));
+
+      const before = { settings: JSON.parse(JSON.stringify(db.settings)), entries: db.entries.slice() };
+      const byId = new Map(db.entries.map((e, idx) => [e.id, idx]));
+      const bySig = new Map(db.entries.map((e, idx) => [entrySignature(e), idx]));
+      const merged = db.entries.slice();
+      let added = 0, updated = 0;
+      restored.forEach(e => {
+        let idx = byId.has(e.id) ? byId.get(e.id) : bySig.get(entrySignature(e));
+        if (idx !== undefined) {
+          merged[idx] = Object.assign({}, merged[idx], e, { id: merged[idx].id });
+          updated++;
+        } else {
+          merged.push(e);
+          byId.set(e.id, merged.length - 1);
+          added++;
+        }
       });
 
-      const def = defaultData();
       if (incomingSettings) {
-        db.settings = Object.assign(def.settings, db.settings, incomingSettings);
-        db.settings.gcal = Object.assign(def.settings.gcal, incomingSettings.gcal || {});
+        const def = defaultData().settings;
+        db.settings = Object.assign(def, db.settings, incomingSettings);
+        db.settings.gcal = Object.assign(defaultData().settings.gcal, before.settings.gcal || {}, incomingSettings.gcal || {});
       }
-      db.entries = normalized;
+      db.entries = merged;
       saveDB();
-      applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
-      applyFontScale(db.settings.fontScale || 'md');
-      renderAll();
-      showToast(`Restored ${normalized.length} entr${normalized.length === 1 ? 'y' : 'ies'}`);
+      const reapply = () => {
+        applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
+        applyFontScale(db.settings.fontScale || 'md');
+        renderAll();
+      };
+      reapply();
+      showToast(`Restored: ${added} added, ${updated} updated`, () => {
+        db.settings = before.settings;
+        db.entries = before.entries;
+        saveDB();
+        reapply();
+        showToast('Restore undone');
+      }, { duration: 8000 });
       return true;
     }
 

@@ -761,7 +761,7 @@ test('v13.1: restore backup UI, markdown round-trip, and JSON restore', () => {
   ctx.__restorePayload = payload;
   const ok = run('applyRestoredBackupData(__restorePayload)');
   assert.strictEqual(ok, true);
-  assert.strictEqual(run('db.entries.length'), 3);
+  assert.strictEqual(run('db.entries.length'), origCount + 3, 'restore merges: existing entries are kept');
   assert.strictEqual(run('db.settings.timelineUndatedCount'), 5);
   assert.strictEqual(run('db.settings.gesturesEnabled'), false);
   assert.strictEqual(run('db.settings.morningTodoTime'), '07:30');
