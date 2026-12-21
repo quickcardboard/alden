@@ -83,7 +83,13 @@ function loadApp({ storage = {}, capacitor = null, globals = {}, beforeBoot = nu
   const mockWindow = {
     innerWidth: 1024,
     innerHeight: 768,
-    visualViewport: { height: 768, addEventListener() {} },
+    visualViewport: {
+      height: 768,
+      offsetTop: 0,
+      listeners: {},
+      addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
+      fire(type) { (this.listeners[type] || []).forEach(fn => fn()); },
+    },
     addEventListener() {},
     removeEventListener() {},
     requestAnimationFrame(cb) { return 0; },

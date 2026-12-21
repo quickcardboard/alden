@@ -1,3 +1,44 @@
+    // --- FULL-SCREEN SHEETS & THE KEYBOARD ---
+    // While a full-screen sheet with text fields is open:
+    //  * the page behind it must not scroll. Otherwise focusing or typing near
+    //    the bottom scrolls the page, which pushes the sheet's header under the
+    //    status bar and detaches its bottom toolbar from the keyboard.
+    //  * the sheet is pinned to the visual viewport (the part of the screen the
+    //    keyboard doesn't cover), so its bottom toolbar sits on the keyboard.
+    // On Android, when the keyboard overlays the WebView without resizing it,
+    // the native side reports its height in --alden-kb-bottom instead.
+    const KEYBOARD_SHEETS = ['notes-fullscreen-modal', 'autotag-rules-modal'];
+
+    function syncSheetViewport() {
+      const vv = window.visualViewport;
+      let anyOpen = false;
+      KEYBOARD_SHEETS.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || !el.style) return;
+        const open = el.classList.contains('is-open');
+        anyOpen = anyOpen || open;
+        if (open && vv) {
+          el.style.top = `${Math.round(vv.offsetTop)}px`;
+          el.style.height = `${Math.round(vv.height)}px`;
+          el.style.bottom = 'auto';
+        } else {
+          el.style.top = '';
+          el.style.height = '';
+          el.style.bottom = '';
+        }
+      });
+      document.documentElement.classList.toggle('ql-scroll-lock', anyOpen);
+      if (anyOpen && window.scrollY) window.scrollTo(0, 0);
+    }
+
+    window.addEventListener('scroll', () => {
+      if (document.documentElement.classList.contains('ql-scroll-lock') && window.scrollY) window.scrollTo(0, 0);
+    }, { passive: true });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncSheetViewport);
+      window.visualViewport.addEventListener('scroll', syncSheetViewport);
+    }
+
     // --- FULL-SCREEN NOTES EDITOR ---
     function openFullscreenNoteEditor(entryId = null, initialText = '') {
       closeModeMenus();
@@ -27,6 +68,7 @@
       if (kbdBtn) kbdBtn.textContent = 'Hide Keyboard';
 
       document.getElementById('notes-fullscreen-modal').classList.add('is-open');
+      syncSheetViewport();
       setTimeout(() => {
         ta.focus();
         if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -38,6 +80,7 @@
       state.notesFsPhoto = null;
       const modal = document.getElementById('notes-fullscreen-modal');
       if (modal) modal.classList.remove('is-open');
+      syncSheetViewport();
       finishNativeOverlayIfNeeded();
     }
 

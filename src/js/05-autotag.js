@@ -52,11 +52,13 @@
       if (!modal) return;
       renderAutoTagRules();
       modal.classList.add('is-open');
+      syncSheetViewport();
     }
 
     function closeAutoTagRulesModal() {
       const modal = document.getElementById('autotag-rules-modal');
       if (modal) modal.classList.remove('is-open');
+      syncSheetViewport();
       syncAutoTagCountUI();
       ['overlay', 'inline', 'rowedit'].forEach(sc => {
         if (document.getElementById(`${sc}-input`)) updateComposerLive(sc);

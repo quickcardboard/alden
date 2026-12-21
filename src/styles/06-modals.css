@@ -37,7 +37,13 @@
     #goto-date-modal > div:first-child {
       padding-top: max(12px, var(--alden-safe-top), env(safe-area-inset-top));
     }
+    /* In a browser the sheet is already sized above the keyboard (syncSheetViewport),
+       so only Android, where the keyboard can overlay the page, adds its height. */
     #notes-fs-formatbar {
+      padding-bottom: max(10px, var(--alden-safe-bottom), env(safe-area-inset-bottom));
+    }
+    body.is-native-app #notes-fs-formatbar,
+    body.is-overlay-only #notes-fs-formatbar {
       padding-bottom: max(10px, var(--alden-kb-bottom), var(--alden-safe-bottom), env(safe-area-inset-bottom));
     }
     body.is-native-app #ql-root {

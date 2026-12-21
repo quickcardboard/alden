@@ -484,7 +484,9 @@
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => {
         const kbdH = Math.max(0, window.innerHeight - window.visualViewport.height);
-        document.documentElement.style.setProperty('--alden-kb-bottom', kbdH > 80 ? `${Math.round(kbdH)}px` : '0px');
+        // On Android the native side owns --alden-kb-bottom (MainActivity /
+        // QuickCaptureActivity); writing it here too made the two fight.
+        if (!isNativeApp()) document.documentElement.style.setProperty('--alden-kb-bottom', kbdH > 80 ? `${Math.round(kbdH)}px` : '0px');
         const modal = document.getElementById('notes-fullscreen-modal');
         if (modal && modal.classList.contains('is-open')) {
           const spacer = document.getElementById('notes-fs-kbd-spacer');

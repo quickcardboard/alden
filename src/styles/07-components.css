@@ -110,3 +110,10 @@
       border-radius: calc(var(--ql-pill-radius) * 0.8);
     }
     .ql-toast-action:active { transform: scale(0.95); }
+
+    /* Set by syncSheetViewport() while a full-screen sheet is open. */
+    html.ql-scroll-lock,
+    html.ql-scroll-lock body {
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
