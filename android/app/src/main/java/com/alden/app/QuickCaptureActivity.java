@@ -311,20 +311,21 @@ public class QuickCaptureActivity extends BridgeActivity {
         String entryId = intent.getStringExtra("alden_entry_id");
         if (mode == null || mode.isEmpty()) mode = "auto";
         if (entryId == null) entryId = "";
+        final String modeFinal = mode;
 
         intent.removeExtra("alden_action");
         intent.removeExtra("alden_mode");
         intent.removeExtra("alden_entry_id");
 
         if ("voice".equals(action)) {
-            getWindow().getDecorView().post(() -> launchDirectSpeech(mode));
+            getWindow().getDecorView().post(() -> launchDirectSpeech(modeFinal));
             return;
         }
         if ("camera".equals(action)) {
-            getWindow().getDecorView().post(() -> launchDirectPhotoChooser(mode));
+            getWindow().getDecorView().post(() -> launchDirectPhotoChooser(modeFinal));
             return;
         }
 
-        dispatchOverlayPayload(action, mode, entryId, "", dispatchNow);
+        dispatchOverlayPayload(action, modeFinal, entryId, "", dispatchNow);
     }
 }
