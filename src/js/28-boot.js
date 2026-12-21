@@ -50,12 +50,20 @@
       syncNativeNotifications();
       loadDeviceCalendars();
       pullNativeCalendarEvents();
+      // Show the page only once we know whether this is the app or the widget
+      // overlay. The timeout is a safety net if the native call never answers.
+      const revealAfterBoot = () => document.documentElement.classList.remove('alden-booting');
+      setTimeout(revealAfterBoot, 1500);
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
         if (plugin && typeof plugin.consumePendingLaunch === 'function') {
-          plugin.consumePendingLaunch().then(res => handleWidgetLaunchAction(res)).catch(() => {});
+          plugin.consumePendingLaunch()
+            .then(res => { try { handleWidgetLaunchAction(res); } finally { requestAnimationFrame(revealAfterBoot); } })
+            .catch(revealAfterBoot);
+        } else {
+          revealAfterBoot();
         }
-      } catch (e) {}
+      } catch (e) { revealAfterBoot(); }
     }
     setTimeout(moveAppUnderline, 60);
     if (storageProblem) showToast(storageProblem, null, { duration: 9000 });
