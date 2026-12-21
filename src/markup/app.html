@@ -10,7 +10,7 @@
             <button onclick="setAppTab('notes')" data-atab="notes" class="pb-2.5 font-medium transition">Notes</button>
             <button onclick="setAppTab('todos')" data-atab="todos" class="pb-2.5 font-medium transition">To-Do <span id="tab-todo-count" class="font-mono opacity-65"></span></button>
           </div>
-          <button id="app-new-btn" onclick="toggleInlineComposer()" class="mb-2 shrink-0 ql-btn ql-btn-primary"><span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>New</button>
+          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" title="Go to date" aria-label="Go to date" class="mb-2 shrink-0 ql-icon-btn ql-goto-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
         </div>
 
         <!-- INLINE +NEW COMPOSER -->
@@ -19,7 +19,7 @@
             <div class="relative shrink-0">
               <button id="inline-mode-pill"
                 onpointerdown="onModePillDown(event, 'inline')"
-                title="Tap to cycle · Hold to pick"
+                title="Entry type"
                 class="tap-feel inline-flex items-center gap-1.5 px-2.5 py-1 ql-pill-radius text-xs font-medium select-none touch-none"
                 style="background: var(--ql-accent-soft); color: var(--foreground); border: 1px solid var(--ql-accent-border);">
                 <span id="inline-mode-dot" class="w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-accent);"></span>
@@ -38,7 +38,8 @@
               <button id="inline-date-btn"
                 onclick="toggleWhenSheet('inline')"
                 title="Date, time and repeat"
-                class="tap-feel inline-flex items-center gap-1 px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs font-mono select-none touch-none whitespace-nowrap shrink-0">
+                class="tap-feel ql-when-pill select-none touch-none shrink-0">
+                <svg class="ql-when-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                 <span id="inline-date-dot" class="hidden w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-future-dot);"></span>
                 <span id="inline-date-text" class="whitespace-nowrap">Now</span>
                 <span id="inline-repeat-text" class="hidden whitespace-nowrap" style="color: var(--ql-accent);"></span>
@@ -74,13 +75,11 @@
               <button type="button" onclick="openPhotoPicker('inline')" title="Attach photo" aria-label="Attach photo" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </button>
-              <button type="button" id="inline-mic-btn" onclick="triggerComposerVoice('inline')" title="Dictate" aria-label="Dictate" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--card)] border border-[var(--card-border)]">
-                <svg class="w-4 h-4" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-              </button>
             </div>
             <div class="flex items-center gap-1.5">
               <button type="button" onclick="closeInlineComposer()" class="ql-btn ql-btn-quiet ql-btn-sm">Cancel</button>
               <button type="button" onclick="saveComposerEntry('inline')" class="ql-btn ql-btn-primary ql-btn-sm">Save</button>
+              <button type="button" id="inline-mic-btn" onclick="triggerComposerVoice('inline')" title="Dictate" aria-label="Dictate" class="tap-feel ql-mic-btn"><svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button>
             </div>
           </div>
         </div>
@@ -89,9 +88,6 @@
         <div id="app-view-rail" class="space-y-1">
           <div id="rail-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="scroll-today-pill" onclick="scrollToToday()" class="hidden ql-btn ql-btn-primary ql-btn-sm">
-                <span>Today</span>
-              </button>
               <button id="active-hashtag-pill" onclick="setHashtagFilter(null)" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
                 <span id="active-hashtag-text">#home</span>
                 <span>✕</span>
@@ -117,12 +113,12 @@
         <div id="app-view-todos" class="hidden space-y-1">
           <div id="todo-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex flex-wrap items-center gap-1.5">
-              <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden ql-btn ql-btn-primary ql-btn-sm">
-                <span>Today</span>
-              </button>
               <button id="todo-date-pill" onclick="clearDateFilter()" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
                 <span id="todo-date-text">Viewing: Today</span>
                 <span>✕</span>
+              </button>
+              <button type="button" id="todo-done-chip" onclick="toggleTodoDone()" aria-expanded="false" class="tap-feel ql-done-chip">
+                <span class="ql-done-chip-tick">✓</span><span>Done</span><span id="archive-count" class="font-mono opacity-75">0</span>
               </button>
             </div>
             <div id="todo-search-wrap" class="ql-search relative flex-1 min-w-[170px]">
@@ -132,15 +128,18 @@
             </div>
           </div>
           <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1">
+            <!-- Done panel: completed to-dos, newest first; tap ✓ to put one back. -->
+            <div id="todo-done-panel" class="ql-done-panel" aria-hidden="true">
+              <div class="ql-done-panel-inner">
+                <div class="flex items-center justify-between px-1 pt-1 pb-1.5 text-xs text-[var(--muted-foreground)]">
+                  <span class="font-medium">Done · tap ✓ to put back on the list</span>
+                  <button type="button" onclick="clearArchivedTodos()" class="tap-feel hover:text-[var(--error)] transition">Clear</button>
+                </div>
+                <div id="app-todo-archived"></div>
+              </div>
+            </div>
             <div id="app-todo-future"></div>
             <div id="app-todo-active"></div>
-            <div class="mt-2 pt-2 border-t border-[var(--card-border)] space-y-1">
-              <div class="flex items-center justify-between px-1 text-xs text-[var(--muted-foreground)]">
-                <span class="font-medium">Archived (<span id="archive-count" class="font-mono">0</span>)</span>
-                <button onclick="clearArchivedTodos()" class="hover:text-[var(--error)] transition">Clear</button>
-              </div>
-              <div id="app-todo-archived"></div>
-            </div>
           </div>
         </div>
 
@@ -495,14 +494,17 @@
           </details>
         </div>
 
-        <!-- Unified Bottom App Bar: Settings Cog (left) · Go to Date (right) -->
-        <div id="app-bottom-bar" class="flex items-center justify-between gap-3 pt-2.5 border-t border-[var(--card-border)] text-xs">
+        <!-- Bottom bar: Settings · + (new entry, raised) · Today -->
+        <div id="app-bottom-bar" class="ql-bottom-bar text-xs">
           <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="ql-icon-btn">
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="ml-auto ql-btn ql-btn-soft">
-            <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
-            <span>Go to date</span>
+          <button type="button" id="app-new-btn" onclick="toggleInlineComposer()" title="New entry" aria-label="New entry" class="ql-fab">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          </button>
+          <button type="button" id="app-today-btn" onclick="goToToday()" class="ql-btn ql-btn-soft ql-today-btn">
+            <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg></span>
+            <span>Today</span>
           </button>
         </div>
       </div>

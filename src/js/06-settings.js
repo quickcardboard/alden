@@ -158,3 +158,42 @@
       if (btn._holdDone && Date.now() - btn._holdDone < 600) return;
       showToast('Hold to confirm');
     }
+
+    // --- Small motion helpers ------------------------------------------------
+    // Views here are redrawn as HTML, so CSS height transitions never see an "old"
+    // state. morphHeight measures what `find()` returns before and after `draw()`
+    // and animates between the two; revealSel (optional) fades in the new part.
+    function motionOn() {
+      try { return !window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; }
+    }
+    function morphHeight(find, draw, revealSel = null) {
+      const list = () => { try { return [...(find() || [])].filter(el => el && el.offsetHeight > 0); } catch (e) { return []; } };
+      const before = motionOn() ? list().map(el => el.offsetHeight) : [];
+      draw();
+      if (!before.length) return;
+      list().forEach((el, i) => {
+        const from = before[i], to = el.offsetHeight;
+        if (typeof el.animate !== 'function' || from === undefined) return;
+        const grow = (a, b, again) => {
+          if (Math.abs(a - b) <= 2) return;
+          const anim = el.animate([{ height: `${a}px`, overflow: 'hidden' }, { height: `${b}px`, overflow: 'hidden' }],
+            { duration: 230, easing: 'cubic-bezier(.22,.8,.3,1)' });
+          // A photo that finished decoding meanwhile makes it taller than measured.
+          if (again) anim.onfinish = () => grow(b, el.offsetHeight, false);
+        };
+        grow(from, to, true);
+        const part = revealSel && el.querySelector(revealSel);
+        if (part && typeof part.animate === 'function') {
+          part.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 230, easing: 'ease-out' });
+        }
+      });
+    }
+    // Slides freshly drawn content in from the side it comes from (dir -1 / 1).
+    function slideIn(el, dir) {
+      if (!el || typeof el.animate !== 'function' || !motionOn()) return;
+      el.animate([{ opacity: 0, transform: `translateX(${dir * 28}px)` }, { opacity: 1, transform: 'none' }], { duration: 210, easing: 'cubic-bezier(.22,.8,.3,1)' });
+    }
+    function morphRow(id, draw) {
+      const key = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id;
+      morphHeight(() => document.querySelectorAll(`[data-swipe-id="${key}"]`), draw);
+    }

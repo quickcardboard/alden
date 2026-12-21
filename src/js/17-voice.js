@@ -21,11 +21,7 @@
         const lbl = document.getElementById(`${target}-mic-label`);
         const btn = document.getElementById(`${target}-mic-btn`);
         if (lbl) lbl.textContent = 'Listening...';
-        if (btn) {
-          btn.style.borderColor = 'var(--ql-accent)';
-          btn.style.background = 'var(--ql-accent-soft)';
-          btn.classList.add('animate-pulse');
-        }
+        if (btn) btn.classList.add('is-listening');
       }
 
       const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
@@ -158,11 +154,7 @@
         const lbl = document.getElementById(`${s}-mic-label`);
         const btn = document.getElementById(`${s}-mic-btn`);
         if (lbl) lbl.textContent = 'Dictate';
-        if (btn) {
-          btn.style.borderColor = 'var(--card-border)';
-          btn.style.background = s === 'overlay' ? 'var(--background)' : 'var(--card)';
-          btn.classList.remove('animate-pulse');
-        }
+        if (btn) btn.classList.remove('is-listening');
       });
       if (!silent && target === 'widget' && currentText) finishVoiceCapture('widget', currentText);
     }

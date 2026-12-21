@@ -247,7 +247,7 @@ Add any new sheet of that kind to the list.
 |---|---|
 | `MainActivity` | the app. Forwards Back to JS as `alden-app-back`; injects safe-area CSS vars |
 | `QuickCaptureActivity` | transparent overlay launched by the widget; its own WebView. Back → `alden-overlay-back` |
-| `WidgetActionActivity` | invisible trampoline (`Theme.NoDisplay`) for widget taps: tap a row = edit it in the overlay, tap the circle = complete, launch overlay |
+| `WidgetActionActivity` | invisible trampoline (`Theme.NoDisplay`) for widget taps: tap = show in full, double-tap = edit in the overlay, tap the circle = complete / undo |
 | `AldenWidgetProvider` / `AldenWidgetService` | the home-screen widget (RemoteViews list) |
 | `AldenWidgetPlugin` | JS ↔ native: widget data, pending launches/toggles, keyboard, biometrics, notifications, dictation, camera |
 | `AldenCalendarPlugin` | device calendar read/write |
@@ -260,6 +260,15 @@ off a to-do) are queued in SharedPreferences as `{id, done, ts}` and applied by
 `consumeNativeWidgetToggles()` the next time a page is visible. Applying a tap
 is idempotent: `done` is the target state, and `ts` pins which occurrence of a
 repeating to-do was tapped, so a replayed tap can't complete it twice.
+A row ticked off in the widget stays for `DONE_LINGER_MS`, ticked and struck
+through (`doneAt`), then `scheduleDonePurge` drops it; a second tap on the
+circle in that time takes the check-off out of the queue.
+
+`QuickCaptureActivity.onCreate` takes the launch extras before
+`super.onCreate`, and Capacitor's `BridgeActivity` then calls
+`onNewIntent(getIntent())` itself. An intent without `alden_action` therefore
+means "already handled". Never give it a default action: that turned every
+widget edit into a blank composer.
 
 Native → JS events: `alden-widget-launch` (detail: `action`, `mode`,
 `entryId`, `transcript`, `overlayOnly`), `alden-app-back`,
@@ -352,6 +361,28 @@ These exist because past changes repeatedly fixed one thing and broke another.
 * The row editor (`rowedit`) is drawn once, in the pane it was opened from
   (`state.editingPane`); a to-do listed in both Timeline and To-Do would
   otherwise give two elements the same id.
+* One editor at a time: opening one calls `closeOtherEditors(scope)`, which
+  saves the others. A tap outside an open editor saves and closes it and does
+  nothing else (`EDITOR_KEEP` in `27-render-feeds.js` lists what is not
+  "outside"; add new editor popups there). `revealEntry(id)` then scrolls to
+  the entry and flashes it.
+* Bottom bar: Settings, the + (`.ql-fab`, turns into x while composing) and
+  Today, always present. Go to date is top right. Dictate (`.ql-mic-btn`) is
+  the large button at the right end of every composer.
+* Completing a to-do, anywhere, goes through `noteCompletion(item, now)` first:
+  it stores `doneFrom` (old date and repeat count) and links the auto
+  "Completed: ..." log (`completedTodoId` / `completedLogId`).
+  `undoCompletion(item)` reverses it. Used by swipe right on a "Completed:"
+  log, the Done panel in To-Do, and the widget. For a repeating to-do only the
+  latest completion can be undone.
+* Auto type: `classifyEntryScores()` scores log / to-do / notes and
+  `classifyEntryType()` picks. Add a case to `tests/classify.test.js` before
+  changing a rule.
+* Motion: lists are redrawn as HTML, so wrap the redraw in `morphHeight()` /
+  `morphRow()` / `whenMorph()` (`06-settings.js`, `10-time-drum.js`) to animate
+  the height change. Respect `prefers-reduced-motion` (`motionOn()`).
+* Buttons in the When sheet act on finger-up, and the browser's own click
+  still follows (`whenGhostClick`); don't treat that click as a new tap.
 
 ---
 

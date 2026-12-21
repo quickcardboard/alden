@@ -665,7 +665,7 @@ test('v13: Cancel button on overlay & inline +New composer, never Close', () => 
   assert.ok(html.includes('onclick="closeInlineComposer()" class="ql-btn ql-btn-quiet'), 'inline Cancel button missing');
   run("setAppTab('timeline'); document.getElementById('app-inline-composer').classList.remove('is-open'); toggleInlineComposer();");
   assert.ok(getEl('app-inline-composer').classList.contains('is-open'));
-  assert.ok(getEl('app-new-btn').classList.contains('hidden'), '+ New should hide when inline composer is open');
+  assert.ok(getEl('app-new-btn').classList.contains('is-active'), 'the + turns into a close (×) while the composer is open');
   run('closeInlineComposer();');
   assert.ok(!getEl('app-new-btn').classList.contains('hidden'), '+ New should reappear after cancel');
   assert.ok(!getEl('app-new-btn').classList.contains('hidden'), '+ New is back after closing');
@@ -838,10 +838,10 @@ test('v13: scrollToToday aligns TODAY line at top & onRailScroll toggles pill', 
   anchor.offsetTop = 180;
   sc.scrollTop = 0;
   run('onRailScroll();');
-  assert.ok(!getEl('scroll-today-pill').classList.contains('hidden'), 'Today pill should show when scrolled away');
+  assert.ok(getEl('app-today-btn').classList.contains('is-away'), 'Today button fills in when scrolled away');
   sc.scrollTop = 180;
   run('onRailScroll();');
-  assert.ok(getEl('scroll-today-pill').classList.contains('hidden'), 'Today pill should hide when at TODAY line');
+  assert.ok(!getEl('app-today-btn').classList.contains('is-away'), 'Today button is plain at the TODAY line');
 });
 
 
@@ -979,7 +979,7 @@ test('v15: overdue todos have NO stamp text in widget, show short date (never Ye
 
 test('v15: To-Do tab has Search bar, Today pill, #todo-today-anchor, and scrollable container', () => {
   assert.ok(html.includes('id="todo-search"'), 'missing #todo-search input');
-  assert.ok(html.includes('id="todo-scroll-today-pill"'), 'missing #todo-scroll-today-pill');
+  assert.ok(html.includes('id="app-today-btn"'), 'Today is always in the bottom bar');
   assert.ok(html.includes('id="todo-scroll-container"'), 'missing #todo-scroll-container');
   assert.ok(html.includes('id="todo-today-anchor"'), 'missing #todo-today-anchor');
   assert.strictEqual(run('typeof scrollTodoToToday'), 'function');
@@ -1005,7 +1005,7 @@ test('v15: clearArchivedTodos only hides visually from To-Do archive (never dele
   assert.strictEqual(run('db.entries.length'), totalBefore, 'clearArchivedTodos must NOT delete entries from db.entries');
   assert.strictEqual(run("db.entries.filter(e => e.type === 'log').length"), logsBefore, 'clearArchivedTodos must NOT touch log entries');
   assert.strictEqual(String(getEl('archive-count').textContent), '0', 'visible archive count must be 0 after clearing');
-  assert.ok(getEl('app-todo-archived').innerHTML.includes('No archived to-dos yet.'), 'visible archive list should show empty state');
+  assert.ok(getEl('app-todo-archived').innerHTML.includes('Nothing completed yet.'), 'visible archive list should show empty state');
   // Restoring clears hiddenFromTodoArchive flag too
   const oneArch = run("db.entries.find(e => e.type === 'todo' && e.archived)");
   run('restoreTodo(' + JSON.stringify(oneArch.id) + ')');
@@ -1358,11 +1358,10 @@ test('v16.1: photo markup modal uses compact icon-only controls with no text lab
 
 // ---------- G. v17 Feature Tests (Unified Pills, 4-Group Settings, Auto-Tag Rules, Go-to-Date Jump) ----------
 test('v17: Today, + New, and Go to date share the .ql-btn component', () => {
-  for (const id of ['app-new-btn', 'scroll-today-pill', 'todo-scroll-today-pill', 'app-goto-date-btn']) {
-    const tagMatch = html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>`));
-    assert.ok(tagMatch, `missing button #${id}`);
-    assert.ok(tagMatch[0].includes('ql-btn '), `#${id} missing ql-btn class: ${tagMatch[0]}`);
-  }
+  const tag = id => (html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>`)) || [''])[0];
+  assert.ok(tag('app-today-btn').includes('ql-btn '), 'Today uses ql-btn');
+  assert.ok(tag('app-new-btn').includes('ql-fab'), '+ is the raised round button');
+  assert.ok(tag('app-goto-date-btn').includes('ql-icon-btn'), 'Go to date is an icon button, top right');
 });
 
 test('v17: Settings organized into 4 collapsible accordion groups with Auto-Tag entry points', () => {
@@ -1841,21 +1840,21 @@ test('v17.6: archiveTodoAnimated passes undoFn on all completion branches and to
   const calls = [...fnBody.matchAll(/showToast\([^;]+;/g)].map(m => m[0]);
   assert.strictEqual(calls.length, 5, 'expected 5 showToast calls in archiveTodoAnimated');
   calls.forEach(c => assert.ok(c.includes('undoFn'), `missing undoFn in: ${c}`));
-  assert.ok(html.includes('bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px))'), '#toast must clear pinned bottom bar');
+  assert.ok(html.includes('bottom: max(112px, calc(env(safe-area-inset-bottom) + 104px))'), '#toast must clear pinned bottom bar');
 });
 
 test('v17.6: icon-only dictate buttons, enlarged pinned bottom bar, and unified renderTodos rail layout', () => {
   for (const id of ['overlay-mic-btn', 'inline-mic-btn', 'rowedit-mic-btn']) {
     const m = html.match(new RegExp(`<button[^>]*id="${id}"[^>]*>[\\s\\S]*?<\\/button>`));
     assert.ok(m, `missing #${id}`);
-    assert.ok(m[0].includes('w-8 h-8'), `#${id} should be w-8 h-8 to match neighbouring buttons`);
+    assert.ok(m[0].includes('ql-mic-btn'), `#${id} should be the large ql-mic-btn`);
     assert.ok(!m[0].includes('Dictate<'), `#${id} should be icon-only with no visible Dictate text`);
   }
   assert.ok(html.includes('id="app-bottom-bar"'), 'missing #app-bottom-bar');
   const cog = html.match(/<button[^>]*id="app-settings-cog-btn"[^>]*>/);
   const goBtn = html.match(/<button[^>]*id="app-goto-date-btn"[^>]*>/);
   assert.ok(cog && cog[0].includes('ql-icon-btn'), 'settings cog should be a 44px ql-icon-btn');
-  assert.ok(goBtn && goBtn[0].includes('ql-btn '), 'Go to date button should use the ql-btn component');
+  assert.ok(goBtn && goBtn[0].includes('ql-icon-btn'), 'Go to date button should be an icon button');
   assert.ok(html.includes('id="setting-autolog-todo"') && html.indexOf('id="setting-autolog-todo"') > html.indexOf('data-settings-group="behavior"'), 'Auto-log completed should live in Settings > Behavior');
   run("db = defaultData(); state.editingEntryId = null; renderTodos();");
   const activeHtml = getEl('app-todo-active').innerHTML;
@@ -2031,7 +2030,7 @@ test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circle
   // Warmer empty states
   assert.ok(html.includes('Your timeline is clear — tap + New to capture.'));
   assert.ok(html.includes('No active to-dos — tap + New to add one.'));
-  assert.ok(html.includes('No archived to-dos yet.'));
+  assert.ok(html.includes('Nothing completed yet.'));
 });
 
 test('v17.10: Empty date rows hidden (past & future), timelineFutureCount setting, top-aligned Go-to-Date, todo-day-anchor prefix', () => {

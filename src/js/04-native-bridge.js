@@ -19,21 +19,17 @@
             const item = db.entries.find(e => e.id === tap.id && e.type === 'todo');
             if (!item) return;
             if (!item.archived && item.repeat && item.repeat !== 'none') {
-              if (tap.done === false) return;
+              if (tap.done === false) {
+                // Un-ticked in the widget after this occurrence was completed.
+                if (item.doneFrom && item.doneFrom.timestamp === tap.ts) { undoCompletion(item); changed = true; }
+                return;
+              }
               if (tap.ts && tap.ts !== item.timestamp) return; // that occurrence was already completed
               const nextTs = typeof advanceRecurringDate === 'function' ? advanceRecurringDate(item) : null;
-              if (db.settings.autoLogTodo) {
-                db.entries.unshift({
-                  id: nextEntryId('log'),
-                  type: 'log', text: `Completed: ${item.text}`,
-                  timestamp: nowStr, hasTime: true, isDated: true, isFuture: false, notify: false,
-                  repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
-                  repeatCount: null, repeatUntil: null, repeatExcludeDays: [], durationMinutes: item.durationMinutes || null,
-                  reminderTimes: [], archived: false, photo: null
-                });
-              }
-              if (item.repeatCount) item.repeatCount -= 1;
-              if ((item.repeatCount && item.repeatCount <= 0) || !nextTs) {
+              noteCompletion(item, nowStr);
+              const counted = !!item.repeatCount;
+              if (counted) item.repeatCount -= 1;
+              if ((counted && item.repeatCount <= 0) || !nextTs) {
                 item.archived = true;
                 item.isFuture = false;
                 item.completedAt = nowStr;
@@ -45,25 +41,12 @@
             } else {
               const wantDone = tap.legacy ? !item.archived : tap.done !== false;
               if (!!item.archived === wantDone) return;
-              item.archived = wantDone;
-              if (!wantDone) item.completedAt = null;
-              if (item.archived) {
-                item.isFuture = false;
-                item.completedAt = nowStr;
-                if (db.settings.autoLogTodo) {
-                  db.entries.unshift({
-                    id: nextEntryId('log'),
-                    type: 'log', text: `Completed: ${item.text}`,
-                    timestamp: nowStr, hasTime: true, isDated: true, isFuture: false, notify: false,
-                    repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
-                    repeatCount: null, repeatUntil: null, repeatExcludeDays: [], durationMinutes: item.durationMinutes || null,
-                    reminderTimes: [], archived: false, photo: null
-                  });
-                }
-                if (item.gcalEventId && typeof syncEntryToNativeCalendar === 'function') {
-                  syncEntryToNativeCalendar(item);
-                }
-              }
+              if (!wantDone) { undoCompletion(item); changed = true; return; }
+              noteCompletion(item, nowStr);
+              item.archived = true;
+              item.isFuture = false;
+              item.completedAt = nowStr;
+              if (item.gcalEventId && typeof syncEntryToNativeCalendar === 'function') syncEntryToNativeCalendar(item);
             }
             changed = true;
           });
@@ -273,19 +256,6 @@
         if (action === 'photo_result') {
           const camMode = detail.mode === 'auto' ? 'log' : (['log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'log');
           const dataUrl = String(detail.transcript || '').trim();
-          if (camMode === 'notes') {
-            openFullscreenNoteEditor(null);
-            if (dataUrl) {
-              state.notesFsPhoto = dataUrl;
-              const img = document.getElementById('notes-fs-photo-img');
-              const lbl = document.getElementById('notes-fs-photo-label');
-              const prev = document.getElementById('notes-fs-photo-preview');
-              if (img) img.src = dataUrl;
-              if (lbl) lbl.textContent = 'Photo attached';
-              if (prev) prev.classList.remove('hidden');
-            }
-            return;
-          }
           openOverlay(camMode);
           if (dataUrl && state.composers.overlay) {
             state.composers.overlay.photo = dataUrl;
@@ -301,12 +271,6 @@
         if (action === 'voice_result') {
           const vMode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
           const transcript = String(detail.transcript || '').trim();
-          if (vMode === 'notes') {
-            openFullscreenNoteEditor(null);
-            const ta = document.getElementById('notes-fs-textarea');
-            if (ta) { ta.value = transcript; ta.focus(); }
-            return;
-          }
           openOverlay(vMode);
           const inp = document.getElementById('overlay-input');
           if (inp && transcript) {
@@ -318,13 +282,13 @@
         if (action === 'camera') {
           const camMode = detail.mode === 'auto' ? 'log' : (['log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'log');
           openOverlay(camMode, { skipKbd: true });
-          setTimeout(() => { if (typeof openPhotoPicker === 'function') openPhotoPicker(camMode === 'notes' ? 'notesfs' : 'overlay'); }, 150);
+          setTimeout(() => { if (typeof openPhotoPicker === 'function') openPhotoPicker('overlay'); }, 150);
           return;
         }
         if (action === 'voice') {
           const vMode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
           openOverlay(vMode, { skipKbd: true });
-          setTimeout(() => { if (typeof startVoiceCapture === 'function') startVoiceCapture(vMode === 'notes' ? 'notesfs' : 'overlay'); }, 150);
+          setTimeout(() => { if (typeof startVoiceCapture === 'function') startVoiceCapture('overlay'); }, 150);
           return;
         }
         const capMode = ['auto', 'log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'auto';
@@ -352,7 +316,7 @@
         if (prev) prev.classList.add('hidden');
         if (box) box.classList.add('is-open');
         const newBtn = document.getElementById('app-new-btn');
-        if (newBtn) newBtn.classList.add('hidden');
+        if (newBtn) { newBtn.classList.add('is-active'); newBtn.setAttribute('aria-label', 'Close and save'); }
         updateComposerLive('inline');
         if (action === 'camera') {
           setTimeout(() => { if (typeof openPhotoPicker === 'function') openPhotoPicker('inline'); }, 150);

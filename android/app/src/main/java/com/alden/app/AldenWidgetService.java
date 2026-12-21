@@ -56,6 +56,7 @@ public class AldenWidgetService extends RemoteViewsService {
                 if (!x.isEmpty()) expanded.add(x);
             }
             boolean allowDividers = "auto".equals(mode) || "todo".equals(mode);
+            long now = System.currentTimeMillis();
             try {
                 JSONArray arr = new JSONArray(raw);
                 for (int i = 0; i < arr.length(); i++) {
@@ -71,6 +72,7 @@ public class AldenWidgetService extends RemoteViewsService {
                     }
                     String type = obj.optString("type", "log");
                     if (!"auto".equals(mode) && !mode.equals(type)) continue;
+                    if (AldenWidgetProvider.isDoneExpired(obj, now)) continue;
                     items.add(obj);
                 }
                 while (!items.isEmpty()) {
@@ -146,12 +148,21 @@ public class AldenWidgetService extends RemoteViewsService {
 
             RemoteViews rv = new RemoteViews(context.getPackageName(),
                     isExpanded ? R.layout.alden_widget_item_expanded : R.layout.alden_widget_item);
-            String glyph = isFuture ? "◌" : ("todo".equals(type) ? (archived ? "✓" : "○") : "●");
+            String glyph = ("todo".equals(type) && archived) ? "✓" : (isFuture ? "◌" : ("todo".equals(type) ? "○" : "●"));
+            boolean justDone = archived && "todo".equals(type);
+            int doneColor = ContextCompat.getColor(context, R.color.widget_done);
             rv.setTextViewText(R.id.widget_item_glyph, glyph);
-            rv.setTextColor(R.id.widget_item_glyph, isOverdue ? overdueColor : parsedColor);
+            rv.setTextColor(R.id.widget_item_glyph, justDone ? doneColor : (isOverdue ? overdueColor : parsedColor));
             rv.setTextViewTextSize(R.id.widget_item_glyph, TypedValue.COMPLEX_UNIT_SP, glyphSp());
 
-            rv.setTextViewText(R.id.widget_item_text, isExpanded ? full : text);
+            CharSequence shown = isExpanded ? full : text;
+            if (justDone) {
+                android.text.SpannableString struck = new android.text.SpannableString(shown);
+                struck.setSpan(new android.text.style.StrikethroughSpan(), 0, struck.length(), 0);
+                shown = struck;
+            }
+            rv.setTextViewText(R.id.widget_item_text, shown);
+            rv.setTextColor(R.id.widget_item_text, ContextCompat.getColor(context, justDone ? R.color.widget_muted : R.color.widget_fg));
             rv.setTextViewTextSize(R.id.widget_item_text, TypedValue.COMPLEX_UNIT_SP, textSp());
 
             rv.setTextViewText(R.id.widget_item_time, time);
@@ -159,7 +170,7 @@ public class AldenWidgetService extends RemoteViewsService {
                     R.id.widget_item_time,
                     isOverdue ? overdueColor : (isFuture ? parsedColor : ContextCompat.getColor(context, R.color.widget_muted)));
             rv.setTextViewTextSize(R.id.widget_item_time, TypedValue.COMPLEX_UNIT_SP, timeSp());
-            rv.setInt(R.id.widget_item_root, "setBackgroundResource", isOverdue ? R.drawable.alden_widget_overdue_bg : 0);
+            rv.setInt(R.id.widget_item_root, "setBackgroundResource", isOverdue && !justDone ? R.drawable.alden_widget_overdue_bg : 0);
             rv.setViewVisibility(R.id.widget_item_photo, hasPhoto ? View.VISIBLE : View.GONE);
 
             boolean connectTop = shouldConnect(position - 1, obj);

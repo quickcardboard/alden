@@ -387,6 +387,10 @@
         reminderTimes: arr(raw.reminderTimes),
         archived: !!raw.archived,
         completedAt: raw.completedAt || null,
+        // Links that let a completed to-do be put back (see undoCompletion).
+        ...(raw.completedTodoId ? { completedTodoId: String(raw.completedTodoId) } : {}),
+        ...(raw.completedLogId ? { completedLogId: String(raw.completedLogId) } : {}),
+        ...(raw.doneFrom && raw.doneFrom.timestamp ? { doneFrom: { timestamp: String(raw.doneFrom.timestamp), repeatCount: Number(raw.doneFrom.repeatCount) || null } } : {}),
         photo: (typeof raw.photo === 'string' && raw.photo && !raw.photo.startsWith('file:')) ? raw.photo : null
       }));
     }

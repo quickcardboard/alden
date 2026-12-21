@@ -16,7 +16,7 @@
     .wave-bar:nth-child(5) { animation-delay: 0.06s; }
 
     #toast {
-      bottom: max(72px, calc(env(safe-area-inset-bottom) + 64px));
+      bottom: max(112px, calc(env(safe-area-inset-bottom) + 104px));
       transform: translate(-50%, 14px) scale(0.95);
       opacity: 0;
       pointer-events: none;

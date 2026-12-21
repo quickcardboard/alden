@@ -13,6 +13,67 @@
 
     const ACTION_VERBS = /^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to|need\s+to|have\s+to|gotta|todo:?|task:?|\[\]|-\s*\[\s*\]|walk|feed|water|wash|clean|tidy|vacuum|mop|sweep|mow|trim|cook|bake|defrost|pack|unpack|pick\s+up|drop\s+off|return|renew|cancel|confirm|follow\s+up|reply|respond|prep|prepare|plan|organize|sort|file|back\s*up|update|upgrade|install|set\s*up|charge|refill|restock|grab|get|bring|take\s+out|take|put\s+away|move|hang|fold|iron|paint|sign|print|scan|mail|ship|deliver|donate|recycle|replace|swap|register|apply|submit|upload|download|export|sync|archive|delete|clear|reset|check|verify|test|debug|deploy|release|merge|study|practice|read|watch|listen|stretch|meditate|book|reserve|schedule|reschedule|invite|ask|tell|remind|ping|dm|text|email|call|visit|meet|pay|transfer|deposit|withdraw|budget|invoice|order|buy|shop|sell|repair|fix|wrap|lock|unlock|turn\s+off|turn\s+on|unplug|plug\s+in|start|stop|finish|complete|draft|edit|proofread|design|build|make|create|write|send|review|research|look\s+up|find|compare|decide|choose|exercise|work\s+out|run|jog|swim)\b/i;
 
+    // --- AUTO CATEGORY: log vs to-do vs notes ---
+    // Each kind collects points from what the text looks like; the highest
+    // wins, and ties (or nothing at all) fall back to log. Scores are returned
+    // by classifyEntryScores() so tests can check why something was chosen.
+    const TODO_ANYWHERE_RE = /\b(?:need\s+to|needs\s+to|have\s+to|has\s+to|must|should|gotta|got\s+to|remember\s+to|remind\s+me|don'?t\s+forget|to\s*-?\s*do|due|deadline|asap|before\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|the\s+weekend|\d))\b/i;
+    const TODO_LIST_RE = /^\s*(?:\[\s?\]|-\s*\[\s?\]|☐)/;
+    const PAST_CUE_RE = /\b(?:this\s+morning|last\s+night|yesterday|earlier(?:\s+today)?|just\s+now|a\s+(?:few\s+)?(?:minutes?|hours?)\s+ago|\d+\s*(?:min(?:ute)?s?|h(?:ou)?rs?)\s+ago|ago)\b/i;
+    const PAST_ANYWHERE_RE = /\b(?:i|we|he|she|they)\s+(?:just\s+|finally\s+|already\s+)?(?:was|were|had|did|went|got|made|saw|felt|ate|took|met|ran|slept|woke|finished|started|spent|bought|called|talked|watched|read|tried|found|learned|realized|noticed|decided|enjoyed|loved|hated|missed)\b|\b\w{3,}ed\b(?=\s+(?:with|for|at|to|the|a|my|our|some|all|it|him|her|them)\b)/i;
+    const LOG_STATE_RE = /^(?:(?:i'?m|i\s+am|feeling|felt|so|very|really|pretty|kinda|super)\b|(?:tired|happy|sad|stressed|anxious|calm|great|good|bad|sick|exhausted|energi[sz]ed|grateful|productive)\b)|\b(?:slept|steps|km|miles?|kg|lbs?|mg|bpm|calories|cups?\s+of|glasses?\s+of)\b/i;
+    const NOTE_HEAD_RE = /^(?:note|notes|idea|ideas|thought|thoughts|quote|recipe|list|journal|reflection|summary|meeting\s+notes|takeaways?|lesson|tip|how\s+to|why\b|what\s+if|realized|realised|thinking|wondering|insight|reminder\s+for\s+later)\b[:\s-]?/i;
+    const NOTE_BODY_RE = /(?:^|\n)\s*(?:[-*•]|\d+[.)])\s+\S/;
+
+    function classifyEntryScores(raw, ctx = {}) {
+      const text = String(raw || '').trim().replace(STT_OPENER_RE, '');
+      const sc = { log: 0, todo: 0, notes: 0 };
+      if (!text) return sc;
+      const words = text.split(/\s+/).length;
+      const sentences = (text.match(/[.!?](?:\s|$)/g) || []).length;
+      const lines = text.split('\n').filter(l => l.trim()).length;
+
+      // To-do
+      if (ctx.isFuture) sc.todo += 4;
+      if (TODO_LIST_RE.test(text)) sc.todo += 5;
+      if (ACTION_VERBS.test(text)) sc.todo += 3;
+      if (TODO_ANYWHERE_RE.test(text)) sc.todo += 3;
+      if (FUTURE_INTENT_RE.test(text) && !ctx.dateDetected) sc.todo += 1;
+      if (/\?$/.test(text) && /^(?:should|do|can|could)\s+i\b/i.test(text)) sc.todo += 1;
+
+      // Log
+      // "read", "put", "set" ... look the same in both tenses: at the start, with
+      // no subject and no past-time cue, they are an instruction ("Read ch. 4").
+      const sameForm = /^(?:read|put|set|cut|quit|shut|let|hit|cost|spread)\b/i.test(text) && !PAST_CUE_RE.test(text);
+      if (detectPastTense(text) && !sameForm) sc.log += 4;
+      if (PAST_ANYWHERE_RE.test(text) && !FUTURE_INTENT_RE.test(text)) sc.log += 2;
+      if (PAST_CUE_RE.test(text) && !FUTURE_INTENT_RE.test(text)) sc.log += 3;
+      if (LOG_STATE_RE.test(text)) sc.log += 2;
+      if (/^\w+ing\b/i.test(text) && words <= 12 && !ACTION_VERBS.test(text)) sc.log += 1; // "Reading Dune"
+
+      // Notes
+      if (NOTE_HEAD_RE.test(text)) sc.notes += 4;
+      if (NOTE_BODY_RE.test(text) && lines >= 2) sc.notes += 3;
+      if (lines >= 3) sc.notes += 2; else if (lines === 2) sc.notes += 1;
+      if (text.length >= 220) sc.notes += 4; else if (text.length >= 130) sc.notes += 2;
+      if (sentences >= 3) sc.notes += 2;
+      if (/https?:\/\//i.test(text)) sc.notes += 2;
+      if (/^[^:\n]{2,40}:\s*\S/.test(text) && !/^(?:todo|task)\s*:/i.test(text)) sc.notes += 1; // "Title: body"
+      // A long text that opens with a verb is usually a note about doing things, not one task.
+      if (text.length >= 160 && sc.todo && !TODO_LIST_RE.test(text)) sc.todo -= 2;
+      return sc;
+    }
+
+    function classifyEntryType(raw, ctx = {}) {
+      const sc = classifyEntryScores(raw, ctx);
+      const best = Math.max(sc.log, sc.todo, sc.notes);
+      if (best <= 0) return 'log';
+      if (sc.todo === best && sc.todo > sc.log && sc.todo >= sc.notes) return 'todo';
+      if (sc.notes === best && sc.notes > sc.log && sc.notes > sc.todo) return 'notes';
+      if (sc.log === best) return 'log';
+      return sc.todo >= sc.notes ? 'todo' : 'notes';
+    }
+
     const TYPO_REPLACEMENTS = [
       [/\ba\.m\./gi, 'am'],
       [/\bp\.m\./gi, 'pm'],
@@ -1244,13 +1305,7 @@
         : (targetDate.getTime() > (now.getTime() + 5 * 60 * 1000) || repeat !== 'none');
 
       let type = composer.mode;
-      if (type === 'auto') {
-        if (!text) type = 'log';
-        else if (detectPastTense(text)) type = 'log';
-        else if (ACTION_VERBS.test(text)) type = 'todo';
-        else if (text.length >= 130 || text.includes('\n') || /^(note:|notes:|idea:|thinking\b|realized\b)/i.test(text) || /https?:\/\//i.test(text)) type = 'notes';
-        else type = 'log';
-      }
+      if (type === 'auto') type = classifyEntryType(text, { dateDetected, hasTime, isFuture });
 
       if (dateDetected || hasTime || repeat !== 'none' || durationMinutes) {
         recordMatches(/^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i);

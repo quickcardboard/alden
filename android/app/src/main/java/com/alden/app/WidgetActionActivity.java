@@ -99,6 +99,7 @@ public class WidgetActionActivity extends Activity {
             JSONArray updated = new JSONArray();
             boolean changed = false;
             boolean removedFuture = false;
+            boolean restoredFuture = false;
             JSONObject tap = null;
 
             for (int i = 0; i < arr.length(); i++) {
@@ -117,10 +118,15 @@ public class WidgetActionActivity extends Activity {
                     if (nextArchived && obj.optBoolean("isFuture", false)) {
                         removedFuture = true;
                     }
-                    // Remove newly archived todo from active widget list immediately
-                    if (!nextArchived) {
-                        updated.put(obj);
+                    if (!nextArchived && obj.has("doneAt") && obj.optBoolean("isFuture", false)) {
+                        restoredFuture = true;
                     }
+                    // Keep the row for a moment, ticked and struck through, so the
+                    // check-off is visible (and a second tap can undo it); the
+                    // purge below drops it once DONE_LINGER_MS has passed.
+                    if (nextArchived) obj.put("doneAt", System.currentTimeMillis());
+                    else obj.remove("doneAt");
+                    updated.put(obj);
                 } else {
                     updated.put(obj);
                 }
@@ -150,20 +156,37 @@ public class WidgetActionActivity extends Activity {
 
             String rawToggles = prefs.getString(AldenWidgetProvider.KEY_PENDING_TOGGLES, "[]");
             JSONArray toggles = new JSONArray(rawToggles);
-            if (tap != null) toggles.put(tap);
+            if (tap != null) {
+                // Un-ticking a check-off the app has not picked up yet cancels it.
+                boolean cancelled = false;
+                if (!tap.optBoolean("done", true)) {
+                    for (int i = toggles.length() - 1; i >= 0; i--) {
+                        JSONObject q = toggles.optJSONObject(i);
+                        if (q != null && entryId.equals(q.optString("id", "")) && q.optBoolean("done", false)) {
+                            toggles.remove(i);
+                            cancelled = true;
+                            break;
+                        }
+                    }
+                }
+                if (!cancelled) toggles.put(tap);
+            }
 
             SharedPreferences.Editor ed = prefs.edit();
             if (changed) {
                 ed.putString(AldenWidgetProvider.KEY_ENTRIES, cleaned.toString());
             }
-            if (removedFuture) {
-                int fc = Math.max(0, prefs.getInt(AldenWidgetProvider.KEY_FUTURE_COUNT, 0) - 1);
+            if (removedFuture || restoredFuture) {
+                int fc = Math.max(0, prefs.getInt(AldenWidgetProvider.KEY_FUTURE_COUNT, 0) + (restoredFuture ? 1 : -1));
                 ed.putInt(AldenWidgetProvider.KEY_FUTURE_COUNT, fc);
             }
             ed.putString(AldenWidgetProvider.KEY_PENDING_TOGGLES, toggles.toString());
             ed.apply();
 
             AldenWidgetProvider.refreshAllWidgets(this);
+            if (tap != null && tap.optBoolean("done", false)) {
+                AldenWidgetProvider.scheduleDonePurge(getApplicationContext());
+            }
         } catch (Exception ignored) {
         }
     }

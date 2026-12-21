@@ -30,23 +30,46 @@
     const SWIPE_MAX = 104;
     const SWIPE_THRESHOLD = 68;
     const SWIPE_ICONS = {
+      undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
       done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>',
       delete: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>'
     };
 
+    // The to-do an auto "Completed: …" log belongs to, if that completion can
+    // still be undone. For a recurring to-do only its latest one can.
+    function completedTodoForLog(logId) {
+      const log = db.entries.find(e => e.id === logId);
+      if (!log || log.type !== 'log') return null;
+      if (log.completedTodoId) {
+        return db.entries.find(e => e.id === log.completedTodoId && e.type === 'todo' && e.completedLogId === logId) || null;
+      }
+      if (!/^Completed: /.test(log.text || '')) return null;
+      // Logs made before the link existed: match by text, latest completion first.
+      const want = log.text.slice('Completed: '.length);
+      return db.entries.filter(e => e.type === 'todo' && e.archived && !e.completedLogId && e.text === want)
+        .sort((a, b) => new Date(b.completedAt || 0) - new Date(a.completedAt || 0))[0] || null;
+    }
+
+    function undoCompletedLog(logId) {
+      const todo = completedTodoForLog(logId);
+      if (todo) restoreTodo(todo.id, { logId });
+      else renderAll();
+    }
+
     function attachSwipe(el, id, isTodo) {
       if (db.settings.gesturesEnabled === false) return;
+      const canUndo = !isTodo && !!completedTodoForLog(id); // swipe right on "Completed: …" = not done
       let startX = 0, startY = 0, dx = 0, tracking = false, swiping = false, armed = false;
       let lane = null, rect = null;
 
       const showLane = (offset) => {
-        const kind = offset > 0 ? 'done' : 'delete';
+        const kind = offset > 0 ? (canUndo ? 'undo' : 'done') : 'delete';
         if (!lane || lane.dataset.kind !== kind) {
           if (lane) lane.remove();
           lane = document.createElement('div');
           lane.className = `ql-swipe-lane is-${kind}`;
           lane.dataset.kind = kind;
-          lane.innerHTML = `<span class="ql-swipe-icon">${SWIPE_ICONS[kind]}</span><span class="ql-swipe-label">${kind === 'done' ? 'Done' : 'Delete'}</span>`;
+          lane.innerHTML = `<span class="ql-swipe-icon">${SWIPE_ICONS[kind]}</span><span class="ql-swipe-label">${kind === 'done' ? 'Done' : (kind === 'undo' ? 'Not done' : 'Delete')}</span>`;
           document.body.appendChild(lane);
           armed = false;
         }
@@ -81,7 +104,7 @@
           el.classList.add('is-swiping');
           try { el.setPointerCapture(e.pointerId); } catch (err) {}
         }
-        const clamped = Math.max(-SWIPE_MAX, Math.min(isTodo ? SWIPE_MAX : 0, dx));
+        const clamped = Math.max(-SWIPE_MAX, Math.min(isTodo || canUndo ? SWIPE_MAX : 0, dx));
         el.style.transform = `translateX(${clamped}px)`;
         if (clamped === 0) hideLane(); else showLane(clamped);
       });
@@ -96,6 +119,10 @@
         if (wasArmed && isTodo && direction > 0) {
           el.style.transform = '';
           archiveTodoAnimated(id);
+        } else if (wasArmed && canUndo && direction > 0) {
+          el.style.transform = 'translateX(100%)';
+          el.style.opacity = '0';
+          setTimeout(() => undoCompletedLog(id), 180);
         } else if (wasArmed && direction < 0) {
           el.style.transform = 'translateX(-100%)';
           el.style.opacity = '0';
@@ -110,7 +137,37 @@
 
     function toggleNoteExpand(id) {
       state.expandedNotes[id] = !state.expandedNotes[id];
-      renderRailFeed();
+      morphRow(id, renderRailFeed);
+    }
+
+    // Call before completing a to-do (app or widget): remembers where it was, so
+    // it can be put back exactly, and writes the auto "Completed: …" log.
+    function noteCompletion(item, nowStr) {
+      item.doneFrom = { timestamp: item.timestamp, repeatCount: item.repeatCount || null };
+      delete item.completedLogId;
+      if (!db.settings.autoLogTodo) return null;
+      const logEntry = {
+        id: nextEntryId('log'), type: 'log', text: `Completed: ${item.text}`,
+        timestamp: nowStr, hasTime: true, isDated: true, isFuture: false, notify: false,
+        repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null, repeatCount: null, repeatUntil: null, repeatExcludeDays: [], durationMinutes: item.durationMinutes || null, reminderTimes: [], archived: false, photo: null,
+        completedTodoId: item.id
+      };
+      item.completedLogId = logEntry.id;
+      db.entries.unshift(logEntry);
+      return logEntry;
+    }
+
+    // The reverse: back where it was, without its "Completed: …" log.
+    function undoCompletion(item) {
+      item.archived = false;
+      item.hiddenFromTodoArchive = false;
+      if (item.doneFrom && item.doneFrom.timestamp) {
+        item.timestamp = item.doneFrom.timestamp;
+        item.isFuture = new Date(item.timestamp).getTime() > Date.now() + 5 * 60 * 1000;
+        if (item.doneFrom.repeatCount) item.repeatCount = item.doneFrom.repeatCount;
+      }
+      if (item.completedLogId) db.entries = db.entries.filter(e => e.id !== item.completedLogId);
+      delete item.completedAt; delete item.doneFrom; delete item.completedLogId;
     }
 
     function archiveTodoAnimated(id) {
@@ -126,16 +183,8 @@
 
         const nowStr = new Date().toISOString();
         const wasFuture = !!item.isFuture;
-
-        if (db.settings.autoLogTodo) {
-          const logEntry = {
-            id: nextEntryId('log'), type: 'log', text: `Completed: ${item.text}`,
-            timestamp: nowStr, hasTime: true, isFuture: false, notify: false,
-            repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null, repeatCount: null, repeatUntil: null, repeatExcludeDays: [], durationMinutes: item.durationMinutes || null, reminderTimes: [], archived: false, photo: null
-          };
-          state.lastAddedId = logEntry.id;
-          db.entries.unshift(logEntry);
-        }
+        const logEntry = noteCompletion(item, nowStr);
+        if (logEntry) state.lastAddedId = logEntry.id;
 
         if (item.repeat && item.repeat !== 'none') {
           const nextTs = advanceRecurringDate(item);
@@ -172,14 +221,39 @@
     }
     const completeEntryAnimated = archiveTodoAnimated;
 
-    function restoreTodo(id) {
+    // Un-complete: back on the list where it was, and drop the auto "Completed:" log.
+    function restoreTodo(id, opts = {}) {
       const item = db.entries.find(e => e.id === id);
       if (!item) return;
-      item.archived = false;
-      item.hiddenFromTodoArchive = false;
-      delete item.completedAt;
+      const snap = JSON.parse(JSON.stringify(db.entries));
+      if (opts.logId) item.completedLogId = opts.logId;
+      undoCompletion(item);
       state.lastAddedId = item.id;
-      saveDB(); renderAll(); showToast('Restored');
+      saveDB();
+      if (item.isFuture || item.gcalEventId) syncEntryToNativeCalendar(item);
+      renderAll();
+      if (!opts.silent) showToast('Back on your list', () => { db.entries = snap; saveDB(); renderAll(); });
+    }
+
+    function uncompleteTodoAnimated(id) {
+      const row = document.querySelector(`[data-done-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}"]`);
+      triggerHaptic('light');
+      if (!row) { restoreTodo(id); return; }
+      row.classList.add('is-undoing');
+      setTimeout(() => restoreTodo(id), 320);
+    }
+
+    function toggleTodoDone(force) {
+      state.todoShowDone = typeof force === 'boolean' ? force : !state.todoShowDone;
+      syncTodoDonePanel();
+      if (state.todoShowDone) document.getElementById('todo-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function syncTodoDonePanel() {
+      const panel = document.getElementById('todo-done-panel');
+      const chip = document.getElementById('todo-done-chip');
+      if (panel) { panel.classList.toggle('is-open', !!state.todoShowDone); panel.setAttribute('aria-hidden', state.todoShowDone ? 'false' : 'true'); }
+      if (chip) { chip.classList.toggle('is-active', !!state.todoShowDone); chip.setAttribute('aria-expanded', state.todoShowDone ? 'true' : 'false'); }
     }
 
     function clearArchivedTodos() {

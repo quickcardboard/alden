@@ -307,7 +307,11 @@ public class QuickCaptureActivity extends BridgeActivity {
     private void captureOverlayIntent(Intent intent, boolean dispatchNow) {
         if (intent == null) return;
         String action = intent.getStringExtra("alden_action");
-        if (action == null || action.isEmpty()) action = "capture";
+        // Capacitor's BridgeActivity.load() calls onNewIntent(getIntent()) during
+        // onCreate, after onCreate above has taken the extras. No action therefore
+        // means "already handled": defaulting to "capture" here replaced every
+        // widget edit with a blank composer.
+        if (action == null || action.isEmpty()) return;
         String mode = intent.getStringExtra("alden_mode");
         String entryId = intent.getStringExtra("alden_entry_id");
         if (mode == null || mode.isEmpty()) mode = "auto";

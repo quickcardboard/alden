@@ -1,7 +1,7 @@
     // --- OVERLAY & INLINE COMPOSERS ---
     function openOverlay(mode = 'auto', { skipKbd = false } = {}) {
       closeModeMenus(); closeAllFloatingPopovers();
-      if (mode === 'notes') { openFullscreenNoteEditor(null); return; }
+      // Notes stay in the overlay as a taller composer (see updateComposerLive).
       state.overlayEditId = null;
       state.composers.overlay = makeComposerState(mode);
       document.getElementById('overlay-input').value = '';
@@ -24,9 +24,9 @@
 
     function openOverlayForEdit(id) {
       const item = db.entries.find(e => e.id === id);
-      if (!item) return;
+      if (!item) { finishNativeOverlayIfNeeded(); return; } // deleted since the widget last drew
       closeModeMenus(); closeAllFloatingPopovers();
-      if (item.type === 'notes') { openFullscreenNoteEditor(id); return; }
+      if (item.type === 'notes' && !state.isOverlayOnly) { openFullscreenNoteEditor(id); return; }
       const cs = makeComposerState(item.type);
       cs.manualDateISO = item.isDated !== false ? item.timestamp : null;
       cs.manualHasTime = item.isDated !== false && item.hasTime !== false;
@@ -96,8 +96,9 @@
         return;
       }
       const box = document.getElementById('app-inline-composer');
-      if (box.classList.contains('is-open')) closeInlineComposer();
+      if (box.classList.contains('is-open')) leaveEditor('inline'); // the + (now ×) saves and closes
       else {
+        closeOtherEditors('inline');
         closeModeMenus(); closeAllFloatingPopovers();
         const defaultMode = ['log', 'todos'].includes(state.appTab)
           ? (state.appTab === 'todos' ? 'todo' : state.appTab) : 'auto';
@@ -106,7 +107,7 @@
         document.getElementById('inline-photo-preview').classList.add('hidden');
         box.classList.add('is-open');
         const newBtn = document.getElementById('app-new-btn');
-        if (newBtn) newBtn.classList.add('hidden');
+        if (newBtn) { newBtn.classList.add('is-active'); newBtn.setAttribute('aria-label', 'Close and save'); }
         updateComposerLive('inline');
         rememberEditorStart('inline');
         setTimeout(() => document.getElementById('inline-input').focus(), 100);
@@ -117,12 +118,12 @@
       stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
       document.getElementById('app-inline-composer').classList.remove('is-open');
       const newBtn = document.getElementById('app-new-btn');
-      if (newBtn) newBtn.classList.toggle('hidden', state.appTab === 'export');
+      if (newBtn) { newBtn.classList.remove('is-active'); newBtn.setAttribute('aria-label', 'New entry'); }
     }
 
     function setComposerMode(scope, mode) {
       closeModeMenus();
-      if (mode === 'notes') {
+      if (mode === 'notes' && scope !== 'overlay') {
         const ta = document.getElementById(`${scope}-input`);
         const carried = ta ? ta.value : '';
         const editId = scope === 'rowedit' ? state.editingEntryId : null;
@@ -213,6 +214,10 @@
       // Show quiet Notes format bar ONLY when mode/classification is Notes
       const nBar = document.getElementById(`${scope}-notes-bar`);
       if (nBar) nBar.classList.toggle('hidden', parsed.type !== 'notes');
+      if (scope === 'overlay') {
+        const sheet = document.getElementById('overlay-sheet');
+        if (sheet) sheet.classList.toggle('is-notes', parsed.type === 'notes');
+      }
 
       // Date button — shows full time(s) when present, DATE ONLY when no time is written/picked
       const dBtn = document.getElementById(`${scope}-date-btn`);
@@ -231,13 +236,12 @@
           const durStr = parsed.durationMinutes ? ` (${formatDuration(parsed.durationMinutes)})` : '';
           dTxt.textContent = `${formatDate(parsed.timestamp)}${durStr}`;
         }
-        dBtn.style.borderColor = parsed.isFuture ? 'var(--ql-future-rail)' : 'var(--ql-accent-border)';
-        dBtn.style.background = parsed.isFuture ? 'var(--ql-future-bg)' : 'var(--ql-accent-soft)';
+        dBtn.classList.add('is-set');
+        dBtn.classList.toggle('is-future', !!parsed.isFuture);
         dDot.classList.toggle('hidden', !parsed.isFuture);
       } else {
         dTxt.textContent = parsed.durationMinutes ? `Now (${formatDuration(parsed.durationMinutes)})` : 'Now';
-        dBtn.style.borderColor = 'var(--card-border)';
-        dBtn.style.background = scope === 'inline' ? 'var(--card)' : 'var(--background)';
+        dBtn.classList.remove('is-set', 'is-future');
         dDot.classList.add('hidden');
       }
 
@@ -417,6 +421,7 @@
       else closeInlineComposer();
 
       renderAll();
+      if (!entry.isFuture) revealEntry(entry.id);
       if (entry.isFuture) {
         scrollToFuture();
         showToast(entry.repeat !== 'none' ? `Scheduled ${repeatSummary(entry)}` : `Scheduled for ${formatDate(entry.timestamp)}`);
@@ -454,6 +459,30 @@
 
     function editorChanged(scope) {
       return !state.editorStart || state.editorStart[scope] !== editorFingerprint(scope);
+    }
+
+    // Only one composer at a time: opening one leaves (saves or closes) the others.
+    function closeOtherEditors(except) {
+      if (except !== 'rowedit' && state.editingEntryId) leaveEditor('rowedit');
+      const box = document.getElementById('app-inline-composer');
+      if (except !== 'inline' && box && box.classList.contains('is-open')) leaveEditor('inline');
+    }
+
+    // After an entry was saved or its editor closed, scroll it into view and
+    // flash it, so it's easy to see where it went.
+    function revealEntry(id) {
+      if (!id) return;
+      requestAnimationFrame(() => {
+        const pane = state.appTab === 'todos' ? '#app-view-todos' : '#app-view-rail';
+        const row = document.querySelector(`${pane} [data-swipe-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`)
+          || document.querySelector(`[data-swipe-id="${CSS && CSS.escape ? CSS.escape(id) : id}"]`);
+        if (!row) return;
+        row.classList.remove('entry-flash');
+        void row.offsetWidth;
+        row.classList.add('entry-flash');
+        try { row.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+        setTimeout(() => row.classList.remove('entry-flash'), 1700);
+      });
     }
 
     // Returns true if something was saved.

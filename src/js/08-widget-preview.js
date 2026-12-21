@@ -32,6 +32,30 @@
     }
 
     // --- MORPHING MODE PILL ---
+    const MODE_MENU_INFO = {
+      auto: { label: 'Auto', hint: 'Sorted from what you write', color: 'var(--ql-accent)' },
+      log: { label: 'Log', hint: 'Something that happened', color: 'var(--ql-col-log)' },
+      notes: { label: 'Notes', hint: 'Longer thoughts, lists', color: 'var(--ql-col-notes)' },
+      todo: { label: 'To-Do', hint: 'Something to do', color: 'var(--ql-col-todo)' }
+    };
+    // Builds the category menu: a colour dot, name, hint and a tick on the current one.
+    function fillModeMenu(scope) {
+      const menu = document.getElementById(`${scope}-mode-menu`);
+      if (!menu) return;
+      const cur = scope === 'widget' ? state.activeWidgetTab : (state.composers[scope] && state.composers[scope].mode);
+      const pick = m => scope === 'widget' ? `selectWidgetMode('${m}')` : `setComposerMode('${scope}', '${m}')`;
+      menu.classList.add('ql-mode-menu');
+      menu.innerHTML = MODES.map(m => {
+        const info = MODE_MENU_INFO[m];
+        const on = m === cur;
+        return `<button type="button" data-mode-opt="${m}" onclick="${pick(m)}" class="mode-opt ${on ? 'is-current' : ''}" aria-pressed="${on}">
+          <span class="mode-opt-dot" style="background: ${info.color};"></span>
+          <span class="mode-opt-text"><span class="mode-opt-label">${info.label}</span><span class="mode-opt-hint">${scope === 'widget' && m === 'auto' ? 'Show everything' : info.hint}</span></span>
+          ${on ? '<svg class="mode-opt-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}
+        </button>`;
+      }).join('');
+    }
+
     function closeModeMenus() {
       ['widget', 'overlay', 'inline', 'rowedit'].forEach(s => {
         const el = document.getElementById(`${s}-mode-menu`);
@@ -49,9 +73,11 @@
       let hoveredMode = null;
       const menu = document.getElementById(`${scope}-mode-menu`);
 
+      const wasOpen = menu && menu.classList.contains('is-open');
       state.modeHoldTimer = setTimeout(() => {
         state.modeHoldTriggered = true;
         closeModeMenus();
+        fillModeMenu(scope);
         menu.classList.add('is-open');
       }, 190);
 
@@ -79,9 +105,11 @@
           closeModeMenus();
           if (scope === 'widget') {
             selectWidgetMode(MODES[(MODES.indexOf(state.activeWidgetTab) + 1) % MODES.length]);
-          } else {
-            const cur = state.composers[scope].mode;
-            setComposerMode(scope, MODES[(MODES.indexOf(cur) + 1) % MODES.length]);
+          } else if (!wasOpen) {
+            // A tap opens the menu (a hold-and-slide picks straight away).
+            fillModeMenu(scope);
+            menu.classList.add('is-open');
+            triggerHaptic('light');
           }
         } else {
           if (hoveredMode) {

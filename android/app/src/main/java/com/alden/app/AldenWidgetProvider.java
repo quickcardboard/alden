@@ -81,6 +81,54 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         mgr.notifyAppWidgetViewDataChanged(ids, R.id.widget_list);
     }
 
+    /** How long a row ticked off in the widget stays visible (ticked, struck through). */
+    public static final long DONE_LINGER_MS = 1600;
+
+    private static final android.os.Handler PURGE_HANDLER = new android.os.Handler(android.os.Looper.getMainLooper());
+    private static Runnable pendingPurge;
+
+    /** Drops widget rows ticked off more than DONE_LINGER_MS ago. If the process
+     *  dies first, AldenWidgetService hides them on its next load anyway. */
+    public static void scheduleDonePurge(final Context appContext) {
+        if (pendingPurge != null) PURGE_HANDLER.removeCallbacks(pendingPurge);
+        pendingPurge = () -> {
+            pendingPurge = null;
+            if (purgeDone(appContext)) refreshAllWidgets(appContext);
+        };
+        PURGE_HANDLER.postDelayed(pendingPurge, DONE_LINGER_MS + 50);
+    }
+
+    public static boolean isDoneExpired(org.json.JSONObject obj, long now) {
+        return obj != null && obj.optBoolean("archived", false) && obj.has("doneAt")
+                && now - obj.optLong("doneAt", 0) >= DONE_LINGER_MS;
+    }
+
+    static boolean purgeDone(Context context) {
+        try {
+            android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            org.json.JSONArray arr = new org.json.JSONArray(prefs.getString(KEY_ENTRIES, "[]"));
+            org.json.JSONArray kept = new org.json.JSONArray();
+            long now = System.currentTimeMillis();
+            boolean changed = false;
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject obj = arr.optJSONObject(i);
+                if (obj == null) continue;
+                if (isDoneExpired(obj, now)) { changed = true; continue; }
+                kept.put(obj);
+            }
+            if (changed) prefs.edit().putString(KEY_ENTRIES, kept.toString()).apply();
+            boolean more = false;
+            for (int i = 0; i < kept.length(); i++) {
+                org.json.JSONObject o = kept.optJSONObject(i);
+                if (o != null && o.optBoolean("archived", false) && o.has("doneAt")) more = true;
+            }
+            if (more) scheduleDonePurge(context);
+            return changed;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public static void refreshAllWidgets(Context context) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(context, AldenWidgetProvider.class));

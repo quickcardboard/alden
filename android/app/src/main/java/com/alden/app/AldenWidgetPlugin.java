@@ -99,6 +99,13 @@ public class AldenWidgetPlugin extends Plugin {
     @PluginMethod
     public void consumePendingLaunch(PluginCall call) {
         JSObject ret = new JSObject();
+        // A launch meant for the widget overlay must not turn the main app into it.
+        if (pendingOverlayOnly && !(getActivity() instanceof QuickCaptureActivity)) {
+            ret.put("action", "");
+            ret.put("overlayOnly", false);
+            call.resolve(ret);
+            return;
+        }
         ret.put("action", pendingAction);
         ret.put("mode", pendingMode);
         ret.put("entryId", pendingEntryId);

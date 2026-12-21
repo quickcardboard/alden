@@ -498,15 +498,15 @@
       actEl.innerHTML = aHtml;
       actEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
-      document.getElementById('app-todo-archived').innerHTML = archived.length ? archived.map(t => `
-        <div class="flex items-center justify-between gap-2 py-1.5 px-1 text-xs">
-          <div class="flex items-center gap-2 min-w-0 opacity-80">
-            <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 text-[9px] font-bold" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓</span>
-            <span class="line-through truncate">${escapeHTML(t.text)}</span>
-          </div>
-          <button onclick="restoreTodo('${jsArg(t.id)}')" class="hover:underline shrink-0" style="color: var(--ql-accent);">Restore</button>
+      const doneSorted = archived.slice().sort((a, b) => new Date(b.completedAt || b.timestamp) - new Date(a.completedAt || a.timestamp));
+      document.getElementById('app-todo-archived').innerHTML = doneSorted.length ? doneSorted.slice(0, 60).map(t => `
+        <div data-done-id="${escapeHTML(t.id)}" class="ql-done-row flex items-center gap-2.5 py-1.5 px-1 text-xs">
+          <button type="button" onclick="uncompleteTodoAnimated('${jsArg(t.id)}')" title="Not done yet: put back on the list" aria-label="Mark as not done" class="tap-feel ql-done-tick">✓</button>
+          <span class="line-through truncate flex-1 min-w-0 opacity-75">${escapeHTML(t.text)}</span>
+          <span class="font-mono shrink-0 text-[10px] text-[var(--muted-foreground)]">${escapeHTML(formatShortMonthDay(t.completedAt || t.timestamp))}</span>
         </div>
-      `).join('') : `<div class="py-2 px-1 text-xs text-[var(--muted-foreground)]">No archived to-dos yet.</div>`;
+      `).join('') : `<div class="py-2 px-1 text-xs text-[var(--muted-foreground)]">Nothing completed yet.</div>`;
+      syncTodoDonePanel();
 
       if (!state.todoInitialScrollDone && futureTodos.length && state.appTab === 'todos') {
         state.todoInitialScrollDone = true;
@@ -549,6 +549,27 @@
         closeAllFloatingPopovers();
       }
     });
+
+    // Tapping outside an open composer saves it (if there is anything to save)
+    // and closes it; that tap does nothing else. Parts that belong to the
+    // editing (the When sheet, menus, dialogs, toasts) don't count as outside.
+    const EDITOR_KEEP = '#when-sheet, [id$="-mode-menu"], [id$="-mode-pill"], #photo-lightbox, #photo-markup-modal, #notes-fullscreen-modal, #ql-toast-host, .ql-toast, #settings-time-drum-pop, [id$="-voice-pill"], #capture-overlay, #autotag-rules-modal, #goto-date-modal';
+    document.addEventListener('click', (e) => {
+      const t = e.target;
+      if (!t || !t.closest || !e.isTrusted) return;
+      // Done in the When sheet acts on finger-up and removes the sheet, so the
+      // browser's own click lands on what was behind it. It is not a new tap.
+      if (whenGhostClick && Date.now() - whenTapFiredAt < 400) {
+        whenGhostClick = false;
+        if (!t.closest('#when-sheet')) { e.stopPropagation(); e.preventDefault(); return; }
+      }
+      if (!t.isConnected || t.closest(EDITOR_KEEP)) return;
+      let left = false;
+      if (state.editingEntryId && !t.closest('[data-rowedit-box]')) left = (leaveEditor('rowedit'), true);
+      const box = document.getElementById('app-inline-composer');
+      if (box && box.classList.contains('is-open') && !t.closest('#app-inline-composer')) left = (leaveEditor('inline'), true);
+      if (left) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
@@ -599,4 +620,13 @@
     }
     if (window.visualViewport) window.visualViewport.addEventListener('resize', onKeyboardChange);
     window.addEventListener('alden-insets', () => { if (typeof syncSheetViewport === 'function') syncSheetViewport(); onKeyboardChange(); });
+    // The keyboard slides in over ~300 ms and Android reports its height late or
+    // in steps, so one check on focus is not enough: check again as it settles.
+    let kbSettleTimers = [];
+    document.addEventListener('focusin', (ev) => {
+      const t = ev.target;
+      if (!t || !t.closest || !t.closest('[data-rowedit-box], #overlay-sheet, #app-inline-composer')) return;
+      kbSettleTimers.forEach(clearTimeout);
+      kbSettleTimers = [120, 360, 700, 1200].map(ms => setTimeout(() => ensureEditBoxVisible(t), ms));
+    });
 

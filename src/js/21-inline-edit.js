@@ -31,7 +31,9 @@
       if (r.top - delta < viewTop + 8) delta = r.top - viewTop - 8; // tall box: keep its top in view
       if (!delta) return;
       if (scroller && typeof scroller.scrollBy === 'function') scroller.scrollBy({ top: delta, behavior: 'smooth' });
-      else if (typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // The +New composer sits above the feed, outside any scroller: scrolling it
+      // into view would scroll the clipped app root instead.
+      else if (box.id !== 'app-inline-composer' && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
 
     function autoGrowTextarea(el) {
@@ -49,7 +51,7 @@
             <div class="relative shrink-0">
               <button type="button" id="rowedit-mode-pill"
                 onpointerdown="onModePillDown(event, 'rowedit')"
-                title="Tap to cycle · Hold to pick"
+                title="Entry type"
                 class="tap-feel inline-flex items-center gap-1.5 px-2.5 py-1 ql-pill-radius text-xs font-medium select-none touch-none"
                 style="background: var(--ql-accent-soft); color: var(--foreground); border: 1px solid var(--ql-accent-border);">
                 <span id="rowedit-mode-dot" class="w-1.5 h-1.5 rounded-full shrink-0" style="background: ${entryTypeColor(e.type)};"></span>
@@ -68,7 +70,8 @@
               <button type="button" id="rowedit-date-btn"
                 onclick="toggleWhenSheet('rowedit')"
                 title="Date, time and repeat"
-                class="tap-feel inline-flex items-center gap-1 px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs font-mono select-none touch-none whitespace-nowrap shrink-0">
+                class="tap-feel ql-when-pill select-none touch-none shrink-0">
+                <svg class="ql-when-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                 <span id="rowedit-date-dot" class="hidden w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-future-dot);"></span>
                 <span id="rowedit-date-text" class="whitespace-nowrap">Now</span>
                 <span id="rowedit-repeat-text" class="hidden whitespace-nowrap" style="color: var(--ql-accent);"></span>
@@ -102,13 +105,11 @@
               <button type="button" onclick="openPhotoPicker('rowedit')" title="Attach photo" aria-label="Attach photo" class="tap-feel w-8 h-8 inline-flex items-center justify-center shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
               </button>
-              <button type="button" id="rowedit-mic-btn" onclick="triggerComposerVoice('rowedit')" title="Dictate" aria-label="Dictate" class="tap-feel w-8 h-8 inline-flex items-center justify-center shrink-0 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)]">
-                <svg class="w-4 h-4" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-              </button>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="cancelInlineEdit()" class="tap-feel h-8 inline-flex items-center px-3 shrink-0 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-              <button type="button" onclick="saveInlineEdit('${jsArg(e.id)}')" class="tap-feel h-8 inline-flex items-center px-3.5 shrink-0 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+              <button type="button" onclick="cancelInlineEdit()" class="ql-btn ql-btn-quiet ql-btn-sm">Cancel</button>
+              <button type="button" onclick="saveInlineEdit('${jsArg(e.id)}')" class="ql-btn ql-btn-primary ql-btn-sm">Save</button>
+              <button type="button" id="rowedit-mic-btn" onclick="triggerComposerVoice('rowedit')" title="Dictate" aria-label="Dictate" class="tap-feel ql-mic-btn"><svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button>
             </div>
           </div>
         </div>
@@ -122,6 +123,8 @@
         openFullscreenNoteEditor(id);
         return;
       }
+      if (state.editingEntryId && state.editingEntryId !== id) leaveEditor('rowedit');
+      closeOtherEditors('rowedit');
       closeModeMenus();
       closeAllFloatingPopovers();
       const cs = makeComposerState(item.type);
@@ -165,6 +168,7 @@
 
     function cancelInlineEdit() {
       if (!state.editingEntryId) return;
+      const id = state.editingEntryId;
       stopVoiceCapture(true);
       closeModeMenus();
       closeAllFloatingPopovers();
@@ -175,6 +179,7 @@
       if (td) { td.classList.remove('is-editing-pad'); td.style.paddingBottom = ''; }
       renderRailFeed();
       renderTodos();
+      revealEntry(id);
     }
 
     function saveInlineEdit(id) {
@@ -232,6 +237,7 @@
       saveDB();
       syncEntryToNativeCalendar(item);
       renderAll();
+      revealEntry(item.id);
       showToast('Updated');
     }
 

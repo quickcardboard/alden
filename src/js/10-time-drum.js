@@ -192,12 +192,47 @@
       // Drop the keyboard so the sheet has room; typing again closes the sheet.
       const inp = document.getElementById(`${scope}-input`);
       if (inp && typeof inp.blur === 'function') inp.blur();
+      installWhenSheetTaps(el);
       renderWhenSheet();
       el.classList.add('is-open');
       setTimeout(() => {
         const target = (section === 'repeat' && document.getElementById('when-repeat')) || el;
         try { target.scrollIntoView({ block: section === 'repeat' ? 'center' : 'nearest', behavior: 'smooth' }); } catch (e) {}
       }, 60);
+    }
+
+    // Taps in the sheet act on finger-up (pointerup on the same button, little
+    // movement), and the browser's own click that follows is dropped. On some
+    // Android WebViews the click after a tap in this sheet was lost, so the
+    // buttons seemed dead; this doesn't depend on it.
+    let whenTapStart = null;
+    let whenTapFiredAt = 0;
+    let whenGhostClick = false; // a browser click is still due for that tap
+    function installWhenSheetTaps(el) {
+      if (!el || el._tapsInstalled || typeof el.addEventListener !== 'function') return;
+      el._tapsInstalled = true;
+      el.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse') { whenTapStart = null; return; }
+        const btn = e.target.closest && e.target.closest('button');
+        whenTapStart = btn ? { btn, x: e.clientX, y: e.clientY, t: Date.now() } : null;
+      }, true);
+      el.addEventListener('pointercancel', () => { whenTapStart = null; }, true);
+      el.addEventListener('pointerup', e => {
+        const st = whenTapStart; whenTapStart = null;
+        if (!st) return;
+        const btn = e.target.closest && e.target.closest('button');
+        if (btn !== st.btn || Math.hypot(e.clientX - st.x, e.clientY - st.y) > 12 || Date.now() - st.t > 700) return;
+        if (btn.classList.contains('ql-drum-item')) return; // the drum commits on scroll / click itself
+        whenTapFiredAt = Date.now();
+        whenGhostClick = true;
+        btn.click();
+      }, true);
+      el.addEventListener('click', e => {
+        if (e.isTrusted && Date.now() - whenTapFiredAt < 650 && !(e.target.closest && e.target.closest('.ql-drum-item'))) {
+          e.stopPropagation(); e.preventDefault();
+        }
+      }, true);
+      el.addEventListener('contextmenu', e => e.preventDefault());
     }
 
     function closeWhenSheet() {
@@ -264,15 +299,28 @@
       state.when.holdTimer = setTimeout(() => {
         if (!isWhenSheetOpen()) return;
         state.when.held = true;
-        state.when.drum = true;
         triggerHaptic('medium');
-        whenPickTime(mins);
-        setTimeout(() => {
-          const host = document.getElementById('when-drum-host');
-          try { host && host.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
-        }, 60);
-      }, 420);
+        // Don't rebuild the sheet while the finger is still down: the button
+        // under it would be replaced and Android would turn the press into a
+        // text selection. Set the time and open the drum in place.
+        whenPickTime(mins, false, true);
+        whenOpenDrumInPlace(mins);
+      }, 400);
       if (btn && btn.addEventListener) btn.addEventListener('contextmenu', e => e.preventDefault(), { once: true });
+    }
+
+    function whenOpenDrumInPlace(mins) {
+      const host = document.getElementById('when-drum-host');
+      if (!host) return;
+      state.when.drum = true;
+      const toggle = document.querySelector('#when-sheet .ql-when-exact');
+      if (toggle) { toggle.classList.add('is-open'); toggle.setAttribute('aria-expanded', 'true'); }
+      host.classList.remove('hidden');
+      mountScrollDrum(host, 'when-drum', {
+        values: timeDrumValues(30), value: mins, label: timeDrumLabel, onChange: m => whenPickTime(m, false, true)
+      });
+      host.classList.add('ql-reveal');
+      setTimeout(() => { try { host.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
     }
 
     function whenPresetClick(mins) {
@@ -286,8 +334,12 @@
       const el = document.getElementById('when-sheet');
       if (!el || !isWhenSheetOpen()) return;
       const { timeMin, hasDate } = whenCurrent(state.when.scope);
-      const times = el.querySelector('.ql-when-times');
-      if (times) times.innerHTML = whenTimesHTML(timeMin, hasDate);
+      el.querySelectorAll('.ql-when-time').forEach(btn => {
+        const v = btn.dataset.min === 'none' ? null : Number(btn.dataset.min);
+        const on = v === null ? (hasDate && timeMin === null) : v === timeMin;
+        btn.classList.toggle('is-selected', on);
+        btn.setAttribute('aria-pressed', String(on));
+      });
       const val = el.querySelector('.ql-when-exact-val');
       if (val) val.textContent = timeMin === null ? 'Set' : formatHHMM(minutesToHHMM(timeMin));
     }
@@ -308,7 +360,7 @@
         const handlers = p.min === null
           ? 'onclick="whenPickTime(null)"'
           : `onpointerdown="whenPresetDown(event, ${p.min})" onclick="whenPresetClick(${p.min})"`;
-        return `<button type="button" class="ql-when-time ${on ? 'is-selected' : ''}" aria-pressed="${on}" ${handlers}><span class="ql-when-time-label">${p.label}</span><span class="ql-when-time-sub">${sub}</span></button>`;
+        return `<button type="button" class="ql-when-time ${on ? 'is-selected' : ''}" data-min="${p.min === null ? 'none' : p.min}" aria-pressed="${on}" ${handlers}><span class="ql-when-time-label">${p.label}</span><span class="ql-when-time-sub">${sub}</span></button>`;
       }).join('');
     }
 
@@ -332,6 +384,11 @@
       whenApply();
     }
 
+    // Redraw with the sheet growing or shrinking to its new height.
+    function whenMorph(revealSel = null) {
+      morphHeight(() => [document.getElementById('when-sheet')], renderWhenSheet, revealSel);
+    }
+
     function toggleWhenCalendar() {
       if (!isWhenSheetOpen()) return;
       state.when.cal = !state.when.cal;
@@ -340,7 +397,7 @@
         state.when.calY = day.getFullYear();
         state.when.calM = day.getMonth();
       }
-      renderWhenSheet();
+      whenMorph('.ql-when-cal, .ql-when-days');
     }
 
     function whenShiftMonth(delta) {
@@ -348,13 +405,14 @@
       const d = new Date(state.when.calY, state.when.calM + delta, 1);
       state.when.calY = d.getFullYear();
       state.when.calM = d.getMonth();
-      renderWhenSheet();
+      whenMorph();
+      slideIn(document.querySelector('#when-sheet .ql-when-cal-grid'), delta > 0 ? 1 : -1);
     }
 
     function toggleWhenDrum() {
       if (!isWhenSheetOpen()) return;
       state.when.drum = !state.when.drum;
-      renderWhenSheet();
+      whenMorph(state.when.drum ? '#when-drum-host' : null);
     }
 
     const WHEN_ICON_CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';

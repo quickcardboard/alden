@@ -74,6 +74,8 @@
 
       const gotoBtn = document.getElementById('app-goto-date-btn');
       if (gotoBtn) gotoBtn.classList.toggle('hidden', isSettings);
+      const todayBtn = document.getElementById('app-today-btn');
+      if (todayBtn) todayBtn.classList.toggle('is-hidden', isSettings);
 
       if (changed) {
         const targetEl = isRail ? railEl : (tab === 'todos' ? todoEl : expEl);
@@ -83,14 +85,29 @@
         targetEl.classList.add(animClass);
       }
 
-      const inlineOpen = document.getElementById('app-inline-composer')?.classList.contains('is-open');
       const newBtn = document.getElementById('app-new-btn');
-      if (newBtn) newBtn.classList.toggle('hidden', isSettings || !!inlineOpen);
+      if (newBtn) newBtn.classList.toggle('is-hidden', isSettings);
       if (isSettings) closeInlineComposer();
       moveAppUnderline();
       if (isRail) renderRailFeed();
       if (tab === 'todos') renderTodos();
       if (isSettings) renderExportStats();
+    }
+
+    // The Today button is always in the bottom bar; it fills in (is-away) when
+    // the list has moved away from today, as a hint.
+    function setTodayAway(away) {
+      const btn = document.getElementById('app-today-btn');
+      if (!btn) return;
+      btn.classList.toggle('is-away', !!away);
+      btn.classList.toggle('ql-btn-primary', !!away);
+      btn.classList.toggle('ql-btn-soft', !away);
+    }
+
+    function goToToday() {
+      triggerHaptic('light');
+      if (state.appTab === 'todos') scrollTodoToToday();
+      else scrollToToday();
     }
 
     function scrollToFuture() {
@@ -111,24 +128,18 @@
         const anchor = document.getElementById('today-anchor');
         if (sc && anchor) scrollAnchorToTop(sc, anchor, true);
         else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
-        const todayPill = document.getElementById('scroll-today-pill');
-        if (todayPill) todayPill.classList.add('hidden');
+        setTodayAway(false);
       });
     }
 
     function onRailScroll() {
       const sc = document.getElementById('rail-scroll-container');
-      const todayPill = document.getElementById('scroll-today-pill');
       if (sc) maybeLoadMoreRailDays(sc);
-      if (!sc || !todayPill) return;
-      if (state.activeDateFilter) {
-        todayPill.classList.remove('hidden');
-        return;
-      }
+      if (!sc) return;
+      if (state.activeDateFilter) { setTodayAway(true); return; }
       const anchor = document.getElementById('today-anchor');
       const targetTop = anchor ? getAnchorScrollTop(sc, anchor) : 0;
-      const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
-      todayPill.classList.toggle('hidden', !movedAway);
+      setTodayAway(Math.abs(sc.scrollTop - targetTop) > 40);
     }
 
     function scrollTodoToToday() {
@@ -145,22 +156,16 @@
         const anchor = document.getElementById('todo-today-anchor');
         if (sc && anchor) scrollAnchorToTop(sc, anchor, true);
         else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
-        const todayPill = document.getElementById('todo-scroll-today-pill');
-        if (todayPill) todayPill.classList.add('hidden');
+        setTodayAway(false);
       });
     }
 
     function onTodoScroll() {
       const sc = document.getElementById('todo-scroll-container');
-      const todayPill = document.getElementById('todo-scroll-today-pill');
-      if (!sc || !todayPill) return;
-      if (state.activeDateFilter) {
-        todayPill.classList.remove('hidden');
-        return;
-      }
+      if (!sc) return;
+      if (state.activeDateFilter) { setTodayAway(true); return; }
       const anchor = document.getElementById('todo-today-anchor');
       const targetTop = anchor ? getAnchorScrollTop(sc, anchor) : 0;
-      const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
-      todayPill.classList.toggle('hidden', !movedAway);
+      setTodayAway(Math.abs(sc.scrollTop - targetTop) > 40);
     }
 

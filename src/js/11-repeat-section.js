@@ -139,7 +139,7 @@
     function toggleWhenRepeat() {
       if (!isWhenSheetOpen()) return;
       state.when.repeat = !state.when.repeat;
-      renderWhenSheet();
+      whenMorph(state.when.repeat ? '#when-repeat > :nth-child(n+2)' : null);
     }
 
     function mountRepeatCountDrum(r) {

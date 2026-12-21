@@ -475,6 +475,7 @@
     }
 
     function openInlineForDate(dateKey) {
+      closeOtherEditors('inline');
       const box = document.getElementById('app-inline-composer');
       const defaultMode = ['log', 'notes', 'todos'].includes(state.appTab)
         ? (state.appTab === 'todos' ? 'todo' : state.appTab) : 'auto';
@@ -486,7 +487,7 @@
       document.getElementById('inline-photo-preview').classList.add('hidden');
       box.classList.add('is-open');
       const newBtn = document.getElementById('app-new-btn');
-      if (newBtn) newBtn.classList.add('hidden');
+      if (newBtn) { newBtn.classList.add('is-active'); newBtn.setAttribute('aria-label', 'Close and save'); }
       updateComposerLive('inline');
       setTimeout(() => document.getElementById('inline-input').focus(), 100);
     }

@@ -122,7 +122,7 @@
                 <div class="relative shrink-0">
                   <button id="overlay-mode-pill"
                     onpointerdown="onModePillDown(event, 'overlay')"
-                    title="Tap to cycle · Hold to pick"
+                    title="Entry type"
                     class="tap-feel inline-flex items-center gap-1.5 px-2.5 py-1 ql-pill-radius text-xs font-medium select-none touch-none"
                     style="background: var(--ql-accent-soft); color: var(--foreground); border: 1px solid var(--ql-accent-border);">
                     <span id="overlay-mode-dot" class="w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-accent);"></span>
@@ -141,7 +141,8 @@
                   <button id="overlay-date-btn"
                     onclick="toggleWhenSheet('overlay')"
                 title="Date, time and repeat"
-                    class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs font-mono select-none touch-none whitespace-nowrap shrink-0">
+                    class="tap-feel ql-when-pill select-none touch-none shrink-0">
+                <svg class="ql-when-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
                     <span id="overlay-date-dot" class="hidden w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-future-dot);"></span>
                     <span id="overlay-date-text" class="whitespace-nowrap">Now</span>
                 <span id="overlay-repeat-text" class="hidden whitespace-nowrap" style="color: var(--ql-accent);"></span>
@@ -182,13 +183,11 @@
                   <button type="button" onclick="openPhotoPicker('overlay')" title="Attach photo" aria-label="Attach photo" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                   </button>
-                  <button type="button" id="overlay-mic-btn" onclick="triggerComposerVoice('overlay')" title="Dictate" aria-label="Dictate" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
-                    <svg class="w-4 h-4" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                  </button>
                 </div>
                 <div class="flex items-center gap-1.5">
                   <button type="button" onclick="closeOverlay()" class="ql-btn ql-btn-quiet ql-btn-sm">Cancel</button>
                   <button type="button" onclick="saveComposerEntry('overlay')" class="ql-btn ql-btn-primary ql-btn-sm">Save</button>
+              <button type="button" id="overlay-mic-btn" onclick="triggerComposerVoice('overlay')" title="Dictate" aria-label="Dictate" class="tap-feel ql-mic-btn"><svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button>
                 </div>
               </div>
             </div>
