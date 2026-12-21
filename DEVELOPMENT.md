@@ -1,0 +1,290 @@
+# Alden — Development Guide
+
+This is the one document to read before changing anything. It explains how the
+project is laid out, how the app works at runtime, and the rules that keep
+changes from breaking things that already work.
+
+---
+
+## 1. Quick start
+
+```bash
+npm ci            # once
+npm test          # builds www/ from src/, then runs the test suite
+```
+
+Open `www/index.html` in a desktop browser to use the web build. On a desktop
+the page shows a simulated phone home screen (widget + overlay) next to the
+full app, which is the fastest way to work on UI.
+
+Android (needs JDK 21 and the Android SDK; `ANDROID_HOME` must point at it):
+
+```bash
+npm run build:apk   # build → cap sync → gradle assembleDebug
+```
+
+The APK lands in `android/app/build/outputs/apk/debug/app-debug.apk`. CI can
+build the same APK on demand: Actions → "Build Alden Android APK" → Run.
+
+---
+
+## 2. Repository layout
+
+```
+src/                     ← ALL web source lives here. Edit these files.
+  index.html             page skeleton + build directives
+  styles/NN-*.css        CSS, joined in file-name order
+  markup/*.html          large HTML blocks (modals, popovers, app shell)
+  js/NN-*.js             JavaScript, joined in file-name order
+  tailwind.css           Tailwind entry (@tailwind directives)
+  assets/                copied to www/ unchanged (icons)
+scripts/build.mjs        joins src/ into www/index.html and compiles Tailwind
+www/                     GENERATED. Never edit; not committed.
+tests/                   node:test suites (run the built page inside Node's vm)
+  harness.js, fakes.js   loadApp(), fake Capacitor / IndexedDB / storage
+  app.test.js            legacy checks (many are source-text checks)
+  *.test.js              one file per area: storage, restore, widget, boot,
+                         parser, escaping, sheets, back-saves
+android/                 Capacitor Android project + native Java code
+  app/src/main/java/com/alden/app/   widget, overlay, plugins (see §5)
+.github/workflows/       test.yml runs on every push; build-apk.yml on demand
+```
+
+### How the build works
+
+`scripts/build.mjs` produces ONE `www/index.html` with one inline `<style>` and
+one inline `<script>`. Tailwind is compiled at build time (`tailwindcss` CLI,
+config in `tailwind.config.js`, which scans `src/`) and inlined as
+`<style id="tailwind">`; there is no runtime CDN. That's on purpose: every function is global, and the
+HTML calls them directly with `onclick="..."` attributes. Splitting the source
+into files is for humans; the browser still sees one script.
+
+Consequences you must respect:
+
+* **The `NN-` prefix is the load order.** Function *declarations* are hoisted,
+  so any file may call a function from any other file *inside a function body*.
+  But top-level statements run in order, and a top-level `let`/`const` can't be
+  read before its file has run. That's why `let db = loadDB();` sits at the end
+  of `02-storage.js`, after the storage variables it uses. Boot code
+  (`28-boot.js`) must stay in the last file.
+* **Names are global.** Two files declaring the same function name means the
+  later one silently wins. Search before adding a function name
+  (`grep -rn "function myName" src/js`).
+* New markup files must be referenced with `<!-- @include markup/x.html -->` in
+  `src/index.html`; the build fails if a markup file is unused.
+
+---
+
+## 3. Runtime model
+
+### Data
+
+There is a single in-memory object, `db`:
+
+```js
+db = {
+  settings: { ...see defaultData() in 01-core.js },
+  entries:  [ Entry, ... ]          // newest first is NOT guaranteed; always sort
+}
+```
+
+`Entry` fields (see `makeDemoEntry()` for defaults):
+
+| field | meaning |
+|---|---|
+| `id` | unique string. New ids come from `nextEntryId(prefix)`. Never reuse. |
+| `type` | `'log'`, `'notes'` or `'todo'` |
+| `text` | raw text, may contain `#hashtags` and (notes) `**bold**`/`*italic*` |
+| `timestamp` | ISO string. For future to-dos, the due time. |
+| `hasTime` | false = all-day / date only |
+| `isDated` | false = undated to-do (pinned list) |
+| `isFuture` | to-do due in the future (shown in "Upcoming") |
+| `archived`, `completedAt` | completed to-dos |
+| `repeat*`, `durationMinutes`, `reminderTimes`, `notify` | scheduling |
+| `photo` | `null`, a `data:` URL, or `idb:<key>` (see storage) |
+| `gcal*`, `fromCalendar` | link to a device calendar event — must be preserved |
+
+### The change cycle
+
+Every user action follows the same three steps:
+
+1. mutate `db` (or `state` for pure UI state),
+2. `saveDB()` — persists and pushes data to the Android widget/notifications,
+3. `renderAll()` (or the narrower `renderRailFeed()` / `renderTodos()`).
+
+`state` (in `01-core.js`) holds UI-only state: open composers, the current
+tab, picker positions, etc. It is never saved.
+
+### Storage (`02-storage.js`)
+
+* `localStorage['alden_mvp_v15']` holds `db` as JSON.
+* Photos larger than 4 KB are moved to IndexedDB (`alden_photos_v1`). In
+  `localStorage` the entry stores `photo: "idb:<entryId>"`; in memory the
+  entry holds the real `data:` URL after `idbHydratePhotos()` has run.
+  A photo is only replaced by an `idb:` reference *after* IndexedDB confirms the
+  write, so a crash can never leave a reference to a photo that was not saved.
+* `loadDB()` never discards data it can't read: an unreadable value is copied
+  to a `alden_recovery_<time>` key and saving is blocked until the copy exists.
+  See §6 rule 3.
+
+**Two WebViews share this storage on Android:** the main app
+(`MainActivity`) and the widget overlay (`QuickCaptureActivity`) each run a
+full copy of the page. Whenever a page becomes visible again it must re-read
+`db` from storage (`28-boot.js`, `visibilitychange`) before writing, or it
+will overwrite what the other copy saved.
+
+### Boot (`28-boot.js`)
+
+On Android the page starts hidden (`html.alden-booting`, set by a script in
+`<head>`) so the overlay never flashes the full app. Boot first applies widget
+check-offs, then asks native for the pending launch:
+
+* overlay launch → `state.isOverlayOnly = true`, hydrate photos, open the
+  composer. The app is **not** rendered (it's never visible there and costs
+  ~0.5 s on a slow phone).
+* app launch → `bootFullApp()` (tabs, `renderAll`, widget/calendar sync).
+
+The page is revealed when that's done, or after 1.5 s as a safety net.
+
+### Leaving an editor (`16-composer.js`)
+
+Every text editor calls `rememberEditorStart(scope)` when it opens. Back,
+swipe-back and tap-outside call `leaveEditor(scope)` (scopes: `overlay`,
+`notesfs`, `rowedit`, `inline`), which saves if there is new or changed text
+and otherwise just closes. Only the Cancel button discards.
+
+### Rendering
+
+All UI is built as HTML strings and assigned with `innerHTML`. Any value that
+did not come from a constant **must** go through `escapeHTML()` (text) or
+`jsArg()` (a value placed inside an inline `onclick="fn('...')"`). Entry text,
+ids from backups and calendar titles are all user-controlled.
+
+### Styling
+
+Tailwind utility classes (compiled at build time) plus custom CSS in
+`src/styles`; shared components are in `07-components.css`. All colours come from CSS variables
+(`--ql-accent`, `--background`, `--card`, `--foreground`,
+`--muted-foreground`, …) set by `applyTheme()` / `applyColorMode()`. Never
+hard-code a colour in a component: use a variable so light/dark mode and
+accent themes keep working.
+
+Safe areas: Android injects `--alden-safe-top`, `--alden-safe-bottom` and
+`--alden-kb-bottom` (keyboard height) in px. Any full-screen surface must pad
+its header with `var(--alden-safe-top)` and its bottom bar with
+`max(var(--alden-kb-bottom), var(--alden-safe-bottom))`.
+
+Full-screen sheets that hold a text field (notes editor, auto-tag rules) are
+listed in `KEYBOARD_SHEETS` (`15-notes-editor.js`). `syncSheetViewport()` pins
+them to the visual viewport, so the header stays below the status bar and the
+format bar stays on top of the keyboard, and locks page scroll while open.
+Add any new sheet of that kind to the list.
+
+---
+
+## 4. Source map (`src/js`)
+
+| file | what lives there |
+|---|---|
+| 01-core | constants, themes, date formatting, demo data, `db`, `state` |
+| 02-storage | `loadDB`, `saveDB`, IndexedDB photo store, native notification sync |
+| 03-native-calendar | Android calendar sync (RRULE build, push/pull events) |
+| 04-native-bridge | widget data sync, widget toggles, Android back button, widget launches |
+| 05-autotag | auto-tag rules |
+| 06-settings | settings save, toast, haptics |
+| 07-theme-lock | themes, font size, dark mode, 12/24h, biometric lock |
+| 08-widget-preview | the simulated widget on desktop |
+| 09-calendar-picker | hold-and-glide 2D date picker |
+| 10-time-drum | drum time pickers |
+| 11-repeat-popover | repeat rules popover |
+| 12-parser | `parseEntry()` natural-language parser |
+| 13-gcal-link | Google Calendar links |
+| 14/15-notes | notes formatting helpers and the full-screen notes editor |
+| 16-composer | overlay + inline composers, save |
+| 17-voice | dictation |
+| 18-notifications-recurring | in-app notification banner, `advanceRecurringDate` |
+| 19-gestures-lightbox | `attachSwipe` (swipe right = complete, left = delete, with a lane that shows the action before release), photo lightbox |
+| 20-photo-markup | photo markup editor |
+| 21-inline-edit | double-tap inline editing |
+| 22-navigation | tabs, scrolling to today |
+| 23-backup-restore | backup / restore |
+| 24-export | export + clear data |
+| 25-render-rows | row rendering, `escapeHTML`, `jsArg`, hashtags |
+| 26-goto-date | full-screen calendar, year drum |
+| 27-render-feeds | `renderRailFeed`, `renderTodos`, `renderAll` |
+| 28-boot | startup; must stay last |
+
+---
+
+## 5. Android
+
+| Java class | role |
+|---|---|
+| `MainActivity` | the app. Forwards Back to JS as `alden-app-back`; injects safe-area CSS vars |
+| `QuickCaptureActivity` | transparent overlay launched by the widget; its own WebView. Back → `alden-overlay-back` |
+| `WidgetActionActivity` | invisible trampoline (`Theme.NoDisplay`) for widget taps: tap a row = edit it in the overlay, tap the circle = complete, launch overlay |
+| `AldenWidgetProvider` / `AldenWidgetService` | the home-screen widget (RemoteViews list) |
+| `AldenWidgetPlugin` | JS ↔ native: widget data, pending launches/toggles, keyboard, biometrics, notifications, dictation, camera |
+| `AldenCalendarPlugin` | device calendar read/write |
+| `AldenStoragePlugin` | folder backup/restore via the Storage Access Framework |
+| `AldenNotificationReceiver` | shows scheduled reminders |
+
+The widget never reads `localStorage`. JS pushes a ready-to-draw list with
+`syncWidgetData` on every `saveDB()`. Widget actions that change data (checking
+off a to-do) are queued in SharedPreferences as `{id, done, ts}` and applied by
+`consumeNativeWidgetToggles()` the next time a page is visible. Applying a tap
+is idempotent: `done` is the target state, and `ts` pins which occurrence of a
+repeating to-do was tapped, so a replayed tap can't complete it twice.
+
+Native → JS events: `alden-widget-launch` (detail: `action`, `mode`,
+`entryId`, `transcript`, `overlayOnly`), `alden-app-back`,
+`alden-overlay-back`.
+
+---
+
+## 6. Rules for every change
+
+These exist because past changes repeatedly fixed one thing and broke another.
+
+1. **One concern per commit.** A commit message says what changed and why. If
+   you're fixing three bugs, that's three commits.
+2. **Every bug fix comes with a test** in `tests/` that fails before the fix
+   (check by running it against the old code). Prefer behaviour tests through
+   `tests/harness.js` over checks on source text. Run `npm test` before every commit; CI runs it on every
+   push.
+3. **Storage code never fails silently.** No empty `catch {}` around anything
+   that reads or writes `db`. If data can't be read, keep the raw copy and tell
+   the user. Never fall back to defaults and then save over the original.
+4. **Never drop fields you don't know about.** When normalising an entry
+   (restore, migration, calendar sync), start from `{...original}` and override.
+5. **Escape everything rendered** (`escapeHTML`, `jsArg`); see §3.
+6. **Back = save.** Leaving any text editor by Back, by swiping or by tapping
+   outside saves the text via `leaveEditor()`. Only the Cancel button throws
+   text away.
+7. **Use the design tokens** (§3 Styling, §7). No new one-off button styles.
+8. **Don't edit `www/`.** Edit `src/` and run `npm run build`.
+9. When Java changes, confirm it compiles:
+   `cd android && ./gradlew compileDebugJavaWithJavac --no-daemon -q`
+   (needs `android/local.properties` with `sdk.dir=...`, git-ignored).
+
+---
+
+## 7. Design system
+
+* Colour comes only from the theme variables.
+* `ql-card-radius` / `ql-pill-radius` follow the Soft/Sharp corners setting.
+* Actions in full-screen editors (notes, photo markup, auto-tag rules) use the
+  shared header bar `.ql-sheet-header` with `.ql-btn-quiet` (Cancel) and
+  `.ql-btn-primary` (Save/Done) so every editor looks the same.
+* Toasts (`.ql-toast`) are theme cards with a short accent rail and node, like
+  the timeline. Call `showToast(msg, onUndo, {duration})`.
+* The button style itself (rail-derived options) is still being chosen; when
+  it is, change `.ql-btn-*` in `07-components.css` and every editor follows.
+
+---
+
+## 8. Versioning
+
+`package.json` `version` is the app version (semver). Bump it when you build an
+APK you intend to install; the README's feature list describes the current
+version. Commit messages don't carry version numbers.
