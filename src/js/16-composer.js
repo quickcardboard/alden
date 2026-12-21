@@ -39,6 +39,7 @@
       cs.repeatCount = item.repeatCount || null;
       cs.repeatUntil = item.repeatUntil || null;
       cs.repeatExcludeDays = [...(item.repeatExcludeDays || [])];
+      cs.repeatSet = !!(item.repeat && item.repeat !== 'none');
       cs.durationMinutes = item.durationMinutes || null;
       cs.photo = item.photo || null;
       state.composers.overlay = cs;

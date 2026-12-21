@@ -1,42 +1,47 @@
     // --- SCROLL DRUM ---
-    // A snapping list of times: swipe to scroll, tap a time to pick it. The
-    // value is committed when the scroll settles. Used by the When sheet
-    // (15-minute steps) and the Settings time popover (30-minute steps).
+    // A snapping list of values: swipe to scroll, tap one to pick it. The value
+    // is committed when the scroll settles. Used for times (When sheet, Settings)
+    // and for the repeat count.
     const DRUM_ITEM_PX = 36;
     const drumHandlers = {};
 
-    function renderScrollDrum(id, stepMin) {
-      let items = '';
-      for (let m = 0; m < 1440; m += stepMin) {
-        items += `<button type="button" class="ql-drum-item" data-min="${m}" onclick="pickDrumItem('${id}', ${m})">${formatHHMM(minutesToHHMM(m))}</button>`;
-      }
-      return `<div class="ql-drum"><div class="ql-drum-band" aria-hidden="true"></div>`
-        + `<div id="${id}" class="ql-drum-viewport" data-step="${stepMin}" onscroll="onScrollDrum(this)">`
-        + `<div class="ql-drum-pad"></div>${items}<div class="ql-drum-pad"></div></div></div>`;
+    function timeDrumValues(stepMin) {
+      const out = [];
+      for (let m = 0; m < 1440; m += stepMin) out.push(m);
+      return out;
     }
+    const timeDrumLabel = m => formatHHMM(minutesToHHMM(m));
 
-    // Mounts a drum into host, centred on valueMin; onChange(mins) runs when the user settles on a time.
-    function mountScrollDrum(host, id, stepMin, valueMin, onChange) {
+    // Mounts a drum into host. opts: { values, value, label(v), onChange(v) }.
+    function mountScrollDrum(host, id, opts) {
       if (!host) return;
-      host.innerHTML = renderScrollDrum(id, stepMin);
-      drumHandlers[id] = { onChange, last: drumSnap(valueMin, stepMin), timer: null, shown: null };
+      const values = opts.values;
+      const label = opts.label || (v => String(v));
+      const items = values.map((v, i) => `<button type="button" class="ql-drum-item" data-idx="${i}" data-val="${v}" onclick="pickDrumValue('${id}', ${v})">${label(v)}</button>`).join('');
+      host.innerHTML = `<div class="ql-drum"><div class="ql-drum-band" aria-hidden="true"></div>`
+        + `<div id="${id}" class="ql-drum-viewport" onscroll="onScrollDrum(this)">`
+        + `<div class="ql-drum-pad"></div>${items}<div class="ql-drum-pad"></div></div></div>`;
+      const idx = drumNearestIndex(values, opts.value);
+      drumHandlers[id] = { values, onChange: opts.onChange, last: values[idx], timer: null, shown: null };
       const vp = document.getElementById(id);
       if (vp) {
-        vp.scrollTop = (drumSnap(valueMin, stepMin) / stepMin) * DRUM_ITEM_PX;
-        highlightDrum(vp, drumSnap(valueMin, stepMin));
+        vp.scrollTop = idx * DRUM_ITEM_PX;
+        highlightDrum(vp, idx);
       }
     }
 
-    function drumSnap(mins, stepMin) {
-      return Math.max(0, Math.min(1440 - stepMin, Math.round((mins || 0) / stepMin) * stepMin));
+    function drumNearestIndex(values, v) {
+      let best = 0;
+      values.forEach((x, i) => { if (Math.abs(x - v) < Math.abs(values[best] - v)) best = i; });
+      return best;
     }
 
-    function highlightDrum(vp, mins) {
+    function highlightDrum(vp, idx) {
       const h = drumHandlers[vp.id];
-      if (h && h.shown === mins) return;
-      if (h) h.shown = mins;
+      if (h && h.shown === idx) return;
+      if (h) h.shown = idx;
       vp.querySelectorAll('.ql-drum-item').forEach(el => {
-        const d = Math.abs(parseInt(el.dataset.min, 10) - mins) / (parseInt(vp.dataset.step, 10) || 30);
+        const d = Math.abs(parseInt(el.dataset.idx, 10) - idx);
         el.classList.toggle('is-active', d === 0);
         el.classList.toggle('is-near', d === 1);
       });
@@ -45,31 +50,31 @@
     function onScrollDrum(vp) {
       const h = drumHandlers[vp.id];
       if (!h) return;
-      const step = parseInt(vp.dataset.step, 10) || 30;
-      const mins = drumSnap(Math.round(vp.scrollTop / DRUM_ITEM_PX) * step, step);
-      if (h.shown !== mins) triggerHaptic('light');
-      highlightDrum(vp, mins);
+      const idx = Math.max(0, Math.min(h.values.length - 1, Math.round(vp.scrollTop / DRUM_ITEM_PX)));
+      if (h.shown !== idx) triggerHaptic('light');
+      highlightDrum(vp, idx);
       clearTimeout(h.timer);
-      h.timer = setTimeout(() => commitDrum(vp.id, mins), 140);
+      h.timer = setTimeout(() => commitDrum(vp.id, h.values[idx]), 140);
     }
 
-    function commitDrum(id, mins) {
+    function commitDrum(id, value) {
       const h = drumHandlers[id];
-      if (!h || h.last === mins) return;
-      h.last = mins;
-      if (typeof h.onChange === 'function') h.onChange(mins);
+      if (!h || h.last === value) return;
+      h.last = value;
+      if (typeof h.onChange === 'function') h.onChange(value);
     }
 
-    function pickDrumItem(id, mins) {
+    function pickDrumValue(id, value) {
+      const h = drumHandlers[id];
       const vp = document.getElementById(id);
-      const step = vp ? (parseInt(vp.dataset.step, 10) || 30) : 30;
-      if (vp) {
-        const top = (mins / step) * DRUM_ITEM_PX;
+      if (h && vp) {
+        const idx = drumNearestIndex(h.values, value);
+        const top = idx * DRUM_ITEM_PX;
         if (typeof vp.scrollTo === 'function') vp.scrollTo({ top, behavior: 'smooth' });
         else vp.scrollTop = top;
-        highlightDrum(vp, mins);
+        highlightDrum(vp, idx);
       }
-      commitDrum(id, mins);
+      commitDrum(id, value);
     }
 
     // --- SETTINGS TIME POPOVER (Morning / Afternoon / Evening hours and the morning reminder) ---
@@ -94,7 +99,7 @@
 
     // Saves a settings time and updates its label.
     function setSettingsTime(slot, mins) {
-      const hhmm = minutesToHHMM(drumSnap(mins, 30));
+      const hhmm = minutesToHHMM(Math.max(0, Math.min(1410, Math.round(mins / 30) * 30)));
       if (slot === 'morningTodo') {
         db.settings.morningTodoTime = hhmm;
         const lbl = document.getElementById('setting-morning-time-label');
@@ -123,7 +128,9 @@
       state.settingsDrumSlot = slot;
       const title = document.getElementById('settings-time-drum-title');
       if (title) title.textContent = meta.title;
-      mountScrollDrum(document.getElementById('settings-time-drum-host'), 'settings-time-drum', 30, settingsSlotMinutes(slot), m => setSettingsTime(slot, m));
+      mountScrollDrum(document.getElementById('settings-time-drum-host'), 'settings-time-drum', {
+        values: timeDrumValues(30), value: settingsSlotMinutes(slot), label: timeDrumLabel, onChange: m => setSettingsTime(slot, m)
+      });
       const btn = document.getElementById(meta.btn);
       pop.classList.add('is-open');
       if (btn) positionFloatingEl(pop, btn, true, true);
@@ -172,7 +179,7 @@
       return { c, parsed, day, timeMin, hasDate: !!parsed.dateDetected };
     }
 
-    function openWhenSheet(scope) {
+    function openWhenSheet(scope, section = null) {
       closeAllFloatingPopovers();
       const cur = whenCurrent(scope);
       state.activeComposer = scope;
@@ -187,7 +194,10 @@
       if (inp && typeof inp.blur === 'function') inp.blur();
       renderWhenSheet();
       el.classList.add('is-open');
-      setTimeout(() => { try { el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
+      setTimeout(() => {
+        const target = (section === 'repeat' && document.getElementById('when-repeat')) || el;
+        try { target.scrollIntoView({ block: section === 'repeat' ? 'center' : 'nearest', behavior: 'smooth' }); } catch (e) {}
+      }, 60);
     }
 
     function closeWhenSheet() {
@@ -197,9 +207,9 @@
       if (el) { el.classList.remove('is-open'); el.innerHTML = ''; }
     }
 
-    function toggleWhenSheet(scope) {
+    function toggleWhenSheet(scope, section = null) {
       if (isWhenSheetOpen() && state.when.scope === scope) closeWhenSheet();
-      else openWhenSheet(scope);
+      else openWhenSheet(scope, section);
     }
 
     function whenApply(opts) {
@@ -281,11 +291,33 @@
     const WHEN_ICON_PREV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>';
     const WHEN_ICON_NEXT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>';
 
-    function whenDayButton(dt, selKey, todayKey, top, bottom, extraClass = '') {
+    function whenDayButton(dt, selKey, todayKey, top, bottom, extraClass = '', pickFn = 'whenPickDay') {
       const key = dt.toDateString();
       const cls = key === selKey ? 'is-selected' : (key === todayKey ? 'is-today' : '');
       const aria = dt.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
-      return `<button type="button" class="ql-when-day ${extraClass} ${cls}" aria-label="${aria}" aria-pressed="${key === selKey}" onclick="whenPickDay(${dt.getFullYear()}, ${dt.getMonth()}, ${dt.getDate()})">${top}${bottom}</button>`;
+      return `<button type="button" class="ql-when-day ${extraClass} ${cls}" aria-label="${aria}" aria-pressed="${key === selKey}" onclick="${pickFn}(${dt.getFullYear()}, ${dt.getMonth()}, ${dt.getDate()})">${top}${bottom}</button>`;
+    }
+
+    // A month grid; pickFn(y, m, d) and shiftFn(delta) are global function names.
+    function whenMonthHTML(y, m, selKey, todayKey, pickFn, shiftFn) {
+      const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+      const weekStart = db.settings.weekStart === 1 ? 1 : 0;
+      const first = new Date(y, m, 1);
+      const lead = (first.getDay() - weekStart + 7) % 7;
+      const count = new Date(y, m + 1, 0).getDate();
+      let cells = '';
+      for (let i = 0; i < 7; i++) cells += `<span class="ql-when-cal-wd">${WD[(i + weekStart) % 7]}</span>`;
+      for (let i = 0; i < lead; i++) cells += '<span></span>';
+      for (let n = 1; n <= count; n++) cells += whenDayButton(new Date(y, m, n), selKey, todayKey, '', `${n}`, 'is-cal', pickFn);
+      const title = first.toLocaleDateString([], { month: 'long', year: 'numeric' });
+      return `<div class="ql-when-cal">
+          <div class="ql-when-cal-head">
+            <button type="button" class="ql-icon-btn" aria-label="Previous month" onclick="${shiftFn}(-1)">${WHEN_ICON_PREV}</button>
+            <span class="ql-when-cal-title">${title}</span>
+            <button type="button" class="ql-icon-btn" aria-label="Next month" onclick="${shiftFn}(1)">${WHEN_ICON_NEXT}</button>
+          </div>
+          <div class="ql-when-cal-grid">${cells}</div>
+        </div>`;
     }
 
     function renderWhenSheet(opts = {}) {
@@ -295,7 +327,7 @@
       const keptDrum = opts.keepDrum ? document.getElementById('when-drum-host') : null;
       if (keptDrum && keptDrum.parentNode && typeof keptDrum.remove === 'function') keptDrum.remove();
       const w = state.when;
-      const { day, timeMin, hasDate } = whenCurrent(w.scope);
+      const { day, timeMin, hasDate, parsed } = whenCurrent(w.scope);
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const selKey = day.toDateString(), todayKey = today.toDateString();
       const WD = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -309,25 +341,7 @@
         }
         days = `<div class="ql-when-days">${cells}</div>`;
       } else {
-        const weekStart = db.settings.weekStart === 1 ? 1 : 0;
-        const first = new Date(w.calY, w.calM, 1);
-        const lead = (first.getDay() - weekStart + 7) % 7;
-        const count = new Date(w.calY, w.calM + 1, 0).getDate();
-        let cells = '';
-        for (let i = 0; i < 7; i++) cells += `<span class="ql-when-cal-wd">${WD[(i + weekStart) % 7]}</span>`;
-        for (let i = 0; i < lead; i++) cells += '<span></span>';
-        for (let n = 1; n <= count; n++) {
-          cells += whenDayButton(new Date(w.calY, w.calM, n), selKey, todayKey, '', `${n}`, 'is-cal');
-        }
-        const title = first.toLocaleDateString([], { month: 'long', year: 'numeric' });
-        days = `<div class="ql-when-cal">
-          <div class="ql-when-cal-head">
-            <button type="button" class="ql-icon-btn" aria-label="Previous month" onclick="whenShiftMonth(-1)">${WHEN_ICON_PREV}</button>
-            <span class="ql-when-cal-title">${title}</span>
-            <button type="button" class="ql-icon-btn" aria-label="Next month" onclick="whenShiftMonth(1)">${WHEN_ICON_NEXT}</button>
-          </div>
-          <div class="ql-when-cal-grid">${cells}</div>
-        </div>`;
+        days = whenMonthHTML(w.calY, w.calM, selKey, todayKey, 'whenPickDay', 'whenShiftMonth');
       }
 
       const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
@@ -360,9 +374,13 @@
           <svg class="ql-when-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
         </button>
         <div id="when-drum-host" class="${w.drum ? '' : 'hidden'}"></div>
+        ${renderRepeatSection(parsed, day)}
         <p class="ql-when-hint">Tip: hold the date pill and slide to pick a day without lifting your thumb.</p>`;
+      mountRepeatCountDrum(parsed);
       if (!w.drum) return;
       const host = document.getElementById('when-drum-host');
       if (keptDrum && host && typeof host.replaceWith === 'function') host.replaceWith(keptDrum);
-      else mountScrollDrum(host, 'when-drum', 15, timeMin === null ? 540 : timeMin, m => whenPickTime(m, false, true));
+      else mountScrollDrum(host, 'when-drum', {
+        values: timeDrumValues(15), value: timeMin === null ? 540 : timeMin, label: timeDrumLabel, onChange: m => whenPickTime(m, false, true)
+      });
     }

@@ -30,7 +30,6 @@
     function closeAllFloatingPopovers() {
       clearRailDwell();
       document.getElementById('floating-cal-2d').classList.remove('is-open');
-      document.getElementById('floating-repeat-pop').classList.remove('is-open');
       const sDrum = document.getElementById('settings-time-drum-pop');
       if (sDrum) sDrum.classList.remove('is-open');
       if (typeof closeWhenSheet === 'function') closeWhenSheet();

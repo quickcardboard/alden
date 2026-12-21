@@ -280,14 +280,17 @@
       let targetDate = composer.manualDateISO ? new Date(composer.manualDateISO) : new Date(now);
       let dateDetected = !!composer.manualDateISO;
       let hasTime = !!composer.manualHasTime || (composer.reminderTimes && composer.reminderTimes.length > 0);
-      let repeat = composer.repeat || 'none';
-      let repeatDays = [...(composer.repeatDays || [])];
-      let repeatMonthDays = [...(composer.repeatMonthDays || [])];
-      let repeatInterval = composer.repeatInterval || 1;
-      let repeatByDay = composer.repeatByDay || null;
-      let repeatCount = composer.repeatCount || null;
-      let repeatUntil = composer.repeatUntil || null;
-      let repeatExcludeDays = [...(composer.repeatExcludeDays || [])];
+      // composer.repeatSet: the repeat was chosen in the When sheet. Then the text is still
+      // read (so a typed "every monday" leaves the title) and the sheet's choice applies at the end.
+      const fromComposer = !composer.repeatSet;
+      let repeat = (fromComposer && composer.repeat) || 'none';
+      let repeatDays = fromComposer ? [...(composer.repeatDays || [])] : [];
+      let repeatMonthDays = fromComposer ? [...(composer.repeatMonthDays || [])] : [];
+      let repeatInterval = (fromComposer && composer.repeatInterval) || 1;
+      let repeatByDay = (fromComposer && composer.repeatByDay) || null;
+      let repeatCount = (fromComposer && composer.repeatCount) || null;
+      let repeatUntil = (fromComposer && composer.repeatUntil) || null;
+      let repeatExcludeDays = fromComposer ? [...(composer.repeatExcludeDays || [])] : [];
       let durationMinutes = composer.durationMinutes || null;
       let reminderTimes = [...(composer.reminderTimes || [])];
       let isPastExplicit = false;
@@ -1187,6 +1190,24 @@
                 break;
               }
             }
+          }
+        }
+
+        if (composer.repeatSet) {
+          repeat = composer.repeat || 'none';
+          repeatDays = [...(composer.repeatDays || [])];
+          repeatMonthDays = [...(composer.repeatMonthDays || [])];
+          repeatInterval = composer.repeatInterval || 1;
+          repeatByDay = composer.repeatByDay || null;
+          repeatCount = composer.repeatCount || null;
+          repeatUntil = composer.repeatUntil || null;
+          repeatExcludeDays = [...(composer.repeatExcludeDays || [])];
+          // No date anywhere: start on the first chosen weekday, today included.
+          const onDays = repeat === 'weekly' ? repeatDays : repeat === 'weekdays' ? [1, 2, 3, 4, 5] : repeat === 'weekends' ? [0, 6] : [];
+          if (!dateDetected && onDays.length) {
+            let guard = 0;
+            while (!onDays.includes(targetDate.getDay()) && guard < 7) { targetDate.setDate(targetDate.getDate() + 1); guard++; }
+            if (guard > 0 && !hasTime) targetDate.setHours(9, 0, 0, 0);
           }
         }
 

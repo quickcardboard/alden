@@ -367,3 +367,18 @@
     }
     .ql-drum-item.is-near { opacity: .75; }
     .ql-drum-item.is-active { opacity: 1; color: var(--foreground); font-weight: 700; transform: scale(1.08); }
+
+    /* Repeat section of the When sheet */
+    .ql-when-repeat { display: flex; flex-direction: column; gap: 10px; }
+    .ql-when-repeat .ql-seg > button { min-height: 2.5rem; font-size: 12px; }
+    .ql-when-freq > button { padding: 0 2px; }
+    .ql-when-freq > button.is-active::before { display: none; }
+    .ql-when-weekdays > button { font-weight: 600; }
+    .ql-when-row { display: flex; align-items: center; gap: 8px; }
+    .ql-when-row-label { font-size: 12px; font-weight: 600; color: var(--muted-foreground); min-width: 2.6rem; }
+    .ql-when-grow { flex: 1; }
+    .ql-when-summary {
+      margin: 0; padding: 8px 12px; border-radius: 12px;
+      background: var(--ql-accent-soft); color: var(--foreground);
+      font-size: 13px; font-weight: 600; line-height: 1.35;
+    }

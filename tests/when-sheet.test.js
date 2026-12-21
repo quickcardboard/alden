@@ -84,8 +84,8 @@ test('the calendar pages any number of months', () => {
 test('the exact-time drum sets 15-minute times', () => {
   fresh('call bank');
   run("openWhenSheet('inline'); toggleWhenDrum()");
-  assert.ok(getEl('when-drum-host').innerHTML.includes('data-min="555"'), 'drum has 15-minute steps');
-  run("pickDrumItem('when-drum', 555)");
+  assert.ok(getEl('when-drum-host').innerHTML.includes('data-val="555"'), 'drum has 15-minute steps');
+  run("pickDrumValue('when-drum', 555)");
   assert.deepStrictEqual(composer().reminderTimes, ['09:15']);
 });
 

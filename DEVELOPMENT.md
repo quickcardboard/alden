@@ -221,7 +221,7 @@ Add any new sheet of that kind to the list.
 | 08-widget-preview | the simulated widget on desktop |
 | 09-calendar-picker | hold-the-date-pill slide calendar; `closeAllFloatingPopovers` |
 | 10-time-drum | When sheet (tap the date pill), scroll drum, Settings time popover |
-| 11-repeat-popover | repeat rules popover |
+| 11-repeat-section | Repeat section of the When sheet, `describeRepeat()` |
 | 12-parser | `parseEntry()` natural-language parser |
 | 13-gcal-link | Google Calendar links |
 | 14/15-notes | notes formatting helpers and the full-screen notes editor |
@@ -321,8 +321,14 @@ These exist because past changes repeatedly fixed one thing and broke another.
   month), Morning/Afternoon/Evening/No time and an exact-time **scroll drum**.
   Holding the pill still opens the slide calendar; releasing on a day opens the
   sheet. Tapping the pill again closes the sheet; only **Clear** resets to what
-  the text says. Any new time picker should reuse `mountScrollDrum()` (swipe to
-  scroll, tap a time), not a hold-and-drag control.
+  the text says. Any new picker of a value should reuse `mountScrollDrum()`
+  (swipe to scroll, tap a value), not a hold-and-drag control.
+* Repeat is a section of the same sheet (`11-repeat-section.js`); the ↻ pill
+  opens the sheet at it. It shows what the parser read from the text. The
+  first change copies that into the composer and sets `composer.repeatSet`;
+  from then on the sheet's choice wins (the parser still reads the text, so a
+  typed "every monday" leaves the title, then applies the composer's repeat at
+  the end). Editing a saved repeating entry starts with `repeatSet` true.
 
 ---
 

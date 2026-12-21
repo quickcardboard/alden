@@ -542,7 +542,7 @@
       if (!e.target.closest('#goto-year-btn') && !e.target.closest('#goto-year-drum-pop')) {
         closeYearDrumPop();
       }
-      if (!e.target.closest('[id$="-date-btn"]') && !e.target.closest('[id$="-repeat-btn"]') && !e.target.closest('#floating-cal-2d') && !e.target.closest('#when-sheet') && !e.target.closest('#floating-repeat-pop') && !e.target.closest('#setting-morning-time-btn') && !e.target.closest('[id^="setting-hour-"]') && !e.target.closest('#settings-time-drum-pop')) {
+      if (!e.target.closest('[id$="-date-btn"]') && !e.target.closest('[id$="-repeat-btn"]') && !e.target.closest('#floating-cal-2d') && !e.target.closest('#when-sheet') && !e.target.closest('#setting-morning-time-btn') && !e.target.closest('[id^="setting-hour-"]') && !e.target.closest('#settings-time-drum-pop')) {
         closeAllFloatingPopovers();
       }
     });

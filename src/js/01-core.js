@@ -261,6 +261,7 @@
         manualDateISO: null,
         manualHasTime: false,
         reminderTimes: [],
+        repeatSet: false,
         repeat: 'none',
         repeatDays: [],
         repeatMonthDays: [],

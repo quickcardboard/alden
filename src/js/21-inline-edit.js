@@ -55,7 +55,7 @@
               </button>
 
               <button type="button" id="rowedit-repeat-btn"
-                onclick="openRepeatPopover(event, 'rowedit')"
+                onclick="toggleWhenSheet('rowedit', 'repeat')"
                 title="Repeat schedule"
                 class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] shrink-0">
                 <span>↻</span>
@@ -124,6 +124,7 @@
       cs.repeatCount = item.repeatCount || null;
       cs.repeatUntil = item.repeatUntil || null;
       cs.repeatExcludeDays = [...(item.repeatExcludeDays || [])];
+      cs.repeatSet = !!(item.repeat && item.repeat !== 'none');
       cs.durationMinutes = item.durationMinutes || null;
       cs.photo = item.photo || null;
       state.composers.rowedit = cs;

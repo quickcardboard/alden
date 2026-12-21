@@ -684,12 +684,12 @@ test('settings time popover opens on tap and saves the time picked on the drum',
   run('db = defaultData(); db.settings.morningTodoTime = "07:00";');
   run("openSettingsTimeDrum('morningTodo')");
   assert.ok(getEl('settings-time-drum-pop').classList.contains('is-open'), 'popover should open on tap');
-  assert.ok(getEl('settings-time-drum-host').innerHTML.includes('data-min="420"'), 'drum should list 7:00');
-  run("pickDrumItem('settings-time-drum', 600)");
+  assert.ok(getEl('settings-time-drum-host').innerHTML.includes('data-val="420"'), 'drum should list 7:00');
+  run("pickDrumValue('settings-time-drum', 600)");
   assert.strictEqual(run('db.settings.morningTodoTime'), '10:00');
   assert.strictEqual(getEl('setting-morning-time-label').textContent, '10:00 AM');
   run("openSettingsTimeDrum('evening')");
-  run("pickDrumItem('settings-time-drum', 1170)");
+  run("pickDrumValue('settings-time-drum', 1170)");
   assert.strictEqual(run('db.settings.dayHours.evening'), '19:30');
   assert.strictEqual(run('db.settings.morningTodoTime'), '10:00', 'reminder time unchanged');
   run("closeAllFloatingPopovers()");
