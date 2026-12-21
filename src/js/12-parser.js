@@ -789,6 +789,9 @@
           } else if (/\byesterday\b/.test(lower)) {
             targetDate.setDate(targetDate.getDate() - 1); dateDetected = true; isPastExplicit = true;
             stripMatch(/\byesterday\b/i);
+          } else if (/\btoday\b/.test(lower)) {
+            dateDetected = true;
+            stripMatch(/\b(?:for\s+|on\s+)?today\b/i);
           } else if (/\b(?:by\s+)?(?:eoy|end\s+of\s+year)\b/.test(lower)) {
             targetDate = new Date(now.getFullYear(), 11, 31, 9, 0, 0, 0);
             dateDetected = true;
@@ -1052,9 +1055,14 @@
                 const bareValid = h24Bare && !(/^20[23]\d$/.test(h24Bare[0]) && !isEveningHint);
 
                 if (h24) {
-                  const h = parseInt(h24[1], 10), min = parseInt(h24[2], 10);
+                  // "15:30" / "03:30" are unambiguous. "3:30" is not: read it like
+                  // a bare "3" (1-6 means afternoon, evening words mean pm).
+                  const ambiguous = !/^0/.test(h24[1]) && parseInt(h24[1], 10) >= 1 && parseInt(h24[1], 10) <= 12;
+                  const t = parseFlexTime(`${h24[1]}:${h24[2]}`, null, null, ambiguous);
+                  const h = t ? t.h : parseInt(h24[1], 10), min = t ? t.m : parseInt(h24[2], 10);
                   setTimeFromHM(h, min); targetDate.setHours(h, min, 0, 0); dateDetected = true;
                   stripMatch(new RegExp(escapeRegex(h24[0]), 'i'));
+                  if (ambiguous && isEveningHint) stripMatch(/\b(?:tonight|this\s+evening)\b/i);
                 } else if (h24At) {
                   const t = parseFlexTime(h24At[1] + h24At[2], null, null, parseInt(h24At[1], 10) >= 1 && parseInt(h24At[1], 10) <= 6 && !/^0/.test(h24At[1]));
                   if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(h24At[0]), 'i')); }
