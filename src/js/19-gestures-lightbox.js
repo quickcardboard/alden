@@ -17,30 +17,80 @@
       renderRailFeed();
     }
 
+    // Swipe a row: right = complete (to-dos only), left = delete.
+    // While dragging, a lane opens in the gap the row leaves behind, showing
+    // what will happen. Past the threshold the lane fills in ("armed") with a
+    // haptic tick: releasing now acts, pulling back below it cancels.
+    const SWIPE_MAX = 104;
+    const SWIPE_THRESHOLD = 68;
+    const SWIPE_ICONS = {
+      done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+      delete: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>'
+    };
+
     function attachSwipe(el, id, isTodo) {
       if (db.settings.gesturesEnabled === false) return;
-      let startX = 0, dx = 0, swiping = false;
+      let startX = 0, startY = 0, dx = 0, tracking = false, swiping = false, armed = false;
+      let lane = null, rect = null;
+
+      const showLane = (offset) => {
+        const kind = offset > 0 ? 'done' : 'delete';
+        if (!lane || lane.dataset.kind !== kind) {
+          if (lane) lane.remove();
+          lane = document.createElement('div');
+          lane.className = `ql-swipe-lane is-${kind}`;
+          lane.dataset.kind = kind;
+          lane.innerHTML = `<span class="ql-swipe-icon">${SWIPE_ICONS[kind]}</span><span class="ql-swipe-label">${kind === 'done' ? 'Done' : 'Delete'}</span>`;
+          document.body.appendChild(lane);
+          armed = false;
+        }
+        const w = Math.abs(offset);
+        lane.style.top = `${rect.top}px`;
+        lane.style.height = `${rect.height}px`;
+        lane.style.width = `${w}px`;
+        lane.style.left = offset > 0 ? `${rect.left}px` : `${rect.right - w}px`;
+        const nowArmed = w >= SWIPE_THRESHOLD;
+        if (nowArmed !== armed) {
+          armed = nowArmed;
+          lane.classList.toggle('is-armed', armed);
+          if (armed) triggerHaptic('light');
+        }
+      };
+      const hideLane = () => { if (lane) { lane.remove(); lane = null; } armed = false; };
+
       el.addEventListener('pointerdown', (e) => {
         if (db.settings.gesturesEnabled === false) return;
         if (e.target.closest('button, input, textarea, a, [data-rowedit-box]')) return;
-        startX = e.clientX; dx = 0; swiping = true;
-        el.classList.add('is-swiping');
+        startX = e.clientX; startY = e.clientY; dx = 0; tracking = true; swiping = false;
       });
       el.addEventListener('pointermove', (e) => {
-        if (!swiping) return;
+        if (!tracking) return;
         dx = e.clientX - startX;
-        if (Math.abs(dx) < 8) return;
-        const clamped = Math.max(-78, Math.min(isTodo ? 78 : 20, dx));
+        const dy = e.clientY - startY;
+        if (!swiping) {
+          if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { tracking = false; return; } // a scroll, not a swipe
+          if (Math.abs(dx) < 10) return;
+          swiping = true;
+          rect = el.getBoundingClientRect();
+          el.classList.add('is-swiping');
+          try { el.setPointerCapture(e.pointerId); } catch (err) {}
+        }
+        const clamped = Math.max(-SWIPE_MAX, Math.min(isTodo ? SWIPE_MAX : 0, dx));
         el.style.transform = `translateX(${clamped}px)`;
+        if (clamped === 0) hideLane(); else showLane(clamped);
       });
       const finish = () => {
+        const wasArmed = armed;
+        const direction = dx;
+        tracking = false;
         if (!swiping) return;
         swiping = false;
         el.classList.remove('is-swiping');
-        if (isTodo && dx > 56) {
+        hideLane();
+        if (wasArmed && isTodo && direction > 0) {
           el.style.transform = '';
           archiveTodoAnimated(id);
-        } else if (dx < -56) {
+        } else if (wasArmed && direction < 0) {
           el.style.transform = 'translateX(-100%)';
           el.style.opacity = '0';
           setTimeout(() => deleteEntry(id), 180);
@@ -58,7 +108,7 @@
     }
 
     function archiveTodoAnimated(id) {
-      const rows = document.querySelectorAll(`[data-todo-id="${id}"]`);
+      const rows = document.querySelectorAll(`[data-todo-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(id) : id}"]`);
       rows.forEach(r => r.classList.add('completing'));
       setTimeout(() => rows.forEach(r => r.classList.add('collapsing')), 230);
       setTimeout(() => {

@@ -117,3 +117,34 @@
       overflow: hidden;
       overscroll-behavior: none;
     }
+
+    /* Swipe lane: opens in the gap left by a swiped row (attachSwipe).
+       Faint while dragging; solid ("armed") once releasing will act. */
+    .ql-swipe-lane {
+      position: fixed;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 12px;
+      overflow: hidden;
+      pointer-events: none;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      border-radius: var(--ql-pill-radius);
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .ql-swipe-lane.is-delete { justify-content: flex-end; flex-direction: row-reverse; }
+    .ql-swipe-lane.is-done { --lane: var(--ql-col-done); }
+    .ql-swipe-lane.is-delete { --lane: var(--ql-overdue); }
+    .ql-swipe-lane { color: var(--lane); background: color-mix(in srgb, var(--lane) 12%, transparent); }
+    .ql-swipe-lane.is-armed { color: #fff; background: var(--lane); }
+    .ql-swipe-icon { width: 18px; height: 18px; flex-shrink: 0; transition: transform 0.2s var(--spring); }
+    .ql-swipe-icon svg { width: 100%; height: 100%; }
+    .ql-swipe-lane.is-armed .ql-swipe-icon { transform: scale(1.2); }
+    /* The icon says which action; the label appears once releasing will act. */
+    .ql-swipe-label { display: none; }
+    .ql-swipe-lane.is-armed .ql-swipe-label { display: inline; }
+    /* Dragging a row must not start a text selection. */
+    [data-swipe-id] { -webkit-user-select: none; user-select: none; }
