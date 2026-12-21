@@ -2,17 +2,25 @@
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
         if (!plugin || typeof plugin.consumePendingToggles !== 'function') return;
-        plugin.consumePendingToggles().then(res => {
+        return plugin.consumePendingToggles().then(res => {
           if (!res || !res.ids) return;
           let ids = [];
           try { ids = JSON.parse(res.ids); } catch (e) {}
           if (!Array.isArray(ids) || !ids.length) return;
           const nowStr = new Date().toISOString();
           let changed = false;
-          ids.forEach(id => {
-            const item = db.entries.find(e => e.id === id && e.type === 'todo');
+          // Each queued tap says what the widget showed and what the user wants:
+          //   { id, done: true|false, ts: <timestamp shown> }
+          // Applying the same tap twice must not undo it, so we compare against
+          // the desired state instead of flipping. (Plain string ids come from
+          // older app versions and mean "toggle".)
+          ids.forEach(q => {
+            const tap = typeof q === 'string' ? { id: q, legacy: true } : (q || {});
+            const item = db.entries.find(e => e.id === tap.id && e.type === 'todo');
             if (!item) return;
             if (!item.archived && item.repeat && item.repeat !== 'none') {
+              if (tap.done === false) return;
+              if (tap.ts && tap.ts !== item.timestamp) return; // that occurrence was already completed
               const nextTs = typeof advanceRecurringDate === 'function' ? advanceRecurringDate(item) : null;
               if (db.settings.autoLogTodo) {
                 db.entries.unshift({
@@ -35,7 +43,10 @@
               }
               if (typeof syncEntryToNativeCalendar === 'function') syncEntryToNativeCalendar(item);
             } else {
-              item.archived = !item.archived;
+              const wantDone = tap.legacy ? !item.archived : tap.done !== false;
+              if (!!item.archived === wantDone) return;
+              item.archived = wantDone;
+              if (!wantDone) item.completedAt = null;
               if (item.archived) {
                 item.isFuture = false;
                 item.completedAt = nowStr;
@@ -112,6 +123,7 @@
           const color = e.type === 'todo' && e.archived ? pal.done : (e.type === 'notes' ? pal.notes : (e.type === 'todo' ? pal.todo : pal.log));
           return {
             id: String(e.id || ''),
+            ts: String(e.timestamp || ''),
             type: String(e.type || 'log'),
             text: String((e.text || '').split('\n')[0]).slice(0, 120),
             time: String(timeTxt || ''),

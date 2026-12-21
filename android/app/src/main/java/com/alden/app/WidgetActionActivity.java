@@ -68,6 +68,7 @@ public class WidgetActionActivity extends Activity {
             JSONArray updated = new JSONArray();
             boolean changed = false;
             boolean removedFuture = false;
+            JSONObject tap = null;
 
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject obj = arr.optJSONObject(i);
@@ -75,6 +76,12 @@ public class WidgetActionActivity extends Activity {
                 if (entryId.equals(obj.optString("id", "")) && "todo".equals(obj.optString("type", ""))) {
                     boolean nextArchived = !obj.optBoolean("archived", false);
                     obj.put("archived", nextArchived);
+                    // Record the desired end state, not "toggle", so applying the
+                    // same tap twice can't undo it (see consumeNativeWidgetToggles).
+                    tap = new JSONObject();
+                    tap.put("id", entryId);
+                    tap.put("done", nextArchived);
+                    tap.put("ts", obj.optString("ts", ""));
                     changed = true;
                     if (nextArchived && obj.optBoolean("isFuture", false)) {
                         removedFuture = true;
@@ -112,7 +119,7 @@ public class WidgetActionActivity extends Activity {
 
             String rawToggles = prefs.getString(AldenWidgetProvider.KEY_PENDING_TOGGLES, "[]");
             JSONArray toggles = new JSONArray(rawToggles);
-            toggles.put(entryId);
+            if (tap != null) toggles.put(tap);
 
             SharedPreferences.Editor ed = prefs.edit();
             if (changed) {
