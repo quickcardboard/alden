@@ -2251,6 +2251,12 @@
       hashtagFilter: null,
       activeDateFilter: null,
       jumpedDateKey: null,
+      timelineTopDays: 14,
+      timelineBottomDays: 30,
+      jumpedTopExtra: 0,
+      jumpedBottomExtra: 0,
+      _extendingTimeline: false,
+      _suppressExtendUntil: 0,
       gotoCalYear: new Date().getFullYear(),
       gotoCalMonth: new Date().getMonth(),
       photoTarget: 'overlay',
@@ -7451,16 +7457,19 @@
     }
 
     function scrollToToday() {
-      if (state.activeDateFilter || state.jumpedDateKey) {
-        state.activeDateFilter = null;
-        state.jumpedDateKey = null;
-        renderRailFeed();
-        renderTodos();
-      }
+      state.activeDateFilter = null;
+      state.jumpedDateKey = null;
+      state.jumpedTopExtra = 0;
+      state.jumpedBottomExtra = 0;
+      state.timelineTopDays = 14;
+      state.timelineBottomDays = 30;
+      state._suppressExtendUntil = Date.now() + 400;
+      renderRailFeed();
+      renderTodos();
       requestAnimationFrame(() => {
         const sc = document.getElementById('rail-scroll-container');
         const anchor = document.getElementById('today-anchor');
-        if (sc && anchor) sc.scrollTo({ top: Math.max(0, anchor.offsetTop), behavior: 'smooth' });
+        if (sc && anchor) scrollAnchorToTop(sc, anchor, true);
         else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
         const todayPill = document.getElementById('scroll-today-pill');
         if (todayPill) todayPill.classList.add('hidden');
@@ -7476,22 +7485,62 @@
         return;
       }
       const anchor = document.getElementById('today-anchor');
-      const targetTop = anchor ? Math.max(0, anchor.offsetTop) : 0;
+      const targetTop = anchor ? getAnchorScrollTop(sc, anchor) : 0;
       const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
       todayPill.classList.toggle('hidden', !movedAway);
+
+      // Seamless infinite day extension in both directions when browsing unfiltered
+      const q = ((document.getElementById('timeline-search') && document.getElementById('timeline-search').value) || '').trim();
+      if (
+        !state._extendingTimeline &&
+        Date.now() > (state._suppressExtendUntil || 0) &&
+        !q && !state.hashtagFilter && !state.activeDateFilter &&
+        sc.clientHeight > 0 && sc.scrollHeight > sc.clientHeight
+      ) {
+        const todayKey = toLocalDateKey(new Date());
+        const jumpedKey = state.jumpedDateKey;
+        const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
+        const nearTop = sc.scrollTop < 100;
+        if (nearBottom) {
+          state._extendingTimeline = true;
+          state._suppressExtendUntil = Date.now() + 180;
+          if (jumpedKey && jumpedKey < todayKey && diffDaysDateKey(addDaysToDateKey(todayKey, -state.timelineBottomDays), jumpedKey) > 0) {
+            state.jumpedBottomExtra = (state.jumpedBottomExtra || 0) + 14;
+          } else {
+            state.timelineBottomDays = (state.timelineBottomDays || 30) + 21;
+          }
+          renderRailFeed();
+          state._extendingTimeline = false;
+        } else if (nearTop) {
+          state._extendingTimeline = true;
+          state._suppressExtendUntil = Date.now() + 180;
+          const prevHeight = sc.scrollHeight;
+          const prevTop = sc.scrollTop;
+          if (jumpedKey && jumpedKey > todayKey && diffDaysDateKey(jumpedKey, addDaysToDateKey(todayKey, state.timelineTopDays)) > 0) {
+            state.jumpedTopExtra = (state.jumpedTopExtra || 0) + 14;
+          } else {
+            state.timelineTopDays = (state.timelineTopDays || 14) + 21;
+          }
+          renderRailFeed();
+          sc.scrollTop = prevTop + (sc.scrollHeight - prevHeight);
+          state._extendingTimeline = false;
+        }
+      }
     }
 
     function scrollTodoToToday() {
       if (state.activeDateFilter || state.jumpedDateKey) {
         state.activeDateFilter = null;
         state.jumpedDateKey = null;
+        state.jumpedTopExtra = 0;
+        state.jumpedBottomExtra = 0;
         renderRailFeed();
         renderTodos();
       }
       requestAnimationFrame(() => {
         const sc = document.getElementById('todo-scroll-container');
         const anchor = document.getElementById('todo-today-anchor');
-        if (sc && anchor) sc.scrollTo({ top: Math.max(0, anchor.offsetTop), behavior: 'smooth' });
+        if (sc && anchor) scrollAnchorToTop(sc, anchor, true);
         else if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
         const todayPill = document.getElementById('todo-scroll-today-pill');
         if (todayPill) todayPill.classList.add('hidden');
@@ -7507,7 +7556,7 @@
         return;
       }
       const anchor = document.getElementById('todo-today-anchor');
-      const targetTop = anchor ? Math.max(0, anchor.offsetTop) : 0;
+      const targetTop = anchor ? getAnchorScrollTop(sc, anchor) : 0;
       const movedAway = Math.abs(sc.scrollTop - targetTop) > 40;
       todayPill.classList.toggle('hidden', !movedAway);
     }
@@ -8292,6 +8341,45 @@
       return dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: y !== new Date().getFullYear() ? 'numeric' : undefined });
     }
 
+    function addDaysToDateKey(dateKey, deltaDays) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, m - 1, d + deltaDays);
+      return toLocalDateKey(dt);
+    }
+
+    function diffDaysDateKey(aKey, bKey) {
+      const [ay, am, ad] = aKey.split('-').map(Number);
+      const [by, bm, bd] = bKey.split('-').map(Number);
+      return Math.round((Date.UTC(ay, am - 1, ad) - Date.UTC(by, bm - 1, bd)) / 86400000);
+    }
+
+    function getAnchorScrollTop(sc, anchor) {
+      if (!sc || !anchor) return 0;
+      if (typeof sc.getBoundingClientRect === 'function' && typeof anchor.getBoundingClientRect === 'function') {
+        const scRect = sc.getBoundingClientRect();
+        if (scRect && scRect.height > 0) {
+          const aRect = anchor.getBoundingClientRect();
+          const delta = aRect.top - scRect.top;
+          if (delta === 0 && (sc.scrollTop || 0) === 0 && (anchor.offsetTop || 0) > 0) {
+            return Math.max(0, anchor.offsetTop || 0);
+          }
+          return Math.max(0, (sc.scrollTop || 0) + delta);
+        }
+      }
+      return Math.max(0, anchor.offsetTop || 0);
+    }
+
+    function scrollAnchorToTop(sc, anchor, smooth = false) {
+      if (!sc || !anchor) return;
+      const targetTop = getAnchorScrollTop(sc, anchor);
+      if (smooth && typeof sc.scrollTo === 'function') {
+        sc.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else {
+        sc.scrollTop = targetTop;
+        if (typeof sc.scrollTo === 'function') sc.scrollTo({ top: targetTop, behavior: 'auto' });
+      }
+    }
+
     function getDaySummaryMap() {
       const map = {};
       const ensure = (k) => {
@@ -8645,20 +8733,24 @@
       }
     }
 
-    function renderDateDividerHTML(dayKey, label, isToday = false, isJumped = false) {
+    function renderDateDividerHTML(dayKey, label, isToday = false, isJumped = false, opts = {}) {
+      const idPrefix = opts.idPrefix || 'day-anchor-';
+      const isEmpty = !!opts.isEmpty;
       const plusSvg = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
       const addBtn = `<button type="button" onclick="openInlineForDate('${dayKey}')" title="Add entry for ${escapeHTML(label)}" aria-label="Add entry for ${escapeHTML(label)}" class="date-add-btn tap-feel shrink-0">${plusSvg}</button>`;
       if (isToday) {
+        const todayId = opts.idPrefix === 'todo-day-anchor-' ? 'todo-today-anchor' : 'today-anchor';
         return `
-        <div id="today-anchor" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none ${isJumped ? 'day-jump-flash' : ''}">
+        <div id="${todayId}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none ${isJumped ? 'day-jump-flash' : ''}">
           <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent);">TODAY</span>
           <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
           ${addBtn}
         </div>
       `;
       }
+      const quietCls = isEmpty && !isJumped ? 'pt-2 pb-0.5 opacity-65' : 'pt-3 pb-1';
       return `
-              <div id="day-anchor-${dayKey}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 pt-3 pb-1 select-none ${isJumped ? 'day-jump-flash' : ''}">
+              <div id="${idPrefix}${dayKey}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 ${quietCls} select-none ${isJumped ? 'day-jump-flash' : ''}">
                 <span class="font-mono text-[11px] font-semibold shrink-0" style="color: var(--ql-accent);">${escapeHTML(label)}</span>
                 <div class="flex-1 h-[2px] rounded-full" style="background: var(--card-border);"></div>
                 ${addBtn}
@@ -8669,6 +8761,11 @@
     function pickGotoDate(dateKey) {
       state.activeDateFilter = null;
       state.jumpedDateKey = dateKey;
+      state.jumpedTopExtra = 0;
+      state.jumpedBottomExtra = 0;
+      state.initialScrollDone = true;
+      state.todoInitialScrollDone = true;
+      state._suppressExtendUntil = Date.now() + 400;
       closeGotoDateModal();
       if (state.appTab === 'export') setAppTab('timeline');
       renderRailFeed();
@@ -8680,14 +8777,14 @@
           const anchor = dateKey === todayKey
             ? document.getElementById('todo-today-anchor')
             : (document.getElementById(`todo-day-anchor-${dateKey}`) || document.getElementById('todo-today-anchor'));
-          if (sc && anchor) sc.scrollTo({ top: Math.max(0, anchor.offsetTop), behavior: 'smooth' });
+          if (sc && anchor) scrollAnchorToTop(sc, anchor, false);
           onTodoScroll();
         } else {
           const sc = document.getElementById('rail-scroll-container');
           const anchor = dateKey === todayKey
             ? document.getElementById('today-anchor')
             : document.getElementById(`day-anchor-${dateKey}`);
-          if (sc && anchor) sc.scrollTo({ top: Math.max(0, anchor.offsetTop), behavior: 'smooth' });
+          if (sc && anchor) scrollAnchorToTop(sc, anchor, false);
           onRailScroll();
         }
       });
@@ -8791,93 +8888,221 @@
         return;
       }
 
+      const isFiltered = !!(q || state.hashtagFilter || dateFilter);
       let html = '';
-      const hasFutureJumped = jumpedKey && jumpedKey > todayKey;
-      let jumpedFutureInserted = false;
-      const futureDayKeys = new Set(futures.map(e => toLocalDateKey(e.timestamp)));
 
-      if (futures.length || hasFutureJumped) {
-        html += `<div class="future-zone py-1 mb-1">`;
-        let lastFutDayKey = null;
-        futures.forEach((e, i) => {
-          const dayKey = toLocalDateKey(e.timestamp);
-          if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
-            html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
-            jumpedFutureInserted = true;
+      if (!isFiltered) {
+        const futureByDay = new Map();
+        for (const e of futures) {
+          const k = toLocalDateKey(e.timestamp);
+          if (!futureByDay.has(k)) futureByDay.set(k, []);
+          futureByDay.get(k).push(e);
+        }
+        const pastByDay = new Map();
+        for (const e of past) {
+          const k = toLocalDateKey(e.timestamp);
+          if (!pastByDay.has(k)) pastByDay.set(k, []);
+          pastByDay.get(k).push(e);
+        }
+
+        const topDays = Math.max(1, state.timelineTopDays || 14);
+        const bottomDays = Math.max(1, state.timelineBottomDays || 30);
+        const futureDaySet = new Set();
+        const pastDaySet = new Set();
+
+        for (let d = 1; d <= topDays; d++) futureDaySet.add(addDaysToDateKey(todayKey, d));
+        for (let d = 1; d <= bottomDays; d++) pastDaySet.add(addDaysToDateKey(todayKey, -d));
+
+        const topEdge = addDaysToDateKey(todayKey, topDays);
+        for (const k of futureByDay.keys()) {
+          futureDaySet.add(k);
+          const gap = diffDaysDateKey(k, topEdge);
+          if (gap > 0 && gap <= 45) {
+            for (let g = 1; g < gap; g++) futureDaySet.add(addDaysToDateKey(topEdge, g));
           }
-          if (dayKey !== lastFutDayKey) {
-            lastFutDayKey = dayKey;
-            html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
+        }
+        const bottomEdge = addDaysToDateKey(todayKey, -bottomDays);
+        for (const k of pastByDay.keys()) {
+          if (k === todayKey) continue;
+          pastDaySet.add(k);
+          const gap = diffDaysDateKey(bottomEdge, k);
+          if (gap > 0 && gap <= 45) {
+            for (let g = 1; g < gap; g++) pastDaySet.add(addDaysToDateKey(k, g));
           }
-          const nextDifferentDay = i < futures.length - 1 && toLocalDateKey(futures[i + 1].timestamp) !== dayKey;
-          const prevDifferentDay = i === 0 || toLocalDateKey(futures[i - 1].timestamp) !== dayKey;
-          html += renderRailRow(e, i, futures.length, {
-            isFuture: true,
-            connectTop: !prevDifferentDay,
-            connectBottom: i < futures.length - 1 && !nextDifferentDay
+        }
+
+        if (jumpedKey) {
+          const jTop = 14 + (state.jumpedTopExtra || 0);
+          const jBot = 14 + (state.jumpedBottomExtra || 0);
+          for (let d = -jBot; d <= jTop; d++) {
+            const k = addDaysToDateKey(jumpedKey, d);
+            if (k > todayKey) futureDaySet.add(k);
+            else if (k < todayKey) pastDaySet.add(k);
+          }
+          if (jumpedKey > topEdge) {
+            const gap = diffDaysDateKey(jumpedKey, topEdge);
+            if (gap > 0 && gap <= 60) {
+              for (let g = 1; g < gap; g++) futureDaySet.add(addDaysToDateKey(topEdge, g));
+            }
+          } else if (jumpedKey < bottomEdge) {
+            const gap = diffDaysDateKey(bottomEdge, jumpedKey);
+            if (gap > 0 && gap <= 60) {
+              for (let g = 1; g < gap; g++) pastDaySet.add(addDaysToDateKey(jumpedKey, g));
+            }
+          }
+        }
+
+        const futureDayKeys = Array.from(futureDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+        const pastDayKeys = Array.from(pastDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+
+        if (futureDayKeys.length) {
+          html += `<div class="future-zone py-1 mb-1">`;
+          for (const dayKey of futureDayKeys) {
+            const dayEntries = futureByDay.get(dayKey) || [];
+            html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length });
+            dayEntries.forEach((e, i) => {
+              html += renderRailRow(e, i, dayEntries.length, {
+                isFuture: true,
+                connectTop: i > 0,
+                connectBottom: i < dayEntries.length - 1
+              });
+            });
+          }
+          html += `</div>`;
+        }
+
+        html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
+
+        if (rolledMissed.length) {
+          html += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
+          html += `<div class="px-1.5 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${rolledMissed.length}</div>`;
+          html += rolledMissed.map((e, i) =>
+            renderRailRow(e, i, rolledMissed.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        if (pinnedTodos.length) {
+          html += `<div class="mb-1.5 pb-1.5 border-b border-[var(--card-border)]">`;
+          html += `
+            <div class="flex items-center justify-between px-1.5 pt-1 pb-0.5 text-[11px] font-medium">
+              <span style="color: var(--ql-col-todo);">To-Do · showing ${pinnedTodos.length} of ${totalUndatedCount}</span>
+              ${totalUndatedCount > pinnedTodos.length ? `<button type="button" onclick="setAppTab('todos')" class="hover:underline" style="color: var(--ql-accent);">See all →</button>` : ''}
+            </div>
+          `;
+          html += pinnedTodos.map((e, i) =>
+            renderRailRow(e, i, pinnedTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        const todayEntries = pastByDay.get(todayKey) || [];
+        todayEntries.forEach((e, i) => {
+          html += renderRailRow(e, i, todayEntries.length, {
+            isFuture: false,
+            connectTop: i > 0,
+            connectBottom: i < todayEntries.length - 1
           });
         });
-        if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey)) {
+
+        for (const dayKey of pastDayKeys) {
+          const dayEntries = pastByDay.get(dayKey) || [];
+          html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length });
+          dayEntries.forEach((e, i) => {
+            html += renderRailRow(e, i, dayEntries.length, {
+              isFuture: false,
+              connectTop: i > 0,
+              connectBottom: i < dayEntries.length - 1
+            });
+          });
+        }
+
+        html += `<div class="h-[55vh] pointer-events-none" aria-hidden="true"></div>`;
+      } else {
+        const hasFutureJumped = jumpedKey && jumpedKey > todayKey;
+        let jumpedFutureInserted = false;
+        const futureDayKeys = new Set(futures.map(e => toLocalDateKey(e.timestamp)));
+
+        if (futures.length || hasFutureJumped) {
+          html += `<div class="future-zone py-1 mb-1">`;
+          let lastFutDayKey = null;
+          futures.forEach((e, i) => {
+            const dayKey = toLocalDateKey(e.timestamp);
+            if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
+              html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+              jumpedFutureInserted = true;
+            }
+            if (dayKey !== lastFutDayKey) {
+              lastFutDayKey = dayKey;
+              html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
+            }
+            const nextDifferentDay = i < futures.length - 1 && toLocalDateKey(futures[i + 1].timestamp) !== dayKey;
+            const prevDifferentDay = i === 0 || toLocalDateKey(futures[i - 1].timestamp) !== dayKey;
+            html += renderRailRow(e, i, futures.length, {
+              isFuture: true,
+              connectTop: !prevDifferentDay,
+              connectBottom: i < futures.length - 1 && !nextDifferentDay
+            });
+          });
+          if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey)) {
+            html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+          }
+          html += `</div>`;
+        }
+
+        html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
+
+        if (rolledMissed.length) {
+          html += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
+          html += `<div class="px-1.5 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${rolledMissed.length}</div>`;
+          html += rolledMissed.map((e, i) =>
+            renderRailRow(e, i, rolledMissed.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        if (pinnedTodos.length) {
+          html += `<div class="mb-1.5 pb-1.5 border-b border-[var(--card-border)]">`;
+          html += `
+            <div class="flex items-center justify-between px-1.5 pt-1 pb-0.5 text-[11px] font-medium">
+              <span style="color: var(--ql-col-todo);">To-Do · showing ${pinnedTodos.length} of ${totalUndatedCount}</span>
+              ${totalUndatedCount > pinnedTodos.length ? `<button type="button" onclick="setAppTab('todos')" class="hover:underline" style="color: var(--ql-accent);">See all →</button>` : ''}
+            </div>
+          `;
+          html += pinnedTodos.map((e, i) =>
+            renderRailRow(e, i, pinnedTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        const hasPastJumped = jumpedKey && jumpedKey < todayKey;
+        let jumpedPastInserted = false;
+        const pastDayKeys = new Set(past.map(e => toLocalDateKey(e.timestamp)));
+
+        if (past.length) {
+          let lastDayKey = todayKey;
+          past.forEach((e, i) => {
+            const dayKey = toLocalDateKey(e.timestamp);
+            if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
+              html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+              jumpedPastInserted = true;
+            }
+            if (dayKey !== lastDayKey) {
+              lastDayKey = dayKey;
+              html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
+            }
+            const nextDifferentDay = i < past.length - 1 && toLocalDateKey(past[i + 1].timestamp) !== dayKey;
+            const prevDifferentDay = i === 0 || toLocalDateKey(past[i - 1].timestamp) !== dayKey;
+            html += renderRailRow(e, i, past.length, {
+              isFuture: false,
+              connectTop: !prevDifferentDay,
+              connectBottom: i < past.length - 1 && !nextDifferentDay
+            });
+          });
+        }
+        if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey)) {
           html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
         }
-        html += `</div>`;
-      }
-
-      html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
-
-      // Rolled-over missed To-Dos directly under TODAY (when autoRollMissedTodos is ON)
-      if (rolledMissed.length) {
-        html += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
-        html += `<div class="px-1.5 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${rolledMissed.length}</div>`;
-        html += rolledMissed.map((e, i) =>
-          renderRailRow(e, i, rolledMissed.length, { isFuture: false, connectTop: false, connectBottom: false })
-        ).join('');
-        html += `</div>`;
-      }
-
-      // Pinned non-dated To-Dos block directly under TODAY
-      if (pinnedTodos.length) {
-        html += `<div class="mb-1.5 pb-1.5 border-b border-[var(--card-border)]">`;
-        html += `
-          <div class="flex items-center justify-between px-1.5 pt-1 pb-0.5 text-[11px] font-medium">
-            <span style="color: var(--ql-col-todo);">To-Do · showing ${pinnedTodos.length} of ${totalUndatedCount}</span>
-            ${totalUndatedCount > pinnedTodos.length ? `<button type="button" onclick="setAppTab('todos')" class="hover:underline" style="color: var(--ql-accent);">See all →</button>` : ''}
-          </div>
-        `;
-        html += pinnedTodos.map((e, i) =>
-          renderRailRow(e, i, pinnedTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
-        ).join('');
-        html += `</div>`;
-      }
-
-      // Chronological dated/past entries with subtle date headers (scrollable infinitely through history)
-      const hasPastJumped = jumpedKey && jumpedKey < todayKey;
-      let jumpedPastInserted = false;
-      const pastDayKeys = new Set(past.map(e => toLocalDateKey(e.timestamp)));
-
-      if (past.length) {
-        let lastDayKey = todayKey;
-        past.forEach((e, i) => {
-          const dayKey = toLocalDateKey(e.timestamp);
-          if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
-            html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
-            jumpedPastInserted = true;
-          }
-          if (dayKey !== lastDayKey) {
-            lastDayKey = dayKey;
-            html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
-          }
-          const nextDifferentDay = i < past.length - 1 && toLocalDateKey(past[i + 1].timestamp) !== dayKey;
-          const prevDifferentDay = i === 0 || toLocalDateKey(past[i - 1].timestamp) !== dayKey;
-          html += renderRailRow(e, i, past.length, {
-            isFuture: false,
-            connectTop: !prevDifferentDay,
-            connectBottom: i < past.length - 1 && !nextDifferentDay
-          });
-        });
-      }
-      if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey)) {
-        html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
       }
 
       el.innerHTML = html;
@@ -8887,12 +9112,12 @@
         attachSwipe(row, row.dataset.swipeId, row.dataset.swipeTodo === '1');
       });
 
-      if (!state.initialScrollDone && futures.length) {
+      if (!state.initialScrollDone && !isFiltered) {
         state.initialScrollDone = true;
         requestAnimationFrame(() => {
           const sc = document.getElementById('rail-scroll-container');
           const anchor = document.getElementById('today-anchor');
-          if (sc && anchor) sc.scrollTop = Math.max(0, anchor.offsetTop);
+          if (sc && anchor) scrollAnchorToTop(sc, anchor, false);
           onRailScroll();
         });
       } else {
@@ -8941,15 +9166,23 @@
       const autoLogEl = document.getElementById('setting-autolog-todo');
       if (autoLogEl) autoLogEl.checked = !!db.settings.autoLogTodo;
 
+      const jumpedKey = state.jumpedDateKey;
+      const futDaySet = new Set(futureTodos.map(f => toLocalDateKey(f.timestamp)));
+      const hasFutJump = jumpedKey && jumpedKey > todayKey;
       const futEl = document.getElementById('app-todo-future');
-      if (futureTodos.length) {
+      if (futureTodos.length || hasFutJump) {
         let fHtml = `<div class="future-zone py-1 mb-1">`;
         let lastFutDay = null;
+        let jumpedFutInserted = false;
         futureTodos.forEach((f, i) => {
           const dayKey = toLocalDateKey(f.timestamp);
+          if (hasFutJump && !jumpedFutInserted && !futDaySet.has(jumpedKey) && dayKey < jumpedKey) {
+            fHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+            jumpedFutInserted = true;
+          }
           if (dayKey !== lastFutDay) {
             lastFutDay = dayKey;
-            fHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, false);
+            fHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { idPrefix: 'todo-day-anchor-' });
           }
           const nextDiff = i < futureTodos.length - 1 && toLocalDateKey(futureTodos[i + 1].timestamp) !== dayKey;
           const prevDiff = i === 0 || toLocalDateKey(futureTodos[i - 1].timestamp) !== dayKey;
@@ -8959,6 +9192,9 @@
             connectBottom: i < futureTodos.length - 1 && !nextDiff
           });
         });
+        if (hasFutJump && !jumpedFutInserted && !futDaySet.has(jumpedKey)) {
+          fHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+        }
         fHtml += `</div>`;
         futEl.innerHTML = fHtml;
       } else {
@@ -8967,7 +9203,7 @@
       futEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
       const actEl = document.getElementById('app-todo-active');
-      let aHtml = `<div id="todo-today-anchor">${renderDateDividerHTML(todayKey, 'TODAY', true, false).replace('id="today-anchor"', '')}</div>`;
+      let aHtml = `<div id="todo-today-anchor">${renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey, { idPrefix: 'todo-day-anchor-' }).replace('id="todo-today-anchor"', '')}</div>`;
       if (overdueTodos.length) {
         aHtml += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
         aHtml += `<div class="px-1 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${overdueTodos.length}</div>`;
@@ -8983,13 +9219,20 @@
         ).join('');
         aHtml += `</div>`;
       }
+      const hasPastJump = jumpedKey && jumpedKey < todayKey;
+      const datedDaySet = new Set(datedTodos.map(t => toLocalDateKey(t.timestamp)));
+      let jumpedPastInserted = false;
       if (datedTodos.length) {
         let lastDayKey = todayKey;
         datedTodos.forEach((t, i) => {
           const dayKey = toLocalDateKey(t.timestamp);
+          if (hasPastJump && !jumpedPastInserted && !datedDaySet.has(jumpedKey) && dayKey < jumpedKey) {
+            aHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+            jumpedPastInserted = true;
+          }
           if (dayKey !== lastDayKey) {
             lastDayKey = dayKey;
-            aHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, false);
+            aHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { idPrefix: 'todo-day-anchor-' });
           }
           const nextDiff = i < datedTodos.length - 1 && toLocalDateKey(datedTodos[i + 1].timestamp) !== dayKey;
           const prevDiff = i === 0 || toLocalDateKey(datedTodos[i - 1].timestamp) !== dayKey;
@@ -9000,11 +9243,15 @@
           });
         });
       }
+      if (hasPastJump && !jumpedPastInserted && !datedDaySet.has(jumpedKey)) {
+        aHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+      }
       if (!allActive.length) {
         aHtml += dateFilter
           ? `<div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]"><div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div><button type="button" onclick="openInlineForDate('${dateFilter}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button></div>`
           : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">No active to-dos — tap + New to add one.</div>`;
       }
+      aHtml += `<div class="h-[45vh] pointer-events-none" aria-hidden="true"></div>`;
       actEl.innerHTML = aHtml;
       actEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
@@ -9023,7 +9270,7 @@
         requestAnimationFrame(() => {
           const sc = document.getElementById('todo-scroll-container');
           const anchor = document.getElementById('todo-today-anchor');
-          if (sc && anchor) sc.scrollTop = Math.max(0, anchor.offsetTop);
+          if (sc && anchor) scrollAnchorToTop(sc, anchor, false);
           onTodoScroll();
         });
       } else {

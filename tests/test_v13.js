@@ -2165,6 +2165,66 @@ test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circle
   assert.ok(html.includes('No archived to-dos yet.'));
 });
 
+test('v17.10: Continuous empty days, top-aligned Go-to-Date, todo-day-anchor prefix, and clean search', () => {
+  run(`
+    db = defaultData();
+    state.appTab = 'timeline';
+    state.activeDateFilter = null;
+    state.hashtagFilter = null;
+    state.jumpedDateKey = null;
+    state.timelineTopDays = 14;
+    state.timelineBottomDays = 30;
+    document.getElementById('timeline-search').value = '';
+    renderRailFeed();
+  `);
+  const todayKey = run('toLocalDateKey(new Date())');
+  const yestKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, -1)`);
+  const tomKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, 1)`);
+  const emptyFutKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, 12)`);
+  const emptyPastKey = run(`addDaysToDateKey(${JSON.stringify(todayKey)}, -28)`);
+  const railHtml = getEl('timeline-list').innerHTML;
+  assert.ok(railHtml.includes(`id="day-anchor-${yestKey}"`), 'missing yesterday divider');
+  assert.ok(railHtml.includes(`id="day-anchor-${tomKey}"`), 'missing tomorrow divider');
+  assert.ok(railHtml.includes(`id="day-anchor-${emptyFutKey}"`), 'missing continuous empty future day');
+  assert.ok(railHtml.includes(`id="day-anchor-${emptyPastKey}"`), 'missing continuous empty past day');
+  assert.ok(railHtml.includes('h-[55vh]'), 'missing bottom spacer so lower days can scroll to top');
+
+  // pickGotoDate renders neighboring empty days around 2025-05-10 and marks initialScrollDone = true
+  run("state.initialScrollDone = false; pickGotoDate('2025-05-10');");
+  assert.strictEqual(run('state.initialScrollDone'), true, 'pickGotoDate must prevent initial auto-scroll override');
+  const jHtml = getEl('timeline-list').innerHTML;
+  const idxPrev = jHtml.indexOf('id="day-anchor-2025-05-11"');
+  const idxTarget = jHtml.indexOf('id="day-anchor-2025-05-10"');
+  const idxNext = jHtml.indexOf('id="day-anchor-2025-05-09"');
+  assert.ok(idxPrev !== -1 && idxTarget !== -1 && idxNext !== -1, 'jumped date must include continuous neighboring empty days');
+  assert.ok(idxPrev < idxTarget && idxTarget < idxNext, 'jumped date must sit between 2025-05-11 and 2025-05-09');
+
+  // renderTodos uses todo-day-anchor- prefix (no duplicate day-anchor- IDs)
+  run("renderTodos();");
+  const futTodoHtml = getEl('app-todo-future').innerHTML;
+  const actTodoHtml = getEl('app-todo-active').innerHTML;
+  assert.ok(!futTodoHtml.includes('id="day-anchor-') && !actTodoHtml.includes('id="day-anchor-'), 'renderTodos must not emit duplicate day-anchor- IDs');
+  assert.ok(actTodoHtml.includes('id="todo-day-anchor-2025-05-10"'), 'renderTodos must render jumped todo-day-anchor-');
+  assert.ok(actTodoHtml.includes('id="todo-today-anchor"'), 'renderTodos must keep #todo-today-anchor');
+
+  // scrollAnchorToTop snaps mock scroller directly to target offsetTop
+  const scrolledTop = run(`
+    const sc = document.getElementById('rail-scroll-container');
+    const a = { offsetTop: 642 };
+    sc.scrollTop = 0;
+    scrollAnchorToTop(sc, a, false);
+    sc.scrollTop;
+  `);
+  assert.strictEqual(scrolledTop, 642, 'scrollAnchorToTop must align anchor to top');
+
+  // Search mode suppresses empty days
+  run("state.jumpedDateKey = null; document.getElementById('timeline-search').value = 'Morning coffee'; renderRailFeed();");
+  const searchHtml = getEl('timeline-list').innerHTML;
+  assert.ok(!searchHtml.includes(`id="day-anchor-${emptyFutKey}"`), 'search mode must hide empty future days');
+  assert.ok(!searchHtml.includes(`id="day-anchor-${emptyPastKey}"`), 'search mode must hide empty past days');
+  run("document.getElementById('timeline-search').value = '';");
+});
+
 async function runAsyncV177Tests() {
   let asyncPassed = 0;
   let asyncFailed = 0;
