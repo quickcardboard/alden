@@ -100,6 +100,8 @@ db = {
 | `isDated` | false = undated to-do (pinned list) |
 | `isFuture` | to-do due in the future (shown in "Upcoming") |
 | `archived`, `completedAt` | completed to-dos |
+| `hiddenFromTodoArchive` | completed and archived off the Done section |
+| `dismissedParse` | words the user tapped to keep as plain text |
 | `repeat*`, `durationMinutes`, `reminderTimes`, `notify` | scheduling |
 | `photo` | `null`, a `data:` URL, or `idb:<key>` (see storage) |
 | `gcal*`, `fromCalendar` | link to a device calendar event — must be preserved |
@@ -219,8 +221,8 @@ Add any new sheet of that kind to the list.
 | 06-settings | settings save, toast, haptics |
 | 07-theme-lock | themes, font size, dark mode, 12/24h, biometric lock |
 | 08-widget-preview | the simulated widget on desktop |
-| 09-popovers | `positionFloatingEl`, `closeAllFloatingPopovers` |
-| 10-time-drum | When sheet (tap the date pill), scroll drum, Settings time popover |
+| 09-popovers | `closeAllFloatingPopovers` |
+| 10-time-drum | When sheet (tap the date pill), scroll drum, Settings times (tap or hold; the drum opens below the button) |
 | 11-repeat-section | Repeat section of the When sheet, `describeRepeat()` |
 | 12-parser | `parseEntry()` natural-language parser |
 | 13-gcal-link | Google Calendar links |
@@ -356,24 +358,45 @@ These exist because past changes repeatedly fixed one thing and broke another.
   native `--alden-kb-bottom` (sent with an `alden-insets` event). When the
   visual viewport already ends at the keyboard, `html.ql-vv-keyboard` zeroes
   `--alden-kb-bottom` so the height isn't added twice. The bottom bar is
-  allowed to sit under the keyboard; editors scroll themselves above it
-  (`ensureEditBoxVisible`).
-* The row editor (`rowedit`) is drawn once, in the pane it was opened from
-  (`state.editingPane`); a to-do listed in both Timeline and To-Do would
-  otherwise give two elements the same id.
+  allowed to sit under the keyboard.
+* + New and the entry editor open in the same fixed place, above the list:
+  `#app-inline-composer` and `#app-rowedit-slot`. Never draw an editor inside a
+  scrolling list: it can end up under the keyboard or the bottom bar. The list
+  scrolls so the entry being edited (`.is-being-edited`) is right below the box,
+  and `state.editScrollTop` puts it back. `fitComposerText(scope)` limits the
+  text box so Save/Cancel always stay above the keyboard and the bottom bar.
 * One editor at a time: opening one calls `closeOtherEditors(scope)`, which
   saves the others. A tap outside an open editor saves and closes it and does
   nothing else (`EDITOR_KEEP` in `27-render-feeds.js` lists what is not
   "outside"; add new editor popups there). `revealEntry(id)` then scrolls to
   the entry and flashes it.
-* Bottom bar: Settings, the + (`.ql-fab`, turns into x while composing) and
-  Today, always present. Go to date is top right. Dictate (`.ql-mic-btn`) is
-  the large button at the right end of every composer.
+* Bottom bar: Settings, the + (`.ql-fab`, turns into x while an editor is
+  open) and a mic (`quickVoice()`: opens the composer, or the note editor in
+  Notes, and starts dictation). Today is left of the search bar in both lists
+  (`app-today-btn`, `todo-today-btn`). The calendar is top right: a day summary;
+  tapping a day goes there.
+* Search bar: when the whole query is a date, `searchDateKeys()` offers to jump
+  there (Enter takes the first). Any other word makes it a normal search.
+* Parsed words: tapping an underlined word turns its parsing off, tapping again
+  turns it on (`tapParsedWord`, `composer.dismissedParse`, saved on the entry as
+  `dismissedParse`). `parseEntry()` hides those words from `parseEntryText()`.
+* Notes are never parsed (also when Auto decides it is a note). Dictated notes
+  get spoken formatting (`applySpokenFormatting`: "next line", "bullet point",
+  "full stop"...); logs and to-dos keep the words as said.
+* To-Do list order: upcoming (limited by `timelineFutureCount`, "Show all" lifts
+  it), today and open ones, Done (swipe left = archive, right = not done,
+  Archive all), then Archived, folded. Archived = `archived` +
+  `hiddenFromTodoArchive`; nothing is deleted.
+* Done has no colour of its own: `palette.done` is the theme accent, in the app
+  and the widget.
+* Widget rows: `syncNativeWidget()` sends separators `{ isDivider, label }`
+  before each day; the one with `isToday` is where the widget opens. Check boxes
+  are vector drawables (`ic_widget_*`) tinted in `AldenWidgetService`.
 * Completing a to-do, anywhere, goes through `noteCompletion(item, now)` first:
   it stores `doneFrom` (old date and repeat count) and links the auto
   "Completed: ..." log (`completedTodoId` / `completedLogId`).
   `undoCompletion(item)` reverses it. Used by swipe right on a "Completed:"
-  log, the Done panel in To-Do, and the widget. For a repeating to-do only the
+  log, the Done section in To-Do, and the widget. For a repeating to-do only the
   latest completion can be undone.
 * Auto type: `classifyEntryScores()` scores log / to-do / notes and
   `classifyEntryType()` picks. Add a case to `tests/classify.test.js` before

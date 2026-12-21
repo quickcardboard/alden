@@ -50,7 +50,7 @@
         log: '#' + full,
         notes: hslToHex(notesHue, clamp(sPct, 48, 66), lPct),
         todo: hslToHex(todoHue, 68, 48),
-        done: hslToHex(148, 56, 40)
+        done: '#' + full // finishing something is the theme's own colour, not a stock green
       };
     }
 

@@ -1,0 +1,10 @@
+<!-- Log or note. Tinted by AldenWidgetService. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10,5a5,5 0,1 1,0 10a5,5 0,1 1,0 -10z" />
+</vector>

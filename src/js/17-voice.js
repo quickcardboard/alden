@@ -11,8 +11,81 @@
     function triggerWidgetVoice() { state.isRecording ? stopVoiceCapture() : startVoiceCapture('widget'); }
     function triggerComposerVoice(scope) { state.isRecording ? stopVoiceCapture() : startVoiceCapture(scope); }
 
+    // The mic in the bottom bar: speak an entry from anywhere. Opens the
+    // composer (or, in Notes, the note editor) and starts listening. If an
+    // editor is already open, it dictates into that one.
+    function quickVoice() {
+      if (state.isRecording) { stopVoiceCapture(); return; }
+      if (state.editingEntryId) { triggerComposerVoice('rowedit'); return; }
+      const box = document.getElementById('app-inline-composer');
+      if (!(box && box.classList.contains('is-open'))) toggleInlineComposer();
+      triggerComposerVoice(state.appTab === 'notes' ? 'notesfs' : 'inline');
+    }
+
+    // --- SPOKEN FORMATTING (notes only) ---
+    // "next line", "new paragraph", "bullet point", "next number", "comma",
+    // "full stop", "question mark"... Words that are also ordinary words
+    // ("period", "colon", "dash") are left alone after an article or before "of".
+    const SPOKEN_LAYOUT = [
+      [/[,.]?\s*\b(?:new|next)\s+paragraph\b[,.]?\s*/gi, '\n\n'],
+      [/[,.]?\s*\b(?:(?:new|next)\s+)?bullet(?:\s+point)?\b[,.]?\s*/gi, '\n- '],
+      [/[,.]?\s*\b(?:(?:new|next)\s+number|numbered\s+(?:list|item))\b[,.]?\s*/gi, '\n1. '],
+      [/[,.]?\s*\b(?:(?:new|next)\s*line|line\s+break)\b[,.]?\s*/gi, '\n']
+    ];
+    const SPOKEN_MARKS = { 'full stop': '.', 'period': '.', 'comma': ',', 'question mark': '?', 'exclamation mark': '!', 'exclamation point': '!', 'semicolon': ';', 'colon': ':' };
+    const SPOKEN_LAYOUT_CUE = /\b(?:(?:new|next)\s+(?:line|paragraph|bullet|number)|newline|bullet\s+point|numbered\s+list|line\s+break)\b/i;
+
+    function applySpokenFormatting(before, spoken) {
+      let s = String(spoken || '').trim();
+      s = s.replace(/(\b[\w'’]+)?(\s*)\b(full stop|period|comma|question mark|exclamation mark|exclamation point|semicolon|colon)\b(?!\s+of\b)[,.]?/gi, (all, prev, gap, word) => {
+        if (prev && /^(?:a|an|the|this|that|my|your|his|her|our|their|each|every|any|one|first|last|trial|grace|time)$/i.test(prev)) return all;
+        return `${prev || ''}${SPOKEN_MARKS[word.toLowerCase()]}`;
+      });
+      // "a new line of work", "the next line": talking about lines, not asking for one.
+      s = s.replace(/\b(a|the|this|that|my|each|every)\s+((?:new|next)\s+(?:line|paragraph|number)|bullet(?:\s+point)?)\b/gi, (all, art, w) => `${art} ${w.replace(/\b(\w)(?=\w)/g, '$1\u2060')}`);
+      SPOKEN_LAYOUT.forEach(([re, to]) => { s = s.replace(re, to); });
+      s = s.replace(/\u2060/g, '');
+      const base = String(before || '').replace(/[ \t]+$/, '');
+      let out = !base || /^[\n.,?!;:]/.test(s) || base.endsWith('\n') ? base + s : `${base} ${s}`;
+      if (!base.trim()) out = out.replace(/^\n+/, '');
+      const from = base.length;
+      // Continue numbering from the line before: 1. 1. 1. becomes 1. 2. 3.
+      const lastLine = (base.split('\n').filter(l => l.trim()).pop() || '').match(/^(\d+)\. /);
+      let n = lastLine ? parseInt(lastLine[1], 10) : 0;
+      const added = out.slice(from).split('\n').map((line, i) => {
+        const m = i || !base ? line.match(/^1\. ?(.*)$/) : null;
+        if (!m) { if (i && line.trim()) n = 0; return line; }
+        n += 1;
+        return `${n}. ${m[1]}`;
+      }).join('\n');
+      // Capitals at the start of a line and after a full stop.
+      return out.slice(0, from) + added
+        .replace(/((?:^|\n)(?:- |\d+\. )?)([a-z])/g, (all, p, c, off) => (off === 0 && !p && base && !/[.?!\n]$/.test(base) ? all : p + c.toUpperCase()))
+        .replace(/([.?!]\s+)([a-z])/g, (all, p, c) => p + c.toUpperCase());
+    }
+
+    // Is what is being dictated a note? (Only notes get spoken formatting.)
+    function isDictatingNote(target, before, transcript) {
+      if (target === 'notesfs') return true;
+      const mode = target === 'widget' ? state.activeWidgetTab : (state.composers[target] && state.composers[target].mode);
+      if (mode === 'notes') return true;
+      if (mode !== 'auto') return false;
+      return SPOKEN_LAYOUT_CUE.test(transcript) || parseEntry(`${before} ${transcript}`, makeComposerState('auto')).type === 'notes';
+    }
+
+    // What the text box should hold: what was there before, then what was said.
+    function withDictation(target, before, transcript) {
+      if (isDictatingNote(target, before, transcript)) return applySpokenFormatting(before, transcript);
+      return before.trim() ? `${before.trim()} ${transcript}` : transcript;
+    }
+
+    const voiceField = target => document.getElementById(target === 'notesfs' ? 'notes-fs-textarea' : `${target}-input`);
+
     function startVoiceCapture(target) {
       state.isRecording = true; state.recordingTarget = target;
+      const field = target === 'widget' ? null : voiceField(target);
+      state.voiceBefore = field ? field.value : '';
+      document.getElementById('app-mic-btn')?.classList.toggle('is-listening', target !== 'widget');
       if (target === 'widget') {
         document.getElementById('widget-voice-pill')?.classList.remove('hidden');
         const tr = document.getElementById('widget-voice-transcript');
@@ -28,6 +101,8 @@
       if (plugin && typeof plugin.startNativeDictation === 'function') {
         plugin.startNativeDictation().then(res => {
           if (res && res.text && res.text.trim()) {
+            const field = target === 'widget' ? null : voiceField(target);
+            if (field) state.voiceBefore = field.value;
             finishVoiceCapture(target, res.text.trim());
           } else {
             stopVoiceCapture(true);
@@ -56,12 +131,12 @@
             if (target === 'widget') {
               const tr = document.getElementById('widget-voice-transcript');
               if (tr) tr.textContent = combined || 'Listening...';
-            } else if (target === 'notesfs') {
-              const ta = document.getElementById('notes-fs-textarea');
-              if (ta) ta.value = combined;
             } else {
-              const inp = document.getElementById(`${target}-input`);
-              if (inp) { inp.value = combined; updateComposerLive(target); }
+              const inp = voiceField(target);
+              if (inp) {
+                inp.value = withDictation(target, state.voiceBefore || '', combined);
+                if (target !== 'notesfs') updateComposerLive(target);
+              }
             }
           };
           rec.onerror = () => {
@@ -98,7 +173,10 @@
         if (!state.isRecording) { clearInterval(state.simTimer); state.simTimer = null; return; }
         built += (i === 0 ? '' : ' ') + words[i++];
         if (target === 'widget') document.getElementById('widget-voice-transcript').textContent = `"${built}"`;
-        else { document.getElementById(`${target}-input`).value = built; updateComposerLive(target); }
+        else {
+          voiceField(target).value = withDictation(target, state.voiceBefore || '', built);
+          if (target !== 'notesfs') updateComposerLive(target);
+        }
         if (i >= words.length) {
           clearInterval(state.simTimer); state.simTimer = null;
           setTimeout(() => finishVoiceCapture(target, built), 320);
@@ -107,8 +185,10 @@
     }
 
     function finishVoiceCapture(target, transcript) {
+      const before = state.voiceBefore || '';
       stopVoiceCapture(true);
       if (target === 'widget' && transcript) {
+        if (isDictatingNote('widget', '', transcript)) transcript = applySpokenFormatting('', transcript);
         const parsed = parseEntry(transcript, makeComposerState(state.activeWidgetTab));
         const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
         const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
@@ -125,18 +205,13 @@
         db.entries.unshift(entry);
         saveDB(); renderAll();
         showToast(`Voice saved → ${parsed.isFuture ? 'Upcoming ' : ''}${MODE_LABELS[parsed.type]}`);
-      } else if (target === 'notesfs') {
-        const ta = document.getElementById('notes-fs-textarea');
-        if (ta) {
-          ta.value = ta.value.trim() ? `${ta.value.trim()} ${transcript}` : transcript;
-          ta.focus();
-        }
       } else if (target !== 'widget') {
-        const inp = document.getElementById(`${target}-input`);
+        const inp = voiceField(target);
         if (inp) {
-          inp.value = inp.value.trim() ? `${inp.value.trim()} ${transcript}` : transcript;
-          updateComposerLive(target);
+          inp.value = withDictation(target, before, transcript);
+          if (target !== 'notesfs') updateComposerLive(target);
           inp.focus();
+          inp.scrollTop = inp.scrollHeight;
         }
       }
     }
@@ -150,7 +225,9 @@
       clearInterval(state.simTimer); state.simTimer = null;
       if (state.recognition) { try { state.recognition.abort(); } catch (e) {} state.recognition = null; }
       document.getElementById('widget-voice-pill')?.classList.add('hidden');
-      ['overlay', 'inline', 'rowedit'].forEach(s => {
+      document.getElementById('app-mic-btn')?.classList.remove('is-listening');
+      state.voiceBefore = '';
+      ['overlay', 'inline', 'rowedit', 'notesfs'].forEach(s => {
         const lbl = document.getElementById(`${s}-mic-label`);
         const btn = document.getElementById(`${s}-mic-btn`);
         if (lbl) lbl.textContent = 'Dictate';

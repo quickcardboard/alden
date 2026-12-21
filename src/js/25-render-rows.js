@@ -141,12 +141,10 @@
       if (bits.length) showToast(`↻ ${bits.join(' · ')}`);
     }
 
-    // The row editor is drawn once, in the pane it was opened from: the same
-    // to-do can be listed in the timeline and in To-Do, and two copies would
-    // share element ids (rowedit-input, rowedit-date-btn, ...).
+    // Which list is being drawn. An entry can be in both the timeline and To-Do;
+    // only the one it is being edited from marks it (see startInlineEdit).
     let rowRenderPane = 'rail';
-    let rowEditDrawn = false;
-    function beginRowRender(pane) { rowRenderPane = pane; rowEditDrawn = false; }
+    function beginRowRender(pane) { rowRenderPane = pane; }
     function rowEditPaneFor(tab) { return tab === 'todos' ? 'todos' : 'rail'; }
 
     function renderRailRow(e, idx, total, { compact = false, isFuture = false, connectTop = true, connectBottom = true } = {}) {
@@ -183,14 +181,7 @@
       const isNote = e.type === 'notes';
       const isExpanded = !!state.expandedNotes[e.id];
       const isRowExpanded = !!(state.expandedRows && state.expandedRows[e.id]);
-      const isEditing = state.editingEntryId === e.id && !isNote && !rowEditDrawn
-        && (state.editingPane || 'rail') === rowRenderPane;
-      if (isEditing) rowEditDrawn = true;
-
-      // Inline editing opens the exact same composer box as + New directly within the timeline!
-      if (isEditing) {
-        return `<div class="px-1 py-1">${renderInlineEditComposer(e)}</div>`;
-      }
+      const isEditing = state.editingEntryId === e.id && (state.editingPane || 'rail') === rowRenderPane;
 
       const firstLine = (e.text || '').split('\n')[0];
       const photoPill = e.photo
@@ -217,7 +208,7 @@
         : '';
 
       return `
-        <div data-swipe-id="${escapeHTML(e.id)}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} ${isNote ? `onclick="rowTap(event, '${jsArg(e.id)}')"` : ''} class="todo-row group grid grid-cols-[minmax(3.1rem,auto)_16px_1fr] gap-x-2 pl-0 pr-1 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+        <div data-swipe-id="${escapeHTML(e.id)}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} ${isNote ? `onclick="rowTap(event, '${jsArg(e.id)}')"` : ''} class="todo-row ${isEditing ? 'is-being-edited' : ''} group grid grid-cols-[minmax(3.1rem,auto)_16px_1fr] gap-x-2 pl-0 pr-1 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
           <!-- Column 1: Timestamp (Clickable in accent color ONLY when synced to Google Calendar) -->
           <div class="text-right">
             ${leftStampText ? (hasGCal

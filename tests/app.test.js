@@ -348,7 +348,7 @@ const requiredFns = [
   'toggleNotesFsKeyboard',
   'saveFullscreenNote',
   'renderInlineEditComposer',
-  'autoGrowTextarea',
+  'fitComposerText',
   'backupToLocalMarkdownFolder',
   'groupEntriesByDayMarkdown',
   'triggerMorningTodoReminder',
@@ -477,14 +477,15 @@ test('renderRailRow for edited item renders inline +New composer box', () => {
     const target = db.entries.find(e => e.type === 'log');
     startInlineEdit(target.id);
   `);
-  const rowHtml = run(`beginRowRender('rail'); renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
-  assert.ok(rowHtml.includes('data-rowedit-box'), 'edited row should render inline composer box');
-  const again = run(`renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
-  assert.ok(!again.includes('data-rowedit-box'), 'the editor is drawn only once per render');
-  const inTodos = run(`beginRowRender('todos'); renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
-  assert.ok(!inTodos.includes('data-rowedit-box'), 'not in a pane it was not opened from');
-  assert.ok(rowHtml.includes('rowedit-input'));
+  const slot = getEl('app-rowedit-slot').innerHTML;
+  assert.ok(slot.includes('data-rowedit-box') && slot.includes('rowedit-input'), 'the editor opens in the slot above the list, where + New opens');
+  assert.ok(html.indexOf('id="app-rowedit-slot"') < html.indexOf('id="rail-scroll-container"'), 'the slot is outside the scrolling list');
+  const row = pane => run(`beginRowRender('${pane}'); renderRailRow(db.entries.find(e => e.id === state.editingEntryId), 0, 1, { compact: false, isFuture: false })`);
+  assert.ok(!row('rail').includes('data-rowedit-box'), 'the list never contains an editor');
+  assert.ok(row('rail').includes('is-being-edited'), 'the entry is marked in the list');
+  assert.ok(!row('todos').includes('is-being-edited'), 'but not in a list it was not opened from');
   run('cancelInlineEdit()');
+  assert.strictEqual(getEl('app-rowedit-slot').innerHTML, '');
 });
 
 test('renderTodos renders active/future/archived with left-date GCal & no right icon', () => {
@@ -682,23 +683,26 @@ test('v13: stepPinnedTodos clamps timeline 0..10 and widget 0..6', () => {
   assert.strictEqual(run('db.settings.widgetUndatedCount'), 0);
 });
 
-test('settings time popover opens on tap and saves the time picked on the drum', () => {
-  assert.ok(html.includes('id="settings-time-drum-pop"'), 'missing settings time popover');
-  assert.ok(html.includes(`onclick="openSettingsTimeDrum('morningTodo')"`), 'reminder time button should open on tap');
-  assert.ok(!html.includes('onSettingsMorningTimeDown'), 'hold-to-drag handler should be gone');
+test('settings times: tap or hold opens the drum below the button and saves the time picked', () => {
+  assert.ok(html.includes(`onpointerdown="settingsTimeDown(event, 'morningTodo')" onclick="settingsTimeClick('morningTodo')"`), 'tap and hold are both wired');
+  assert.ok(html.includes(`onpointerdown="settingsTimeDown(event, 'evening')"`));
   run('db = defaultData(); db.settings.morningTodoTime = "07:00";');
-  run("openSettingsTimeDrum('morningTodo')");
-  assert.ok(getEl('settings-time-drum-pop').classList.contains('is-open'), 'popover should open on tap');
-  assert.ok(getEl('settings-time-drum-host').innerHTML.includes('data-val="420"'), 'drum should list 7:00');
+  run("settingsTimeClick('morningTodo')");
+  assert.ok(run('isSettingsDrumOpen()'), 'opens on tap');
+  assert.ok(getEl('settings-reminder-drum-host').innerHTML.includes('data-val="420"'), 'drum should list 7:00');
   run("pickDrumValue('settings-time-drum', 600)");
   assert.strictEqual(run('db.settings.morningTodoTime'), '10:00');
   assert.strictEqual(getEl('setting-morning-time-label').textContent, '10:00 AM');
-  run("openSettingsTimeDrum('evening')");
+  run("settingsTimeClick('evening')");
+  assert.ok(getEl('settings-anchor-drum-host').innerHTML.includes('settings-time-drum'));
+  assert.strictEqual(getEl('settings-reminder-drum-host').innerHTML, '', 'only one drum at a time');
   run("pickDrumValue('settings-time-drum', 1170)");
   assert.strictEqual(run('db.settings.dayHours.evening'), '19:30');
   assert.strictEqual(run('db.settings.morningTodoTime'), '10:00', 'reminder time unchanged');
-  run("closeAllFloatingPopovers()");
-  assert.ok(!getEl('settings-time-drum-pop').classList.contains('is-open'));
+  run("state.settingsHeld = true; settingsTimeClick('evening')");
+  assert.ok(run('isSettingsDrumOpen()'), 'letting go after a hold does not close it');
+  run("settingsTimeClick('evening')");
+  assert.ok(!run('isSettingsDrumOpen()'), 'a second tap closes it');
 });
 
 test('v13.1: gesturesEnabled toggle, settings instructions, and footer hint removed', () => {
@@ -722,7 +726,7 @@ test('v13.1: gesturesEnabled toggle, settings instructions, and footer hint remo
 });
 
 test('v13.1: restore backup UI, markdown round-trip, and JSON restore', () => {
-  assert.ok(html.includes('Restore backup'), 'missing Restore backup button');
+  assert.ok(html.includes('onclick="restoreFromBackup()"'), 'missing Restore button');
   assert.ok(html.includes('id="restore-backup-input"'), 'missing restore file input');
   assert.strictEqual(run('typeof restoreFromBackup'), 'function');
   assert.strictEqual(run('typeof handleRestoreBackupFiles'), 'function');
@@ -879,7 +883,6 @@ test('v13.2: overlay sheet is top-anchored above keyboard & ensureEditBoxVisible
   assert.ok(ovBlock.includes('justify-start'), '#capture-overlay should anchor sheet toward top above keyboard');
   assert.ok(ovBlock.indexOf('id="overlay-sheet"') !== -1, '#overlay-sheet should come first inside #capture-overlay');
   assert.strictEqual(run('typeof ensureEditBoxVisible'), 'function');
-  assert.ok(html.includes('#todo-scroll-container.is-editing-pad'), 'missing keyboard-safe padding for To-Do inline editing');
 });
 
 
@@ -1005,7 +1008,8 @@ test('v15: clearArchivedTodos only hides visually from To-Do archive (never dele
   assert.strictEqual(run('db.entries.length'), totalBefore, 'clearArchivedTodos must NOT delete entries from db.entries');
   assert.strictEqual(run("db.entries.filter(e => e.type === 'log').length"), logsBefore, 'clearArchivedTodos must NOT touch log entries');
   assert.strictEqual(String(getEl('archive-count').textContent), '0', 'visible archive count must be 0 after clearing');
-  assert.ok(getEl('app-todo-archived').innerHTML.includes('Nothing completed yet.'), 'visible archive list should show empty state');
+  assert.ok(getEl('todo-done-section').classList.contains('hidden'), 'nothing done: no Done section');
+  assert.ok(getEl('todo-archive-toggle').textContent.startsWith(`Archived · ${archTodosBefore}`), 'archived to-dos can still be opened');
   // Restoring clears hiddenFromTodoArchive flag too
   const oneArch = run("db.entries.find(e => e.type === 'todo' && e.archived)");
   run('restoreTodo(' + JSON.stringify(oneArch.id) + ')');
@@ -1224,11 +1228,13 @@ test('v16: 4 curated themes with distinct icon hues and colorMode Auto/Light/Dar
   assert.strictEqual(run('THEMES.length'), 4, 'expected 4 curated themes');
   const palettes = run('THEMES.map(t => t.palette)');
   for (const pal of palettes) {
-    const vals = new Set([pal.log, pal.notes, pal.todo, pal.done]);
-    assert.strictEqual(vals.size, 4, 'all 4 semantic icon colors must be distinct: ' + JSON.stringify(pal));
+    const vals = new Set([pal.log, pal.notes, pal.todo]);
+    assert.strictEqual(vals.size, 3, 'all 4 semantic icon colors must be distinct: ' + JSON.stringify(pal));
   }
+  assert.ok(run('THEMES.every(t => t.palette.done === t.accent)'), 'done is the theme colour, not a stock green');
   const derived = run("derivePaletteFromHex('#4d7c6f')");
-  assert.strictEqual(new Set([derived.log, derived.notes, derived.todo, derived.done]).size, 4);
+  assert.strictEqual(new Set([derived.log, derived.notes, derived.todo]).size, 3);
+  assert.strictEqual(derived.done, '#4d7c6f');
   assert.ok(html.includes(':root[data-color-mode="dark"]'), 'missing dark mode CSS tokens');
   assert.ok(html.includes(':root[data-color-mode="light"]'), 'missing light mode CSS tokens');
   run("db = defaultData(); setColorMode('dark');");
@@ -1650,7 +1656,9 @@ test('v17.4: syncNativeWidget sends futureCount and Android widget scrolls past 
     assert.strictEqual(payload.futureCount, 2, 'expected futureCount=2, got ' + payload.futureCount);
     const items = JSON.parse(payload.entries);
     assert.strictEqual(items.filter(x => x.isFuture).length, 2, 'expected 2 future items in payload');
-    assert.ok(items[0].isFuture && items[1].isFuture, 'future items should be prepended first for scroll-up');
+    const today = items.findIndex(x => x.isToday);
+    assert.ok(today > 0 && items.slice(0, today).every(x => x.isFuture || x.isDivider), 'future items come first, above Today');
+    assert.ok(items.every((x, i) => !x.isDivider || (x.label && (i === 0 || !items[i - 1].isDivider || items[i - 1].isToday))), 'every separator names its day');
   } finally {
     delete mockWindow.Capacitor;
   }
@@ -1658,7 +1666,7 @@ test('v17.4: syncNativeWidget sends futureCount and Android widget scrolls past 
   const plugin = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
   assert.ok(plugin.includes('KEY_FUTURE_COUNT'), 'AldenWidgetPlugin should persist KEY_FUTURE_COUNT');
   const provider = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetProvider.java'), 'utf8');
-  assert.ok(provider.includes('setScrollPosition(R.id.widget_list, futureCount + 1)'), 'AldenWidgetProvider should scroll past future items and divider');
+  assert.ok(provider.includes('setScrollPosition(R.id.widget_list, today + 1)'), 'AldenWidgetProvider should scroll past future items and divider');
   const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
   assert.ok(svc.includes('isFuture'), 'AldenWidgetService should style future items');
 });
@@ -1874,7 +1882,7 @@ test('v17.6: native WidgetActionActivity, AldenCalendarPlugin, round glyphs, fon
   assert.ok(cal.includes('CalendarContract.Events') && cal.includes('upsertEvent') && cal.includes('deleteEvent') && cal.includes('openEvent'), 'AldenCalendarPlugin must implement CalendarContract sync');
 
   const svc = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetService.java'), 'utf8');
-  assert.ok(svc.includes('"◌"') && svc.includes('"○"') && svc.includes('"●"') && svc.includes('"✓"'), 'AldenWidgetService must use round app-matching glyphs');
+  assert.ok(['ic_widget_todo_future', 'ic_widget_todo', 'ic_widget_dot', 'ic_widget_done'].every(d => svc.includes('R.drawable.' + d) && fs.existsSync(path.join(root, 'android/app/src/main/res/drawable', d + '.xml'))), 'AldenWidgetService must draw the app-matching check boxes');
   assert.ok(svc.includes('setTextViewTextSize'), 'AldenWidgetService must scale text from KEY_FONT_SCALE');
   assert.ok(svc.includes('toggle_todo') && svc.includes('R.id.widget_item_glyph'), 'todo checkbox glyph must bind toggle_todo fill-in intent');
 
@@ -2028,9 +2036,8 @@ test('v17.9: JS fixes (IndexedDB photo helpers, Back unwind, larger check circle
   run("state.isOverlayOnly = false; document.body.classList.remove('is-overlay-only'); state._lastLaunchSig = null;");
 
   // Warmer empty states
-  assert.ok(html.includes('Your timeline is clear — tap + New to capture.'));
-  assert.ok(html.includes('No active to-dos — tap + New to add one.'));
-  assert.ok(html.includes('Nothing completed yet.'));
+  assert.ok(html.includes('Your timeline is clear — tap + to capture.'));
+  assert.ok(html.includes('No active to-dos — tap + to add one.'));
 });
 
 test('v17.10: Empty date rows hidden (past & future), timelineFutureCount setting, top-aligned Go-to-Date, todo-day-anchor prefix', () => {

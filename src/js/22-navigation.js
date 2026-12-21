@@ -74,8 +74,6 @@
 
       const gotoBtn = document.getElementById('app-goto-date-btn');
       if (gotoBtn) gotoBtn.classList.toggle('hidden', isSettings);
-      const todayBtn = document.getElementById('app-today-btn');
-      if (todayBtn) todayBtn.classList.toggle('is-hidden', isSettings);
 
       if (changed) {
         const targetEl = isRail ? railEl : (tab === 'todos' ? todoEl : expEl);
@@ -87,6 +85,9 @@
 
       const newBtn = document.getElementById('app-new-btn');
       if (newBtn) newBtn.classList.toggle('is-hidden', isSettings);
+      const micBtn = document.getElementById('app-mic-btn');
+      if (micBtn) micBtn.classList.toggle('is-hidden', isSettings);
+      if (changed && state.editingEntryId) leaveEditor('rowedit');
       if (isSettings) closeInlineComposer();
       moveAppUnderline();
       if (isRail) renderRailFeed();
@@ -94,10 +95,10 @@
       if (isSettings) renderExportStats();
     }
 
-    // The Today button is always in the bottom bar; it fills in (is-away) when
-    // the list has moved away from today, as a hint.
+    // Today sits left of the search bar in every section (one button per list);
+    // it fills in (is-away) when the list has moved away from today, as a hint.
     function setTodayAway(away) {
-      const btn = document.getElementById('app-today-btn');
+      const btn = document.getElementById(state.appTab === 'todos' ? 'todo-today-btn' : 'app-today-btn');
       if (!btn) return;
       btn.classList.toggle('is-away', !!away);
       btn.classList.toggle('ql-btn-primary', !!away);

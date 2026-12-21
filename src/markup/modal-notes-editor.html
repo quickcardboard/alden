@@ -15,7 +15,7 @@
 
     <!-- Note Body -->
     <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
-      <textarea id="notes-fs-textarea" onkeydown="handleComposerKeydown(event, 'notesfs')" placeholder="Write your note... (- or 1. for auto-lists, URLs auto-link)" class="w-full h-full flex-1 bg-transparent resize-none focus:outline-none text-sm leading-relaxed p-4 max-w-3xl mx-auto"></textarea>
+      <textarea id="notes-fs-textarea" onkeydown="handleComposerKeydown(event, 'notesfs')" placeholder="Write your note, or tap the mic and say “next line”, “bullet point”, “new paragraph”…" class="w-full h-full flex-1 bg-transparent resize-none focus:outline-none text-sm leading-relaxed p-4 max-w-3xl mx-auto"></textarea>
 
       <div id="notes-fs-photo-preview" class="hidden shrink-0 max-w-3xl w-full mx-auto px-4 pb-2">
         <div class="flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs">
@@ -36,7 +36,9 @@
         <button type="button" onclick="insertBullet('notesfs')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">• List</button>
         <button type="button" onclick="insertOrderedBullet('notesfs')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">1. List</button>
       </div>
-      <button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel shrink-0 min-w-[42px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap">Photo</button>
+      <div class="flex items-center gap-1.5 shrink-0"><button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel shrink-0 min-w-[42px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap">Photo</button>
+        <button type="button" id="notesfs-mic-btn" onclick="triggerComposerVoice('notesfs')" title="Dictate" aria-label="Dictate" class="tap-feel ql-mic-btn"><svg class="w-[22px] h-[22px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg></button>
+      </div>
     </div>
 
     <!-- Simulated / Visual-Viewport System Keyboard Area (collapses to 0 when keyboard is hidden) -->

@@ -1,4 +1,9 @@
-    // --- INLINE ENTRY EDITING (Uses the exact same composer box as + New, inline inside the row!) ---
+    // --- EDITING AN ENTRY ---
+    // Uses the same composer box as + New, in the same place: #app-rowedit-slot,
+    // right above the list, never inside it. A box inside the list could end up
+    // anywhere on screen, including under the keyboard. The list scrolls so the
+    // entry being edited is the first thing below the box, and goes back to
+    // where it was on Cancel.
     // Keyboard height: from the visual viewport, or (Android, keyboard drawn
     // over a WebView that isn't resized) from --alden-kb-bottom set natively.
     function keyboardHeight() {
@@ -9,44 +14,74 @@
       return Math.max(fromVv > 80 ? fromVv : 0, fromNative > 80 ? fromNative : 0);
     }
 
+    // The bottom of the area a composer may use: above the keyboard, or above
+    // the bottom bar when there is no keyboard.
+    function composerFloor() {
+      const vv = window.visualViewport;
+      const kbdH = keyboardHeight();
+      if (vv && (window.innerHeight - vv.height) > 80) return vv.offsetTop + vv.height - 12;
+      return window.innerHeight - kbdH - 12;
+    }
+
+    // On phones that shrink the window for the keyboard, the bottom bar moves up
+    // with it. The composer, and the search row below it, must end above it.
+    function composerBarTop() {
+      const pane = document.getElementById('pane-app');
+      const bar = document.getElementById('app-bottom-bar');
+      const tools = document.getElementById(state.appTab === 'todos' ? 'todo-toolbar' : 'rail-toolbar');
+      if (!pane || !bar || !isNativeApp()) return Infinity;
+      return pane.getBoundingClientRect().bottom - bar.offsetHeight - (tools ? tools.offsetHeight : 0) - 12;
+    }
+
+    // Sizes a composer's text box to its text, but never so tall that the
+    // Save/Cancel row would leave the screen: past that the text scrolls.
+    // + New and the entry editor both sit at the top of the list (see
+    // startInlineEdit), so this is all that is needed to keep them clear of
+    // the keyboard.
+    function fitComposerText(scope) {
+      if (scope !== 'inline' && scope !== 'rowedit') return;
+      const ta = document.getElementById(`${scope}-input`);
+      const box = scope === 'inline' ? document.getElementById('app-inline-composer') : (ta && ta.closest && ta.closest('[data-rowedit-box]'));
+      if (!ta || !box) return;
+      const keep = ta.scrollTop;
+      ta.style.height = 'auto';
+      const top = box.getBoundingClientRect().top;
+      const rest = Math.max(96, box.scrollHeight - ta.offsetHeight) + 6;
+      const room = Math.min(composerFloor(), composerBarTop()) - top - rest;
+      const want = Math.max(72, ta.scrollHeight + 2);
+      const h = Math.max(48, Math.min(want, room));
+      ta.style.height = `${h}px`;
+      ta.style.overflowY = want > h ? 'auto' : 'hidden';
+      ta.scrollTop = keep;
+      syncComposerScroll(scope);
+    }
+
+    // Called when the keyboard opens, closes or changes height.
     function ensureEditBoxVisible(el) {
       const kbdH = keyboardHeight();
       const overlay = document.getElementById('capture-overlay');
       if (overlay && overlay.classList.contains('is-open')) {
         overlay.style.paddingBottom = kbdH ? `${kbdH + 16}px` : '';
       }
-      document.querySelectorAll('.is-editing-pad').forEach(box => {
-        box.style.paddingBottom = kbdH ? `${kbdH + 64}px` : '';
-      });
       if (!el || typeof el.getBoundingClientRect !== 'function') return;
-      // Keep the whole editor (text and its Save/Cancel row) above the keyboard.
-      const box = (el.closest && el.closest('[data-rowedit-box], #overlay-sheet, #app-inline-composer')) || el;
+      if (el.id === 'inline-input') { fitComposerText('inline'); return; }
+      if (el.id === 'rowedit-input') { fitComposerText('rowedit'); return; }
+      // The overlay sheet scrolls inside its own container.
+      const box = (el.closest && el.closest('#overlay-sheet')) || el;
       const r = box.getBoundingClientRect();
-      const vv = window.visualViewport;
-      const viewTop = vv ? vv.offsetTop : 0;
-      const viewBottom = (vv && (window.innerHeight - vv.height) > 80 ? viewTop + vv.height : window.innerHeight - kbdH) - 12;
-      const scroller = box.closest && box.closest('.feed-scroll, #todo-scroll-container, #capture-overlay');
+      const viewTop = window.visualViewport ? window.visualViewport.offsetTop : 0;
+      const viewBottom = composerFloor();
       let delta = 0;
       if (r.bottom > viewBottom) delta = r.bottom - viewBottom;
       if (r.top - delta < viewTop + 8) delta = r.top - viewTop - 8; // tall box: keep its top in view
       if (!delta) return;
-      if (scroller && typeof scroller.scrollBy === 'function') scroller.scrollBy({ top: delta, behavior: 'smooth' });
-      // The +New composer sits above the feed, outside any scroller: scrolling it
-      // into view would scroll the clipped app root instead.
-      else if (box.id !== 'app-inline-composer' && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
-
-    function autoGrowTextarea(el) {
-      if (!el) return;
-      el.style.height = 'auto';
-      el.style.height = `${Math.max(72, el.scrollHeight)}px`;
-      ensureEditBoxVisible(el);
+      if (overlay && typeof overlay.scrollBy === 'function') overlay.scrollBy({ top: delta, behavior: 'smooth' });
     }
 
     function renderInlineEditComposer(e) {
       const hasPhoto = !!state.composers.rowedit.photo;
       return `
-        <div data-rowedit-box="1" onclick="event.stopPropagation()" class="ql-card-radius border bg-[var(--background)] p-3 space-y-2 my-1 theme-smooth view-enter" style="border-color: var(--ql-accent-border);">
+        <div data-rowedit-box="1" onclick="event.stopPropagation()" class="ql-card-radius border bg-[var(--background)] px-3 py-3 space-y-2 theme-smooth ql-reveal" style="border-color: var(--ql-accent-border);">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="relative shrink-0">
               <button type="button" id="rowedit-mode-pill"
@@ -88,7 +123,7 @@
 
           <div class="ql-hl-wrap bg-[var(--card)]">
             <div id="rowedit-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
-            <textarea id="rowedit-input" rows="3" onscroll="syncComposerScroll('rowedit')" oninput="autoGrowTextarea(this); updateComposerLive('rowedit')" onkeydown="handleRowEditKeydown(event, '${jsArg(e.id)}')" class="ql-hl-textarea ql-pill-radius border resize-none focus:outline-none theme-smooth" style="border-color: var(--ql-accent); min-height: 72px;">${escapeHTML(e.text)}</textarea>
+            <textarea id="rowedit-input" rows="2" onscroll="syncComposerScroll('rowedit')" onclick="tapParsedWord(event, 'rowedit')" oninput="updateComposerLive('rowedit')" onkeydown="handleRowEditKeydown(event, '${jsArg(e.id)}')" class="ql-hl-textarea ql-pill-radius border resize-none focus:outline-none theme-smooth" style="border-color: var(--ql-accent); min-height: 72px;">${escapeHTML(e.text)}</textarea>
           </div>
           <div id="rowedit-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
@@ -142,43 +177,59 @@
       cs.repeatSet = !!(item.repeat && item.repeat !== 'none');
       cs.durationMinutes = item.durationMinutes || null;
       cs.photo = item.photo || null;
+      cs.dismissedParse = [...(item.dismissedParse || [])];
       state.composers.rowedit = cs;
       state.editingEntryId = id;
       state.editingPane = rowEditPaneFor(state.appTab);
       rememberEditorStart('rowedit', item.text || '');
 
-      const sc = document.getElementById('rail-scroll-container');
-      const td = document.getElementById('todo-scroll-container');
-      if (sc) sc.classList.add('is-editing-pad');
-      if (td) td.classList.add('is-editing-pad');
+      const sc = editScroller();
+      state.editScrollTop = sc ? sc.scrollTop : 0;
+      const slot = document.getElementById('app-rowedit-slot');
+      if (slot) slot.innerHTML = renderInlineEditComposer(item);
+      setNewButtonOpen(true);
       renderRailFeed();
       renderTodos();
+      updateComposerLive('rowedit');
+      const ta = document.getElementById('rowedit-input');
+      if (ta) {
+        ta.focus({ preventScroll: true });
+        const len = ta.value.length;
+        if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(len, len);
+      }
       requestAnimationFrame(() => {
-        updateComposerLive('rowedit');
-        const ta = document.getElementById('rowedit-input');
-        if (ta) {
-          autoGrowTextarea(ta);
-          ta.focus();
-          const len = ta.value.length;
-          if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(len, len);
-          ensureEditBoxVisible(ta);
-        }
+        fitComposerText('rowedit');
+        const row = sc && sc.querySelector('.is-being-edited');
+        // Clear of the list's faded top edge.
+        if (row) sc.scrollTo({ top: Math.max(0, getAnchorScrollTop(sc, row) - 16), behavior: 'smooth' });
       });
+    }
+
+    function editScroller() {
+      return document.getElementById(state.editingPane === 'todos' ? 'todo-scroll-container' : 'rail-scroll-container');
+    }
+
+    // Takes the editor away. keepPlace: put the list back where it was.
+    function closeRowEditor(keepPlace) {
+      state.editingEntryId = null;
+      stopVoiceCapture(true);
+      closeModeMenus();
+      closeAllFloatingPopovers();
+      const slot = document.getElementById('app-rowedit-slot');
+      if (slot) slot.innerHTML = '';
+      setNewButtonOpen(false);
+      const sc = editScroller();
+      if (keepPlace && sc) {
+        renderRailFeed();
+        renderTodos();
+        sc.scrollTop = state.editScrollTop || 0;
+      }
     }
 
     function cancelInlineEdit() {
       if (!state.editingEntryId) return;
       const id = state.editingEntryId;
-      stopVoiceCapture(true);
-      closeModeMenus();
-      closeAllFloatingPopovers();
-      state.editingEntryId = null;
-      const sc = document.getElementById('rail-scroll-container');
-      const td = document.getElementById('todo-scroll-container');
-      if (sc) { sc.classList.remove('is-editing-pad'); sc.style.paddingBottom = ''; }
-      if (td) { td.classList.remove('is-editing-pad'); td.style.paddingBottom = ''; }
-      renderRailFeed();
-      renderTodos();
+      closeRowEditor(true);
       revealEntry(id);
     }
 
@@ -226,17 +277,14 @@
       item.reminderTimes = parsed.reminderTimes;
       item.photo = c.photo;
 
-      state.editingEntryId = null;
-      stopVoiceCapture(true);
-      closeModeMenus();
-      closeAllFloatingPopovers();
-      const sc = document.getElementById('rail-scroll-container');
-      const td = document.getElementById('todo-scroll-container');
-      if (sc) { sc.classList.remove('is-editing-pad'); sc.style.paddingBottom = ''; }
-      if (td) { td.classList.remove('is-editing-pad'); td.style.paddingBottom = ''; }
+      item.dismissedParse = [...(c.dismissedParse || [])];
+
+      closeRowEditor(false);
       saveDB();
       syncEntryToNativeCalendar(item);
       renderAll();
+      const sc = editScroller();
+      if (sc) sc.scrollTop = state.editScrollTop || 0;
       revealEntry(item.id);
       showToast('Updated');
     }

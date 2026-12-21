@@ -58,7 +58,7 @@
 
           <div class="ql-hl-wrap bg-[var(--card)]">
             <div id="inline-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
-            <textarea id="inline-input" rows="2" onscroll="syncComposerScroll('inline')" onkeydown="handleComposerKeydown(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Capture a log, note, or to-do..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+            <textarea id="inline-input" rows="2" onscroll="syncComposerScroll('inline')" onkeydown="handleComposerKeydown(event, 'inline')" onclick="tapParsedWord(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Capture a log, note, or to-do..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
           </div>
           <div id="inline-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
@@ -84,10 +84,17 @@
           </div>
         </div>
 
+        <!-- The entry editor opens here, exactly where + New does (21-inline-edit.js) -->
+        <div id="app-rowedit-slot"></div>
+
         <!-- RAIL VIEW -->
         <div id="app-view-rail" class="space-y-1">
-          <div id="rail-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-1.5">
+          <div id="rail-toolbar" class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" id="app-today-btn" onclick="goToToday()" class="ql-btn ql-btn-soft ql-today-btn">
+              <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg></span>
+              <span>Today</span>
+            </button>
+            <div class="ql-toolbar-pills">
               <button id="active-hashtag-pill" onclick="setHashtagFilter(null)" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
                 <span id="active-hashtag-text">#home</span>
                 <span>✕</span>
@@ -97,11 +104,12 @@
                 <span>✕</span>
               </button>
             </div>
-            <div id="rail-search-wrap" class="ql-search relative flex-1 min-w-[170px]">
+            <div id="rail-search-wrap" class="ql-search relative flex-1 min-w-[150px]">
               <svg class="ql-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="timeline-search" type="search" enterkeyhint="search" oninput="renderRailFeed()" placeholder="Search or #tag..." class="ql-search-input" />
+              <input id="timeline-search" type="search" enterkeyhint="search" autocomplete="off" oninput="renderRailFeed(); renderSearchDates('timeline')" onkeydown="onSearchKeydown(event, 'timeline')" placeholder="Search, #tag or a date" class="ql-search-input" />
               <button type="button" id="timeline-search-clear" onclick="clearSearchInput('timeline')" aria-label="Clear search" class="ql-search-clear hidden">✕</button>
             </div>
+            <div id="timeline-search-dates" class="ql-search-dates hidden"></div>
           </div>
 
           <div id="rail-scroll-container" onscroll="onRailScroll()" class="relative feed-scroll pr-1">
@@ -111,35 +119,40 @@
 
         <!-- TO-DO VIEW -->
         <div id="app-view-todos" class="hidden space-y-1">
-          <div id="todo-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-1.5">
+          <div id="todo-toolbar" class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" id="todo-today-btn" onclick="goToToday()" class="ql-btn ql-btn-soft ql-today-btn">
+              <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg></span>
+              <span>Today</span>
+            </button>
+            <div class="ql-toolbar-pills">
               <button id="todo-date-pill" onclick="clearDateFilter()" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
                 <span id="todo-date-text">Viewing: Today</span>
                 <span>✕</span>
               </button>
-              <button type="button" id="todo-done-chip" onclick="toggleTodoDone()" aria-expanded="false" class="tap-feel ql-done-chip">
-                <span class="ql-done-chip-tick">✓</span><span>Done</span><span id="archive-count" class="font-mono opacity-75">0</span>
-              </button>
             </div>
-            <div id="todo-search-wrap" class="ql-search relative flex-1 min-w-[170px]">
+            <div id="todo-search-wrap" class="ql-search relative flex-1 min-w-[150px]">
               <svg class="ql-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="todo-search" type="search" enterkeyhint="search" oninput="renderTodos()" placeholder="Search or #tag..." class="ql-search-input" />
+              <input id="todo-search" type="search" enterkeyhint="search" autocomplete="off" oninput="renderTodos(); renderSearchDates('todo')" onkeydown="onSearchKeydown(event, 'todo')" placeholder="Search, #tag or a date" class="ql-search-input" />
               <button type="button" id="todo-search-clear" onclick="clearSearchInput('todo')" aria-label="Clear search" class="ql-search-clear hidden">✕</button>
             </div>
+            <div id="todo-search-dates" class="ql-search-dates hidden"></div>
           </div>
           <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1">
-            <!-- Done panel: completed to-dos, newest first; tap ✓ to put one back. -->
-            <div id="todo-done-panel" class="ql-done-panel" aria-hidden="true">
-              <div class="ql-done-panel-inner">
-                <div class="flex items-center justify-between px-1 pt-1 pb-1.5 text-xs text-[var(--muted-foreground)]">
-                  <span class="font-medium">Done · tap ✓ to put back on the list</span>
-                  <button type="button" onclick="clearArchivedTodos()" class="tap-feel hover:text-[var(--error)] transition">Clear</button>
-                </div>
-                <div id="app-todo-archived"></div>
-              </div>
-            </div>
             <div id="app-todo-future"></div>
             <div id="app-todo-active"></div>
+            <!-- Done: completed to-dos, newest first. Tap ✓ to put one back; swipe left to archive. -->
+            <section id="todo-done-section" class="ql-done-section hidden">
+              <div class="ql-done-head">
+                <span>Done · <span id="archive-count">0</span></span>
+                <button type="button" onclick="clearArchivedTodos()" class="ql-btn ql-btn-quiet ql-btn-sm">Archive all</button>
+              </div>
+              <div id="app-todo-archived"></div>
+            </section>
+            <div id="todo-archive-section" class="hidden">
+              <button type="button" id="todo-archive-toggle" onclick="toggleTodoArchive()" aria-expanded="false" class="tap-feel ql-archive-toggle"></button>
+              <div id="todo-archive-list"></div>
+            </div>
+            <div class="h-[70vh] pointer-events-none" aria-hidden="true"></div>
           </div>
         </div>
 
@@ -175,7 +188,7 @@
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-log-soft); color: var(--ql-col-log);">● Log</span>
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-notes-soft); color: var(--ql-col-notes);">● Notes</span>
                   <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-todo-soft); color: var(--ql-col-todo);">□ To-Do</span>
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓ Done</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-done); color: var(--ql-accent-fg);">✓ Done</span>
                 </div>
               </div>
               <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
@@ -289,21 +302,22 @@
                   </div>
                 </div>
                 <div class="space-y-1">
-                  <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for “morning”, “evening” and the time presets · tap to change)</span>
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for “morning”, “evening” and the time presets · tap or hold to change)</span>
                   <div class="grid grid-cols-3 gap-1.5">
-                    <button type="button" id="setting-hour-morning-btn" onclick="openSettingsTimeDrum('morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
+                    <button type="button" id="setting-hour-morning-btn" onpointerdown="settingsTimeDown(event, 'morning')" onclick="settingsTimeClick('morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
                       <span class="text-[10px] text-[var(--muted-foreground)]">Morning</span>
                       <span id="setting-hour-morning-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">9:00 AM</span>
                     </button>
-                    <button type="button" id="setting-hour-afternoon-btn" onclick="openSettingsTimeDrum('afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
+                    <button type="button" id="setting-hour-afternoon-btn" onpointerdown="settingsTimeDown(event, 'afternoon')" onclick="settingsTimeClick('afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
                       <span class="text-[10px] text-[var(--muted-foreground)]">Afternoon</span>
                       <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">3:00 PM</span>
                     </button>
-                    <button type="button" id="setting-hour-evening-btn" onclick="openSettingsTimeDrum('evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
+                    <button type="button" id="setting-hour-evening-btn" onpointerdown="settingsTimeDown(event, 'evening')" onclick="settingsTimeClick('evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none" style="border-color: var(--ql-accent-border);">
                       <span class="text-[10px] text-[var(--muted-foreground)]">Evening</span>
                       <span id="setting-hour-evening-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">6:00 PM</span>
                     </button>
                   </div>
+                  <div id="settings-anchor-drum-host" class="ql-settings-drum hidden"></div>
                 </div>
               </div>
 
@@ -356,9 +370,10 @@
                     <span>Morning reminder for non-dated to-dos</span>
                   </label>
                   <div class="flex items-center gap-1.5">
-                    <button type="button" id="setting-morning-time-btn" onclick="openSettingsTimeDrum('morningTodo')" title="Pick the reminder time" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
+                    <button type="button" id="setting-morning-time-btn" onpointerdown="settingsTimeDown(event, 'morningTodo')" onclick="settingsTimeClick('morningTodo')" title="Pick the reminder time" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
                   </div>
                 </div>
+                <div id="settings-reminder-drum-host" class="ql-settings-drum hidden"></div>
               </div>
 
               <!-- Google Calendar Sync Settings -->
@@ -436,23 +451,21 @@
 
               <!-- Local Markdown Folder Sync ("Back up now") -->
               <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Backup folder</span>
-                    <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
-                  </div>
-                  <div class="flex flex-wrap items-center gap-1.5">
-                    <button type="button" id="backup-change-folder-btn" onclick="backupToLocalMarkdownFolder(true)" class="ql-btn ql-btn-quiet ql-btn-sm">Change folder</button>
-                    <button type="button" onclick="restoreFromBackup()" class="ql-btn ql-btn-soft ql-btn-sm">Restore backup</button>
-                    <button type="button" onclick="backupToLocalMarkdownFolder(false)" class="ql-btn ql-btn-primary ql-btn-sm">Back up now</button>
-                    <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
-                  </div>
+                <div class="min-w-0">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Backup folder</span>
+                  <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
+                </div>
+                <div class="ql-btn-row">
+                  <button type="button" onclick="backupToLocalMarkdownFolder(false)" class="ql-btn ql-btn-primary ql-btn-sm">Back up now</button>
+                  <button type="button" onclick="restoreFromBackup()" class="ql-btn ql-btn-soft ql-btn-sm">Restore</button>
+                  <button type="button" id="backup-change-folder-btn" onclick="backupToLocalMarkdownFolder(true)" class="ql-btn ql-btn-quiet ql-btn-sm">Change folder</button>
+                  <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
                 </div>
                 <label class="flex items-start gap-2 cursor-pointer">
                   <input id="setting-auto-backup" type="checkbox" checked onchange="setAutoBackup(this.checked)" class="mt-0.5" style="accent-color: var(--ql-accent);" />
                   <span>
                     <span class="block">Back up automatically</span>
-                    <span class="block text-[11px] text-[var(--muted-foreground)]">Saves entries and photos to the folder after changes. The folder stays if the app is uninstalled; pick it in Restore backup to get everything back.</span>
+                    <span class="block text-[11px] text-[var(--muted-foreground)]">Saves entries and photos to the folder after changes. The folder stays if the app is uninstalled; pick it in Restore to get everything back.</span>
                   </span>
                 </label>
               </div>
@@ -502,9 +515,8 @@
           <button type="button" id="app-new-btn" onclick="toggleInlineComposer()" title="New entry" aria-label="New entry" class="ql-fab">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
-          <button type="button" id="app-today-btn" onclick="goToToday()" class="ql-btn ql-btn-soft ql-today-btn">
-            <span class="ql-btn-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"/></svg></span>
-            <span>Today</span>
+          <button type="button" id="app-mic-btn" onclick="quickVoice()" title="Speak an entry" aria-label="Speak an entry" class="ql-icon-btn">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
           </button>
         </div>
       </div>

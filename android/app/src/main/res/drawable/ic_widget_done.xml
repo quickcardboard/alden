@@ -1,0 +1,10 @@
+<!-- Done to-do: the ring filled in, with the tick cut out (drawn the other way round, so it is a hole). Tinted by AldenWidgetService. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M10,2a8,8 0,1 1,0 16a8,8 0,1 1,0 -16zM5.43,10.87L8.84,14.29L14.61,7.73L13.19,6.47L8.76,11.51L6.77,9.53z" />
+</vector>

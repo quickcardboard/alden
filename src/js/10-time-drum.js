@@ -77,7 +77,9 @@
       commitDrum(id, value);
     }
 
-    // --- SETTINGS TIME POPOVER (Morning / Afternoon / Evening hours and the morning reminder) ---
+    // --- SETTINGS TIMES (Morning / Afternoon / Evening and the morning reminder) ---
+    // Same as in the When sheet: tap or hold a time and the drum opens right
+    // below it, already on that time.
     function parseHHMMToMinutes(hhmm) {
       if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm)) return 480;
       const [h, m] = hhmm.split(':').map(Number);
@@ -85,10 +87,10 @@
     }
 
     const SETTINGS_TIME_SLOTS = {
-      morning: { title: 'Morning', btn: 'setting-hour-morning-btn' },
-      afternoon: { title: 'Afternoon', btn: 'setting-hour-afternoon-btn' },
-      evening: { title: 'Evening', btn: 'setting-hour-evening-btn' },
-      morningTodo: { title: 'Reminder time', btn: 'setting-morning-time-btn' }
+      morning: { title: 'Morning', btn: 'setting-hour-morning-btn', host: 'settings-anchor-drum-host' },
+      afternoon: { title: 'Afternoon', btn: 'setting-hour-afternoon-btn', host: 'settings-anchor-drum-host' },
+      evening: { title: 'Evening', btn: 'setting-hour-evening-btn', host: 'settings-anchor-drum-host' },
+      morningTodo: { title: 'Reminder time', btn: 'setting-morning-time-btn', host: 'settings-reminder-drum-host' }
     };
 
     function settingsSlotMinutes(slot) {
@@ -118,27 +120,56 @@
       setSettingsTime(state.settingsDrumSlot || 'morningTodo', mins);
     }
 
+    function isSettingsDrumOpen() { return !!state.settingsDrumOpen; }
+
     function openSettingsTimeDrum(slot) {
       const meta = SETTINGS_TIME_SLOTS[slot];
-      const pop = document.getElementById('settings-time-drum-pop');
-      if (!meta || !pop) return;
-      const wasOpenForSlot = pop.classList.contains('is-open') && state.settingsDrumSlot === slot;
+      const host = meta && document.getElementById(meta.host);
+      if (!host) return;
       closeAllFloatingPopovers();
-      if (wasOpenForSlot) return;
       state.settingsDrumSlot = slot;
-      const title = document.getElementById('settings-time-drum-title');
-      if (title) title.textContent = meta.title;
-      mountScrollDrum(document.getElementById('settings-time-drum-host'), 'settings-time-drum', {
+      state.settingsDrumOpen = true;
+      host.classList.remove('hidden');
+      mountScrollDrum(host, 'settings-time-drum', {
         values: timeDrumValues(30), value: settingsSlotMinutes(slot), label: timeDrumLabel, onChange: m => setSettingsTime(slot, m)
       });
+      host.classList.add('ql-reveal');
       const btn = document.getElementById(meta.btn);
-      pop.classList.add('is-open');
-      if (btn) positionFloatingEl(pop, btn, true, true);
+      if (btn) { btn.classList.add('is-picking'); btn.setAttribute('aria-expanded', 'true'); }
+      setTimeout(() => { try { host.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
     }
 
     function closeSettingsTimeDrum() {
-      const pop = document.getElementById('settings-time-drum-pop');
-      if (pop) pop.classList.remove('is-open');
+      if (!state.settingsDrumOpen) return;
+      state.settingsDrumOpen = false;
+      const meta = SETTINGS_TIME_SLOTS[state.settingsDrumSlot];
+      if (!meta) return;
+      const host = document.getElementById(meta.host);
+      if (host) { host.classList.add('hidden'); host.innerHTML = ''; }
+      const btn = document.getElementById(meta.btn);
+      if (btn) { btn.classList.remove('is-picking'); btn.setAttribute('aria-expanded', 'false'); }
+    }
+
+    // Hold: opens the drum while the finger is still down. The tap that follows
+    // the release must not close it again.
+    function settingsTimeDown(ev, slot) {
+      clearTimeout(state.settingsHoldTimer);
+      state.settingsHeld = false;
+      const cancel = () => { clearTimeout(state.settingsHoldTimer); ['pointerup', 'pointercancel'].forEach(t => window.removeEventListener(t, cancel)); };
+      ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, cancel));
+      state.settingsHoldTimer = setTimeout(() => {
+        state.settingsHeld = true;
+        triggerHaptic('medium');
+        if (!(isSettingsDrumOpen() && state.settingsDrumSlot === slot)) openSettingsTimeDrum(slot);
+      }, 400);
+      const btn = ev.currentTarget;
+      if (btn && btn.addEventListener) btn.addEventListener('contextmenu', e => e.preventDefault(), { once: true });
+    }
+
+    function settingsTimeClick(slot) {
+      if (state.settingsHeld) { state.settingsHeld = false; return; }
+      if (isSettingsDrumOpen() && state.settingsDrumSlot === slot) closeSettingsTimeDrum();
+      else openSettingsTimeDrum(slot);
     }
 
     // --- WHEN SHEET ---

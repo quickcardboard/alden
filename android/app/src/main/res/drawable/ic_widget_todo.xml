@@ -1,0 +1,12 @@
+<!-- Open to-do: the same ring as the check box in the app. Tinted by AldenWidgetService. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:pathData="M10,3a7,7 0,1 1,0 14a7,7 0,1 1,0 -14z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="butt" />
+</vector>

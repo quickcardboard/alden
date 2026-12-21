@@ -28,6 +28,7 @@ public class AldenWidgetService extends RemoteViewsService {
         private final Context context;
         private final List<JSONObject> items = new ArrayList<>();
         private String fontScale = "md";
+        private int accentColor = Color.parseColor("#4D7C6F");
         private final java.util.Set<String> expanded = new java.util.HashSet<>();
 
         AldenWidgetFactory(Context context) {
@@ -51,11 +52,14 @@ public class AldenWidgetService extends RemoteViewsService {
             String mode = prefs.getString(AldenWidgetProvider.KEY_MODE, "auto");
             String raw = prefs.getString(AldenWidgetProvider.KEY_ENTRIES, "[]");
             fontScale = prefs.getString(AldenWidgetProvider.KEY_FONT_SCALE, "md");
+            try {
+                accentColor = Color.parseColor(prefs.getString(AldenWidgetProvider.KEY_ACCENT, "#4D7C6F"));
+            } catch (Exception ignored) {
+            }
             expanded.clear();
             for (String x : prefs.getString(AldenWidgetProvider.KEY_EXPANDED, "").split(",")) {
                 if (!x.isEmpty()) expanded.add(x);
             }
-            boolean allowDividers = "auto".equals(mode) || "todo".equals(mode);
             long now = System.currentTimeMillis();
             try {
                 JSONArray arr = new JSONArray(raw);
@@ -64,9 +68,11 @@ public class AldenWidgetService extends RemoteViewsService {
                     if (obj == null) continue;
                     boolean isDivider = obj.optBoolean("isDivider", false) || "divider".equals(obj.optString("type", ""));
                     if (isDivider) {
-                        if (!allowDividers || items.isEmpty()) continue;
-                        JSONObject prev = items.get(items.size() - 1);
-                        if (prev.optBoolean("isDivider", false) || "divider".equals(prev.optString("type", ""))) continue;
+                        // A separator with nothing under it (other tab, or its
+                        // rows were checked off) gives way to the next one.
+                        if (!items.isEmpty() && AldenWidgetProvider.isDivider(items.get(items.size() - 1))) {
+                            items.remove(items.size() - 1);
+                        }
                         items.add(obj);
                         continue;
                     }
@@ -101,11 +107,11 @@ public class AldenWidgetService extends RemoteViewsService {
             return 12.5f;
         }
 
-        private float glyphSp() {
-            if ("sm".equals(fontScale)) return 15f;
-            if ("lg".equals(fontScale)) return 18.5f;
-            if ("xl".equals(fontScale)) return 20f;
-            return 17f;
+        private float glyphDp() {
+            if ("sm".equals(fontScale)) return 17f;
+            if ("lg".equals(fontScale)) return 21f;
+            if ("xl".equals(fontScale)) return 23f;
+            return 19f;
         }
 
         @Override
@@ -124,7 +130,13 @@ public class AldenWidgetService extends RemoteViewsService {
             JSONObject obj = items.get(position);
             boolean isDivider = obj.optBoolean("isDivider", false) || "divider".equals(obj.optString("type", ""));
             if (isDivider) {
-                return new RemoteViews(context.getPackageName(), R.layout.alden_widget_divider);
+                RemoteViews sep = new RemoteViews(context.getPackageName(), R.layout.alden_widget_divider);
+                String label = obj.optString("label", "");
+                sep.setTextViewText(R.id.widget_divider_label, label);
+                sep.setViewVisibility(R.id.widget_divider_label, label.isEmpty() ? View.GONE : View.VISIBLE);
+                sep.setTextColor(R.id.widget_divider_label, accentColor);
+                sep.setTextViewTextSize(R.id.widget_divider_label, TypedValue.COMPLEX_UNIT_SP, timeSp() - 0.5f);
+                return sep;
             }
 
             String id = obj.optString("id", "");
@@ -148,12 +160,16 @@ public class AldenWidgetService extends RemoteViewsService {
 
             RemoteViews rv = new RemoteViews(context.getPackageName(),
                     isExpanded ? R.layout.alden_widget_item_expanded : R.layout.alden_widget_item);
-            String glyph = ("todo".equals(type) && archived) ? "✓" : (isFuture ? "◌" : ("todo".equals(type) ? "○" : "●"));
             boolean justDone = archived && "todo".equals(type);
-            int doneColor = ContextCompat.getColor(context, R.color.widget_done);
-            rv.setTextViewText(R.id.widget_item_glyph, glyph);
-            rv.setTextColor(R.id.widget_item_glyph, justDone ? doneColor : (isOverdue ? overdueColor : parsedColor));
-            rv.setTextViewTextSize(R.id.widget_item_glyph, TypedValue.COMPLEX_UNIT_SP, glyphSp());
+            // Drawn shapes, not text symbols, so they match the app's check boxes:
+            // ring = open, dashed ring = upcoming, filled ring with a tick = done.
+            rv.setImageViewResource(R.id.widget_item_glyph, justDone ? R.drawable.ic_widget_done
+                    : !"todo".equals(type) ? R.drawable.ic_widget_dot
+                    : isFuture ? R.drawable.ic_widget_todo_future : R.drawable.ic_widget_todo);
+            rv.setInt(R.id.widget_item_glyph, "setColorFilter", justDone ? accentColor : (isOverdue ? overdueColor : parsedColor));
+            rv.setContentDescription(R.id.widget_item_glyph, !"todo".equals(type) ? null : (justDone ? "Mark as not done" : "Mark as done"));
+            int side = Math.round((34f - glyphDp()) / 2f * context.getResources().getDisplayMetrics().density);
+            rv.setViewPadding(R.id.widget_item_glyph, side, 0, side, 0);
 
             CharSequence shown = isExpanded ? full : text;
             if (justDone) {

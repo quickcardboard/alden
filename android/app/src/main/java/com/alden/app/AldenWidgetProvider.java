@@ -265,9 +265,27 @@ public class AldenWidgetProvider extends AppWidgetProvider {
 
         int futureCount = prefs.getInt(KEY_FUTURE_COUNT, 0);
         if (("auto".equals(mode) || "todo".equals(mode)) && futureCount > 0) {
-            views.setScrollPosition(R.id.widget_list, futureCount + 1);
+            int today = todayPosition(prefs.getString(KEY_ENTRIES, "[]"));
+            if (today > 0) views.setScrollPosition(R.id.widget_list, today + 1);
         }
 
         mgr.updateAppWidget(appWidgetId, views);
+    }
+
+    static boolean isDivider(org.json.JSONObject obj) {
+        return obj != null && (obj.optBoolean("isDivider", false) || "divider".equals(obj.optString("type", "")));
+    }
+
+    /** Row of the "Today" separator: past the upcoming rows and their dates. */
+    private static int todayPosition(String rawEntries) {
+        try {
+            org.json.JSONArray arr = new org.json.JSONArray(rawEntries);
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject obj = arr.optJSONObject(i);
+                if (obj != null && isDivider(obj) && obj.optBoolean("isToday", false)) return i;
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
     }
 }

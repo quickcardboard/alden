@@ -32,6 +32,7 @@
     const SWIPE_ICONS = {
       undo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
       done: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>',
+      archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>',
       delete: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>'
     };
 
@@ -56,20 +57,22 @@
       else renderAll();
     }
 
-    function attachSwipe(el, id, isTodo) {
+    // opts.done: a row of the Done section. Right = not done, left = archive.
+    function attachSwipe(el, id, isTodo, opts = {}) {
       if (db.settings.gesturesEnabled === false) return;
-      const canUndo = !isTodo && !!completedTodoForLog(id); // swipe right on "Completed: …" = not done
+      const canUndo = !!opts.done || (!isTodo && !!completedTodoForLog(id)); // swipe right on "Completed: …" = not done
+      const LABELS = { done: 'Done', undo: 'Not done', delete: 'Delete', archive: 'Archive' };
       let startX = 0, startY = 0, dx = 0, tracking = false, swiping = false, armed = false;
       let lane = null, rect = null;
 
       const showLane = (offset) => {
-        const kind = offset > 0 ? (canUndo ? 'undo' : 'done') : 'delete';
+        const kind = offset > 0 ? (canUndo ? 'undo' : 'done') : (opts.done ? 'archive' : 'delete');
         if (!lane || lane.dataset.kind !== kind) {
           if (lane) lane.remove();
           lane = document.createElement('div');
           lane.className = `ql-swipe-lane is-${kind}`;
           lane.dataset.kind = kind;
-          lane.innerHTML = `<span class="ql-swipe-icon">${SWIPE_ICONS[kind]}</span><span class="ql-swipe-label">${kind === 'done' ? 'Done' : (kind === 'undo' ? 'Not done' : 'Delete')}</span>`;
+          lane.innerHTML = `<span class="ql-swipe-icon">${SWIPE_ICONS[kind]}</span><span class="ql-swipe-label">${LABELS[kind]}</span>`;
           document.body.appendChild(lane);
           armed = false;
         }
@@ -122,11 +125,11 @@
         } else if (wasArmed && canUndo && direction > 0) {
           el.style.transform = 'translateX(100%)';
           el.style.opacity = '0';
-          setTimeout(() => undoCompletedLog(id), 180);
+          setTimeout(() => (opts.done ? restoreTodo(id) : undoCompletedLog(id)), 180);
         } else if (wasArmed && direction < 0) {
           el.style.transform = 'translateX(-100%)';
           el.style.opacity = '0';
-          setTimeout(() => deleteEntry(id), 180);
+          setTimeout(() => (opts.done ? archiveDoneTodo(id) : deleteEntry(id)), 180);
         } else {
           el.style.transform = '';
         }
@@ -243,26 +246,37 @@
       setTimeout(() => restoreTodo(id), 320);
     }
 
-    function toggleTodoDone(force) {
-      state.todoShowDone = typeof force === 'boolean' ? force : !state.todoShowDone;
-      syncTodoDonePanel();
-      if (state.todoShowDone) document.getElementById('todo-scroll-container')?.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function syncTodoDonePanel() {
-      const panel = document.getElementById('todo-done-panel');
-      const chip = document.getElementById('todo-done-chip');
-      if (panel) { panel.classList.toggle('is-open', !!state.todoShowDone); panel.setAttribute('aria-hidden', state.todoShowDone ? 'false' : 'true'); }
-      if (chip) { chip.classList.toggle('is-active', !!state.todoShowDone); chip.setAttribute('aria-expanded', state.todoShowDone ? 'true' : 'false'); }
+    // Archiving only takes finished to-dos off the Done section; they stay in
+    // the data, in search and under "Archived" (hiddenFromTodoArchive).
+    function archiveDoneTodo(id) {
+      const item = db.entries.find(e => e.id === id);
+      if (!item) return;
+      item.hiddenFromTodoArchive = true;
+      triggerHaptic('light');
+      saveDB(); renderAll();
+      showToast('Archived', () => { item.hiddenFromTodoArchive = false; saveDB(); renderAll(); });
     }
 
     function clearArchivedTodos() {
-      const snap = JSON.parse(JSON.stringify(db.entries));
-      db.entries.forEach(e => {
-        if (e.type === 'todo' && e.archived) e.hiddenFromTodoArchive = true;
-      });
+      const items = db.entries.filter(e => e.type === 'todo' && e.archived && !e.hiddenFromTodoArchive);
+      if (!items.length) return;
+      items.forEach(e => { e.hiddenFromTodoArchive = true; });
+      const ids = new Set(items.map(e => e.id));
       saveDB(); renderAll();
-      showToast('Archive list cleared', () => { db.entries = snap; saveDB(); renderAll(); });
+      showToast(`Archived ${ids.size} done to-do${ids.size === 1 ? '' : 's'}`, () => {
+        db.entries.forEach(e => { if (ids.has(e.id)) e.hiddenFromTodoArchive = false; });
+        saveDB(); renderAll();
+      });
+    }
+
+    function toggleTodoArchive() {
+      state.todoShowArchive = !state.todoShowArchive;
+      renderTodos();
+    }
+
+    function toggleTodoFuture() {
+      state.todoShowAllFuture = !state.todoShowAllFuture;
+      renderTodos();
     }
 
     function deleteEntry(id) {

@@ -34,7 +34,7 @@
       transition: max-height 0.34s var(--ease-out), opacity 0.22s ease, padding 0.28s ease, margin 0.28s ease;
     }
     #app-inline-composer.is-open {
-      max-height: 540px;
+      max-height: 100vh; /* fitComposerText() keeps it on screen */
       opacity: 1;
       margin-top: 8px !important;
       margin-bottom: 4px !important;
@@ -78,20 +78,6 @@
       box-shadow: 0 14px 36px -8px color-mix(in srgb, var(--ql-accent) 22%, rgba(0, 0, 0, 0.22));
     }
 
-    /* Settings time drum popover (fixed-position so it never clips) */
-    #settings-time-drum-pop {
-      position: fixed;
-      z-index: 60;
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(8px) scale(0.92);
-      transition: transform 0.26s var(--spring), opacity 0.16s ease;
-    }
-    #settings-time-drum-pop.is-open {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateY(0) scale(1);
-    }
     #goto-year-drum-pop {
       opacity: 0;
       pointer-events: none;
@@ -122,9 +108,14 @@
     #notes-fs-kbd-spacer.is-shown {
       height: 210px;
     }
-    .feed-scroll.is-editing-pad,
-    #todo-scroll-container.is-editing-pad {
-      padding-bottom: 260px;
+    /* The entry editor: same place and margins as the + New composer above. */
+    #app-rowedit-slot { margin-top: 8px !important; margin-bottom: 4px !important; }
+    #app-rowedit-slot:empty { display: none; }
+    /* The entry being edited in the box above the list */
+    .todo-row.is-being-edited {
+      background: var(--ql-accent-soft);
+      border-radius: var(--ql-pill-radius);
+      box-shadow: inset 3px 0 0 var(--ql-accent);
     }
     .overdue-row {
       background: var(--ql-overdue-soft);
@@ -177,6 +168,11 @@
       border-radius: 2px;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
+    }
+    /* Tapped: kept as plain text. Tap again to turn it back on. */
+    .ql-parsed-tok.is-off {
+      background: none;
+      border-bottom: 2px dotted color-mix(in srgb, var(--muted-foreground) 60%, transparent);
     }
     .ql-parsed-tok.is-stripped {
       background-color: color-mix(in srgb, var(--ql-accent) 8%, transparent);

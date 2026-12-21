@@ -132,17 +132,16 @@ public class WidgetActionActivity extends Activity {
                 }
             }
 
-            // Clean up any duplicate/leading/trailing dividers
+            // Clean up any empty (duplicate or trailing) dividers
             JSONArray cleaned = new JSONArray();
             for (int i = 0; i < updated.length(); i++) {
                 JSONObject obj = updated.optJSONObject(i);
                 if (obj == null) continue;
                 boolean isDiv = obj.optBoolean("isDivider", false) || "divider".equals(obj.optString("type", ""));
                 if (isDiv) {
-                    if (cleaned.length() == 0) continue;
-                    JSONObject prev = cleaned.optJSONObject(cleaned.length() - 1);
-                    if (prev != null && (prev.optBoolean("isDivider", false) || "divider".equals(prev.optString("type", "")))) {
-                        continue;
+                    // Two in a row: the first has nothing under it. Keep the later one.
+                    if (cleaned.length() > 0 && AldenWidgetProvider.isDivider(cleaned.optJSONObject(cleaned.length() - 1))) {
+                        cleaned.remove(cleaned.length() - 1);
                     }
                 }
                 cleaned.put(obj);

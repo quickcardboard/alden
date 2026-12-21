@@ -404,7 +404,25 @@
     .ql-search-clear.hidden { display: none; }
     .ql-search-clear:active { background: var(--ql-accent-soft); }
 
-    /* --- Bottom bar: Settings · raised + · Today --- */
+    /* Date suggestions under the search bar (searchDateKeys, 26-goto-date.js) */
+    .ql-search-dates { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; }
+    .ql-search-dates.hidden { display: none; }
+    /* Active filters get their own line, and no space at all when there are none. */
+    .ql-toolbar-pills { order: 9; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .ql-toolbar-pills:not(:has(> :not(.hidden))) { display: none; }
+
+    /* A row of equal buttons that never wrap their labels (backup) */
+    .ql-btn-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .ql-btn-row > .ql-btn { white-space: nowrap; justify-content: center; padding-left: 8px; padding-right: 8px; min-height: 2.35rem; font-size: min(0.75rem, 3.3vw); }
+    .ql-btn-row > .ql-btn::before { display: none; }
+
+    /* Times in Settings: the drum opens below the button (openSettingsTimeDrum) */
+    .ql-settings-drum { margin-top: 8px; padding: 0 12px; border-radius: var(--ql-pill-radius); background: var(--background); border: 1px solid var(--ql-accent-border); }
+    .ql-settings-drum.hidden { display: none; }
+    [id^="setting-hour-"].is-picking, #setting-morning-time-btn.is-picking { background: var(--ql-accent-soft); border-color: var(--ql-accent) !important; }
+    [id^="setting-hour-"], #setting-morning-time-btn { -webkit-touch-callout: none; touch-action: manipulation; }
+
+    /* --- Bottom bar: Settings · raised + · Speak --- */
     .ql-bottom-bar {
       position: relative;
       display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
@@ -413,18 +431,20 @@
     .ql-bottom-bar > :first-child { justify-self: start; }
     .ql-bottom-bar > :last-child { justify-self: end; }
     .ql-fab {
-      width: 60px; height: 60px; margin-top: -34px; border-radius: 999px;
+      width: 74px; height: 74px; margin-top: -42px; border-radius: 999px;
       display: inline-flex; align-items: center; justify-content: center;
       background: var(--ql-accent); color: var(--ql-accent-fg);
       border: 4px solid var(--background);
       box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--ql-accent) 70%, #000), 0 2px 6px rgba(0,0,0,.12);
       transition: transform .22s var(--spring), box-shadow .2s ease, opacity .2s ease;
     }
-    .ql-fab svg { width: 26px; height: 26px; transition: transform .28s var(--spring); }
+    .ql-fab svg { width: 32px; height: 32px; transition: transform .28s var(--spring); }
     .ql-fab:active { transform: scale(.92); }
     .ql-fab.is-active svg { transform: rotate(45deg); }   /* + becomes × while a composer is open */
-    .ql-fab.is-hidden, .ql-today-btn.is-hidden { opacity: 0; pointer-events: none; transform: scale(.6); }
+    .ql-fab.is-hidden, #app-mic-btn.is-hidden { opacity: 0; pointer-events: none; transform: scale(.6); }
     .ql-today-btn { transition: background-color .2s ease, color .2s ease, border-color .2s ease, opacity .2s ease, transform .22s var(--spring); }
+    #app-mic-btn { color: var(--ql-accent); }
+    #app-mic-btn.is-listening { background: var(--ql-accent); color: var(--ql-accent-fg); animation: ql-mic-pulse 1.2s ease-out infinite; }
     .ql-goto-btn { width: 2.5rem; height: 2.5rem; }
     .ql-goto-btn svg { width: 19px; height: 19px; }
 
@@ -463,6 +483,7 @@
 .ql-when-pill.is-future { background: var(--ql-future-bg); border-color: var(--ql-future-rail); }
 .ql-when-pill.is-future .ql-when-pill-ico { color: var(--ql-future-dot); }
 .ql-when-pill [id$="-date-dot"] { display: none !important; }
+    .ql-swipe-lane.is-archive { --lane: var(--ql-accent); justify-content: flex-end; flex-direction: row-reverse; }
     .ql-swipe-lane.is-undo { --lane: var(--ql-accent); }
 
 /* Micro motion (height morphs live in morphHeight(), 06-settings.js) */

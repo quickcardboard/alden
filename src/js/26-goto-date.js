@@ -83,13 +83,8 @@
         : new Date();
       state.gotoCalYear = base.getFullYear();
       state.gotoCalMonth = base.getMonth();
-      const nlInput = document.getElementById('goto-nl-input');
-      const nlPrev = document.getElementById('goto-nl-preview');
-      if (nlInput) nlInput.value = '';
-      if (nlPrev) nlPrev.textContent = '';
       renderGotoModal(state.gotoCalMonth);
       document.getElementById('goto-date-modal').classList.add('is-open');
-      setTimeout(() => { if (nlInput) nlInput.focus(); }, 180);
     }
 
     function closeGotoDateModal() {
@@ -361,52 +356,59 @@
       renderGotoModal(now.getMonth());
     }
 
-    function onGotoNLInput(val) {
-      const prev = document.getElementById('goto-nl-preview');
-      const trimmed = String(val || '').trim();
-      if (!trimmed) { if (prev) prev.textContent = ''; return; }
-
-      const my = parseMonthYearPhrase(trimmed);
+    // --- JUMP TO A DATE FROM THE SEARCH BAR ---
+    // When everything typed is a date ("last tuesday", "jan 15", "march 2028",
+    // "christmas"), chips under the search bar offer to go there; Enter takes
+    // the first. A date without a year or direction can mean the last one or the
+    // next one: both are offered, the past first in the timeline (looking
+    // something up), the next first in To-Do.
+    function searchDateKeys(query, preferPast = true) {
+      const q = String(query || '').trim();
+      if (q.length < 3 || q.startsWith('#')) return [];
+      const my = parseMonthYearPhrase(q);
       if (my) {
-        state.gotoCalYear = Math.max(2020, Math.min(2035, my.year));
-        state.gotoCalMonth = my.month;
-        renderGotoModal(my.month);
-        if (prev) prev.textContent = `→ ${MONTH_FULL[my.month]} ${my.year}`;
-        return;
+        const pad = n => String(n).padStart(2, '0');
+        return [`${my.year}-${pad(my.month + 1)}-01`];
       }
-
-      const parsed = parseEntry(trimmed, makeComposerState('auto'));
-      if (parsed.dateDetected) {
-        const dt = new Date(parsed.timestamp);
-        if (dt.getFullYear() !== state.gotoCalYear) {
-          state.gotoCalYear = Math.max(2020, Math.min(2035, dt.getFullYear()));
-          renderGotoModal(dt.getMonth());
-        } else {
-          const sec = document.getElementById(`goto-month-${state.gotoCalYear}-${dt.getMonth()}`);
-          const scroller = document.getElementById('goto-cal-scroll');
-          if (sec && scroller) scroller.scrollTo({ top: Math.max(0, sec.offsetTop - 8), behavior: 'smooth' });
-        }
-        if (prev) prev.textContent = `Press Enter → ${dt.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}`;
-      } else {
-        if (prev) prev.textContent = '';
-      }
+      const p = parseEntry(q, makeComposerState('todo'));
+      if (!p.dateDetected || p.hasTime || p.repeat !== 'none' || p.durationMinutes) return [];
+      let rest = q;
+      p.matchedRanges.slice().reverse().forEach(r => { rest = rest.slice(0, r.start) + rest.slice(r.end); });
+      if (rest.replace(/[\s,.]/g, '')) return []; // other words too: an ordinary search
+      const next = toLocalDateKey(p.timestamp);
+      const alt = parseSingleDatePhrase(q, new Date(), true);
+      const last = alt ? toLocalDateKey(alt) : next;
+      if (last === next) return [next];
+      return preferPast ? [last, next] : [next, last];
     }
 
-    function onGotoNLKeydown(e) {
+    function renderSearchDates(which) {
+      const host = document.getElementById(`${which}-search-dates`);
+      const inp = document.getElementById(`${which}-search`);
+      if (!host || !inp) return;
+      const keys = searchDateKeys(inp.value, which !== 'todo');
+      host.classList.toggle('hidden', !keys.length);
+      host.innerHTML = keys.map((key, i) => {
+        const [y, m, d] = key.split('-').map(Number);
+        const label = new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: y !== new Date().getFullYear() ? 'numeric' : undefined });
+        return `<button type="button" onclick="goToSearchDate('${which}', '${key}')" class="ql-btn ${i ? 'ql-btn-quiet' : 'ql-btn-soft'} ql-btn-sm">Go to ${escapeHTML(label)}</button>`;
+      }).join('');
+    }
+
+    function onSearchKeydown(e, which) {
       if (e.key !== 'Enter') return;
+      const inp = e.target;
+      const keys = searchDateKeys(inp.value, which !== 'todo');
       e.preventDefault();
-      const val = (e.target.value || '').trim();
-      if (!val) return;
-      const my = parseMonthYearPhrase(val);
-      if (my) {
-        state.gotoCalYear = Math.max(2020, Math.min(2035, my.year));
-        renderGotoModal(my.month);
-        return;
-      }
-      const parsed = parseEntry(val, makeComposerState('auto'));
-      if (parsed.dateDetected) {
-        pickGotoDate(toLocalDateKey(parsed.timestamp));
-      }
+      if (keys.length) goToSearchDate(which, keys[0]);
+      else if (typeof inp.blur === 'function') inp.blur(); // hide the keyboard, keep the results
+    }
+
+    function goToSearchDate(which, key) {
+      const inp = document.getElementById(`${which}-search`);
+      if (inp) { inp.value = ''; if (typeof inp.blur === 'function') inp.blur(); }
+      renderSearchDates(which);
+      pickGotoDate(key);
     }
 
     function renderDateDividerHTML(dayKey, label, isToday = false, isJumped = false, opts = {}) {
@@ -486,8 +488,7 @@
       document.getElementById('inline-input').value = '';
       document.getElementById('inline-photo-preview').classList.add('hidden');
       box.classList.add('is-open');
-      const newBtn = document.getElementById('app-new-btn');
-      if (newBtn) { newBtn.classList.add('is-active'); newBtn.setAttribute('aria-label', 'Close and save'); }
+      setNewButtonOpen(true);
       updateComposerLive('inline');
       setTimeout(() => document.getElementById('inline-input').focus(), 100);
     }
@@ -496,6 +497,7 @@
       const id = which === 'todo' ? 'todo-search' : 'timeline-search';
       const inp = document.getElementById(id);
       if (inp) inp.value = '';
+      renderSearchDates(which);
       if (which === 'todo') renderTodos();
       else renderRailFeed();
       if (inp && typeof inp.focus === 'function') inp.focus();

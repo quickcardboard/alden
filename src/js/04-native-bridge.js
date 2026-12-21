@@ -100,8 +100,10 @@
         const mapWidgetItem = e => {
           const isFut = !!e.isFuture;
           const isOverdue = !isFut && !e.archived && e.type === 'todo' && e.isDated !== false && toLocalDateKey(e.timestamp) < todayKey;
-          const timeTxt = (isFut || isOverdue)
-            ? formatShortMonthDay(e.timestamp)
+          // Upcoming rows sit under a dated separator, so they show their time.
+          const timeTxt = isFut
+            ? (e.hasTime === false ? '' : formatShortTime(e.timestamp))
+            : isOverdue ? formatShortMonthDay(e.timestamp)
             : (e.type === 'todo' && e.isDated === false ? '' : (e.hasTime === false && e.isDated !== false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp)));
           const color = e.type === 'todo' && e.archived ? pal.done : (e.type === 'notes' ? pal.notes : (e.type === 'todo' ? pal.todo : pal.log));
           return {
@@ -119,19 +121,32 @@
             color: color || accentHex
           };
         };
+        // Separators carry the day they start, like in the app's own lists.
         const merged = [];
-        futureTodos.forEach(e => merged.push(mapWidgetItem(e)));
-        const midItems = undated.concat(rolledMissed);
-        if (futureTodos.length && (midItems.length || recent.length)) {
-          merged.push({ isDivider: true, type: 'divider' });
-        }
-        midItems.forEach(e => merged.push(mapWidgetItem(e)));
-        if (midItems.length && recent.length) {
-          merged.push({ isDivider: true, type: 'divider' });
-        }
-        recent.forEach(e => merged.push(mapWidgetItem(e)));
+        const separator = label => merged.push({ isDivider: true, type: 'divider', label });
+        const dayLabel = iso => {
+          const key = toLocalDateKey(iso);
+          const name = formatDateKeyLabel(key);
+          return key > todayKey && name !== 'Tomorrow'
+            ? new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : name;
+        };
+        let lastDay = null;
+        futureTodos.forEach(e => {
+          const key = toLocalDateKey(e.timestamp);
+          if (key !== lastDay) { separator(key === todayKey ? 'Later today' : dayLabel(e.timestamp)); lastDay = key; }
+          merged.push(mapWidgetItem(e));
+        });
+        separator('Today');
+        merged[merged.length - 1].isToday = true; // the widget opens here, past the upcoming rows
+        undated.concat(rolledMissed).forEach(e => merged.push(mapWidgetItem(e)));
+        lastDay = todayKey;
+        recent.forEach(e => {
+          const key = toLocalDateKey(e.timestamp);
+          if (key !== lastDay) { separator(dayLabel(e.timestamp)); lastDay = key; }
+          merged.push(mapWidgetItem(e));
+        });
         plugin.syncWidgetData({
-          entries: JSON.stringify(merged.slice(0, 38)),
+          entries: JSON.stringify(merged.slice(0, 48)),
           futureCount: futureTodos.length,
           accent: String(accentHex),
           fontScale: String((db.settings && db.settings.fontScale) || 'md')
@@ -155,8 +170,7 @@
         if (typeof closePhotoMarkup === 'function') closePhotoMarkup();
         return;
       }
-      const openPop = ['settings-time-drum-pop']
-        .some(id => document.getElementById(id)?.classList.contains('is-open')) || isWhenSheetOpen();
+      const openPop = isSettingsDrumOpen() || isWhenSheetOpen();
       if (openPop) {
         if (typeof closeAllFloatingPopovers === 'function') closeAllFloatingPopovers();
         return;
@@ -196,8 +210,7 @@
         if (typeof closeGotoDateModal === 'function') closeGotoDateModal();
         return;
       }
-      const openPop = ['settings-time-drum-pop']
-        .some(id => document.getElementById(id)?.classList.contains('is-open')) || isWhenSheetOpen();
+      const openPop = isSettingsDrumOpen() || isWhenSheetOpen();
       if (openPop) {
         if (typeof closeAllFloatingPopovers === 'function') closeAllFloatingPopovers();
         return;

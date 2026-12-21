@@ -58,7 +58,7 @@
       if (text.length >= 220) sc.notes += 4; else if (text.length >= 130) sc.notes += 2;
       if (sentences >= 3) sc.notes += 2;
       if (/https?:\/\//i.test(text)) sc.notes += 2;
-      if (/^[^:\n]{2,40}:\s*\S/.test(text) && !/^(?:todo|task)\s*:/i.test(text)) sc.notes += 1; // "Title: body"
+      if (/^[^:\n]{2,40}:(?!\d)\s*\S/.test(text) && !ctx.dateDetected && !/^(?:todo|task)\s*:/i.test(text)) sc.notes += 1; // "Title: body"
       // A long text that opens with a verb is usually a note about doing things, not one task.
       if (text.length >= 160 && sc.todo && !TODO_LIST_RE.test(text)) sc.todo -= 2;
       return sc;
@@ -333,7 +333,49 @@
       return { days: [...new Set(tokens)].sort((a, b) => a - b), fullMatch: m[0] };
     }
 
+    // --- PARSED WORDS THE USER TURNED OFF ---
+    // Tapping an underlined word (tapParsedWord, 16-composer.js) adds it to
+    // composer.dismissedParse. Those words are hidden from the parser behind
+    // same-length runs of a private-use character, so every index still lines
+    // up, and are put back in the title afterwards.
+    const PARSE_MASK_BASE = 0xE000;
+    const PARSE_MASK_MAX = 200;
+
+    // Where each dismissed phrase occurs in text: [{ start, end, i }].
+    function dismissedRangesIn(text, dismissed) {
+      const out = [];
+      (dismissed || []).slice(0, PARSE_MASK_MAX).forEach((phrase, i) => {
+        const words = String(phrase).trim().split(/\s+/).map(escapeRegex).join('\\s+');
+        if (!words) return;
+        const re = new RegExp(`(?<![A-Za-z0-9])${words}(?![A-Za-z0-9])`, 'gi');
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const start = m.index, end = m.index + m[0].length;
+          if (!out.some(r => start < r.end && end > r.start)) out.push({ start, end, i });
+        }
+      });
+      return out.sort((a, b) => a.start - b.start);
+    }
+
     function parseEntry(rawText, composer) {
+      const dismissed = dismissedRangesIn(rawText, composer.dismissedParse);
+      if (!dismissed.length) return parseEntryText(rawText, composer);
+      let masked = rawText;
+      dismissed.forEach(r => {
+        masked = masked.slice(0, r.start) + String.fromCharCode(PARSE_MASK_BASE + r.i).repeat(r.end - r.start) + masked.slice(r.end);
+      });
+      const parsed = parseEntryText(masked, composer);
+      let k = 0;
+      parsed.cleanText = parsed.cleanText.replace(/([\uE000-\uE0FF])\1*/g, () => {
+        const r = dismissed[k++];
+        return r ? rawText.slice(r.start, r.end) : '';
+      });
+      parsed.cleanText = parsed.cleanText.charAt(0).toUpperCase() + parsed.cleanText.slice(1);
+      parsed.dismissedRanges = dismissed;
+      return parsed;
+    }
+
+    function parseEntryText(rawText, composer) {
       const text = rawText.trim();
       const normalized = normalizeTypos(text);
       let cleanText = normalized;
@@ -393,7 +435,15 @@
         hasTime = true;
       };
 
-      if (text) {
+      // Notes are kept exactly as written: no dates, times or repeats are read
+      // from them. Only a day picked by hand in the When sheet counts.
+      const isNote = composer.mode === 'notes';
+      if (isNote) {
+        cleanText = text;
+        repeat = 'none';
+      }
+
+      if (text && !isNote) {
         let lower = normalized.toLowerCase();
         const DAY_RE = '(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)';
         const MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
@@ -1306,6 +1356,8 @@
 
       let type = composer.mode;
       if (type === 'auto') type = classifyEntryType(text, { dateDetected, hasTime, isFuture });
+      // Auto decided this is a note: read it again as one (nothing is parsed).
+      if (type === 'notes' && !isNote) return parseEntryText(rawText, { ...composer, mode: 'notes' });
 
       if (dateDetected || hasTime || repeat !== 'none' || durationMinutes) {
         recordMatches(/^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i);
@@ -1321,6 +1373,9 @@
         if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
         else mergedRanges.push({ start: r.start, end: r.end });
       }
+      // Ranges were found in the trimmed text: shift them to rawText.
+      const lead = rawText.length - rawText.trimStart().length;
+      if (lead) mergedRanges.forEach(r => { r.start += lead; r.end += lead; });
 
       // Strictly enforce: Logs are ALWAYS current or past; ONLY To-Dos are future entries.
       if (isFuture && type === 'log') {

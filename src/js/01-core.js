@@ -10,10 +10,10 @@
     const DAY_RRULE = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 
     const THEMES = [
-      { id: 'sage',       name: 'Sage',       accent: '#4d7c6f', palette: { log: '#2c7a6b', notes: '#5b5fc7', todo: '#d47a2a', done: '#2e9e5b' } },
-      { id: 'cobalt',     name: 'Cobalt',     accent: '#3b6fd4', palette: { log: '#2e64c8', notes: '#9b4dca', todo: '#d97724', done: '#28966b' } },
-      { id: 'terracotta', name: 'Terracotta', accent: '#b85d43', palette: { log: '#b85d43', notes: '#3d7ab8', todo: '#c99728', done: '#2f9668' } },
-      { id: 'plum',       name: 'Plum',       accent: '#7a5388', palette: { log: '#7a5388', notes: '#2e86ab', todo: '#d97b29', done: '#349866' } }
+      { id: 'sage',       name: 'Sage',       accent: '#4d7c6f', palette: { log: '#2c7a6b', notes: '#5b5fc7', todo: '#d47a2a', done: '#4d7c6f' } },
+      { id: 'cobalt',     name: 'Cobalt',     accent: '#3b6fd4', palette: { log: '#2e64c8', notes: '#9b4dca', todo: '#d97724', done: '#3b6fd4' } },
+      { id: 'terracotta', name: 'Terracotta', accent: '#b85d43', palette: { log: '#b85d43', notes: '#3d7ab8', todo: '#c99728', done: '#b85d43' } },
+      { id: 'plum',       name: 'Plum',       accent: '#7a5388', palette: { log: '#7a5388', notes: '#2e86ab', todo: '#d97b29', done: '#7a5388' } }
     ];
 
     function nowISO(offsetHours = 0) {
@@ -272,7 +272,8 @@
         repeatExcludeDays: [],
         durationMinutes: null,
         photo: null,
-        dismissedAutoTags: []
+        dismissedAutoTags: [],
+        dismissedParse: []
       };
     }
 

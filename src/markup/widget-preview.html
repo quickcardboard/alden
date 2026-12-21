@@ -162,7 +162,7 @@
               <!-- Text Input -->
               <div class="ql-hl-wrap bg-[var(--background)]">
                 <div id="overlay-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
-                <textarea id="overlay-input" rows="3" onscroll="syncComposerScroll('overlay')" onkeydown="handleComposerKeydown(event, 'overlay')" oninput="updateComposerLive('overlay')" placeholder="Capture a log, note, or to-do..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+                <textarea id="overlay-input" rows="3" onscroll="syncComposerScroll('overlay')" onkeydown="handleComposerKeydown(event, 'overlay')" onclick="tapParsedWord(event, 'overlay')" oninput="updateComposerLive('overlay')" placeholder="Capture a log, note, or to-do..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
               </div>
               <div id="overlay-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 

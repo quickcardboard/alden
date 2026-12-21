@@ -42,6 +42,7 @@
       cs.repeatSet = !!(item.repeat && item.repeat !== 'none');
       cs.durationMinutes = item.durationMinutes || null;
       cs.photo = item.photo || null;
+      cs.dismissedParse = [...(item.dismissedParse || [])];
       state.composers.overlay = cs;
       state.overlayEditId = id;
       const inp = document.getElementById('overlay-input');
@@ -106,8 +107,7 @@
         document.getElementById('inline-input').value = '';
         document.getElementById('inline-photo-preview').classList.add('hidden');
         box.classList.add('is-open');
-        const newBtn = document.getElementById('app-new-btn');
-        if (newBtn) { newBtn.classList.add('is-active'); newBtn.setAttribute('aria-label', 'Close and save'); }
+        setNewButtonOpen(true);
         updateComposerLive('inline');
         rememberEditorStart('inline');
         setTimeout(() => document.getElementById('inline-input').focus(), 100);
@@ -117,8 +117,16 @@
     function closeInlineComposer() {
       stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
       document.getElementById('app-inline-composer').classList.remove('is-open');
-      const newBtn = document.getElementById('app-new-btn');
-      if (newBtn) { newBtn.classList.remove('is-active'); newBtn.setAttribute('aria-label', 'New entry'); }
+      setNewButtonOpen(false);
+    }
+
+    // The + turns into × while a composer or the entry editor is open: tapping
+    // it then saves and closes.
+    function setNewButtonOpen(open) {
+      const btn = document.getElementById('app-new-btn');
+      if (!btn) return;
+      btn.classList.toggle('is-active', open);
+      btn.setAttribute('aria-label', open ? 'Close and save' : 'New entry');
     }
 
     function setComposerMode(scope, mode) {
@@ -157,7 +165,10 @@
       const bd = document.getElementById(`${scope}-hl-backdrop`);
       if (!bd) return;
       const text = rawText || '';
-      const ranges = (parsed && Array.isArray(parsed.matchedRanges)) ? parsed.matchedRanges : [];
+      const ranges = [
+        ...((parsed && parsed.matchedRanges) || []),
+        ...((parsed && parsed.dismissedRanges) || []).map(r => ({ start: r.start, end: r.end, off: true }))
+      ].sort((a, b) => a.start - b.start);
       if (!text || !ranges.length) {
         bd.innerHTML = escapeHTML(text) + (text.endsWith('\n') ? ' ' : '');
         syncComposerScroll(scope);
@@ -172,13 +183,45 @@
         const st = Math.max(cursor, r.start);
         const en = Math.min(text.length, r.end);
         if (st > cursor) out += escapeHTML(text.slice(cursor, st));
-        out += `<mark class="${cls}">${escapeHTML(text.slice(st, en))}</mark>`;
+        out += `<mark class="${r.off ? 'ql-parsed-tok is-off' : cls}">${escapeHTML(text.slice(st, en))}</mark>`;
         cursor = en;
       }
       if (cursor < text.length) out += escapeHTML(text.slice(cursor));
       if (text.endsWith('\n')) out += ' ';
       bd.innerHTML = out;
       syncComposerScroll(scope);
+    }
+
+    // Tap an underlined word: it is no longer read as a date, time or repeat
+    // (it gets a dotted line); tap it again to turn it back on. The marks sit
+    // behind the textarea, so the tap is matched against their rectangles.
+    function tapParsedWord(ev, scope) {
+      const ta = document.getElementById(`${scope}-input`);
+      const bd = document.getElementById(`${scope}-hl-backdrop`);
+      const c = state.composers[scope];
+      if (!ta || !bd || !c || ta.selectionStart !== ta.selectionEnd) return; // selecting text, not tapping
+      const hit = Array.from(bd.querySelectorAll('.ql-parsed-tok')).find(m =>
+        Array.from(m.getClientRects()).some(r =>
+          ev.clientX >= r.left - 3 && ev.clientX <= r.right + 3 && ev.clientY >= r.top - 3 && ev.clientY <= r.bottom + 5));
+      if (!hit) return;
+      setParsedWord(scope, hit.textContent, hit.classList.contains('is-off'));
+    }
+
+    function setParsedWord(scope, phrase, on) {
+      const c = state.composers[scope];
+      const key = String(phrase || '').trim().toLowerCase();
+      if (!c || !key) return;
+      const list = (c.dismissedParse || []).filter(p => p !== key);
+      if (!on) list.push(key);
+      c.dismissedParse = list;
+      triggerHaptic('light');
+      updateComposerLive(scope);
+      if (isWhenSheetOpen()) renderWhenSheet();
+      if (!on && !db.settings.parsedTapHintSeen) {
+        db.settings.parsedTapHintSeen = true;
+        saveDB();
+        showToast('Kept as plain text. Tap it again to use it as a date.');
+      }
     }
 
     function updateComposerLive(scope) {
@@ -188,6 +231,7 @@
       const text = inp.value;
       const parsed = parseEntry(text, c);
       renderComposerHighlights(scope, text, parsed);
+      fitComposerText(scope);
 
       const autoBar = document.getElementById(`${scope}-autotag-bar`);
       if (autoBar) {
@@ -378,6 +422,7 @@
           item.durationMinutes = parsed.durationMinutes || null;
           item.reminderTimes = parsed.reminderTimes;
           item.photo = c.photo;
+          item.dismissedParse = [...(c.dismissedParse || [])];
         }
         state.overlayEditId = null;
         saveDB();
@@ -408,7 +453,8 @@
         durationMinutes: parsed.durationMinutes || null,
         reminderTimes: parsed.reminderTimes,
         archived: false,
-        photo: c.photo
+        photo: c.photo,
+        dismissedParse: [...(c.dismissedParse || [])]
       };
 
       state.lastAddedId = entry.id;

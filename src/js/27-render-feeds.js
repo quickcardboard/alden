@@ -69,7 +69,7 @@
           const lbl = formatDateKeyLabel(dateFilter);
           el.innerHTML = renderDateDividerHTML(dateFilter, lbl, dateFilter === todayKey, true);
         } else {
-          el.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]">Your timeline is clear — tap + New to capture.</div>`;
+          el.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]">${q ? `Nothing matches “${escapeHTML(q)}”.` : 'Your timeline is clear — tap + to capture.'}</div>`;
         }
         return;
       }
@@ -385,9 +385,17 @@
         }
       }
 
-      const futureTodos = db.entries
+      const allFuture = db.entries
         .filter(e => e.type === 'todo' && e.isFuture && !e.archived && filterByDate(e) && filterByQ(e))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      // The nearest ones only, as many as the timeline shows (same setting); a
+      // search, a date filter or "Show all" lifts the limit.
+      const futLimit = Math.max(0, Math.min(20, db.settings.timelineFutureCount ?? 10));
+      const limitFuture = !q && !dateFilter && !state.todoShowAllFuture;
+      const futureTodos = !limitFuture ? allFuture : allFuture.filter((e, i) =>
+        i >= allFuture.length - futLimit || toLocalDateKey(e.timestamp) === state.jumpedDateKey);
+      const moreFuture = !q && !dateFilter && allFuture.length > futLimit
+        ? `<button type="button" onclick="toggleTodoFuture()" class="tap-feel ql-more-future">${state.todoShowAllFuture ? 'Show fewer' : `Show all ${allFuture.length} upcoming`}</button>` : '';
       const allActive = db.entries
         .filter(e => e.type === 'todo' && !e.isFuture && !e.archived && filterByDate(e) && filterByQ(e));
       const rollOverdue = db.settings.autoRollMissedTodos !== false && !dateFilter;
@@ -402,10 +410,14 @@
       const datedTodos = allActive
         .filter(e => !overdueIds.has(e.id) && !undatedIds.has(e.id))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-      const archived = db.entries.filter(e => e.type === 'todo' && e.archived && !e.hiddenFromTodoArchive && filterByDate(e, true) && filterByQ(e));
+      const finished = db.entries
+        .filter(e => e.type === 'todo' && e.archived && filterByDate(e, true) && filterByQ(e))
+        .sort((a, b) => new Date(b.completedAt || b.timestamp) - new Date(a.completedAt || a.timestamp));
+      const done = finished.filter(e => !e.hiddenFromTodoArchive);
+      const archived = finished.filter(e => e.hiddenFromTodoArchive);
 
       document.getElementById('tab-todo-count').textContent = allActive.length ? `${allActive.length}` : '';
-      document.getElementById('archive-count').textContent = archived.length;
+      document.getElementById('archive-count').textContent = done.length;
       const autoLogEl = document.getElementById('setting-autolog-todo');
       if (autoLogEl) autoLogEl.checked = !!db.settings.autoLogTodo;
 
@@ -439,9 +451,9 @@
           fHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
         }
         fHtml += `</div>`;
-        futEl.innerHTML = fHtml;
+        futEl.innerHTML = moreFuture + fHtml;
       } else {
-        futEl.innerHTML = '';
+        futEl.innerHTML = moreFuture;
       }
       futEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
@@ -492,21 +504,33 @@
       if (!allActive.length) {
         aHtml += dateFilter
           ? `<div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]"><div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div><button type="button" onclick="openInlineForDate('${jsArg(dateFilter)}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button></div>`
-          : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">No active to-dos — tap + New to add one.</div>`;
+          : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">${q ? 'No open to-dos match.' : 'No active to-dos — tap + to add one.'}</div>`;
       }
-      aHtml += `<div class="h-[80vh] pointer-events-none" aria-hidden="true"></div>`;
       actEl.innerHTML = aHtml;
       actEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
 
-      const doneSorted = archived.slice().sort((a, b) => new Date(b.completedAt || b.timestamp) - new Date(a.completedAt || a.timestamp));
-      document.getElementById('app-todo-archived').innerHTML = doneSorted.length ? doneSorted.slice(0, 60).map(t => `
-        <div data-done-id="${escapeHTML(t.id)}" class="ql-done-row flex items-center gap-2.5 py-1.5 px-1 text-xs">
-          <button type="button" onclick="uncompleteTodoAnimated('${jsArg(t.id)}')" title="Not done yet: put back on the list" aria-label="Mark as not done" class="tap-feel ql-done-tick">✓</button>
-          <span class="line-through truncate flex-1 min-w-0 opacity-75">${escapeHTML(t.text)}</span>
+      const doneRow = t => `
+        <div data-done-id="${escapeHTML(t.id)}" class="ql-done-row">
+          <button type="button" onclick="uncompleteTodoAnimated('${jsArg(t.id)}')" title="Not done yet: put back on the list" aria-label="Mark as not done" class="tap-feel ql-done-tick"><span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 8.4l2.8 2.8 5.6-6.2"/></svg></span></button>
+          <span class="ql-done-text">${escapeHTML(t.text)}</span>
           <span class="font-mono shrink-0 text-[10px] text-[var(--muted-foreground)]">${escapeHTML(formatShortMonthDay(t.completedAt || t.timestamp))}</span>
         </div>
-      `).join('') : `<div class="py-2 px-1 text-xs text-[var(--muted-foreground)]">Nothing completed yet.</div>`;
-      syncTodoDonePanel();
+      `;
+      const MAX_DONE_ROWS = 60;
+      const capped = list => list.slice(0, MAX_DONE_ROWS).map(doneRow).join('')
+        + (list.length > MAX_DONE_ROWS ? `<div class="px-1 py-1.5 text-[11px] text-[var(--muted-foreground)]">and ${list.length - MAX_DONE_ROWS} older · search to find them</div>` : '');
+      document.getElementById('todo-done-section').classList.toggle('hidden', !done.length);
+      const doneEl = document.getElementById('app-todo-archived');
+      doneEl.innerHTML = capped(done);
+      doneEl.querySelectorAll('[data-done-id]').forEach(row => attachSwipe(row, row.dataset.doneId, false, { done: true }));
+
+      // Archived: one quiet line, opened by a tap (or by a search that finds some).
+      const showArchive = !!state.todoShowArchive || !!q;
+      document.getElementById('todo-archive-section').classList.toggle('hidden', !archived.length);
+      const archToggle = document.getElementById('todo-archive-toggle');
+      archToggle.textContent = `Archived · ${archived.length} ${showArchive ? '▴' : '▾'}`;
+      archToggle.setAttribute('aria-expanded', String(showArchive));
+      document.getElementById('todo-archive-list').innerHTML = showArchive ? capped(archived) : '';
 
       if (!state.todoInitialScrollDone && futureTodos.length && state.appTab === 'todos') {
         state.todoInitialScrollDone = true;
@@ -545,7 +569,7 @@
       if (!e.target.closest('#goto-year-btn') && !e.target.closest('#goto-year-drum-pop')) {
         closeYearDrumPop();
       }
-      if (!e.target.closest('[id$="-date-btn"]') && !e.target.closest('#when-sheet') && !e.target.closest('#setting-morning-time-btn') && !e.target.closest('[id^="setting-hour-"]') && !e.target.closest('#settings-time-drum-pop')) {
+      if (!e.target.closest('[id$="-date-btn"]') && !e.target.closest('#when-sheet') && !e.target.closest('#setting-morning-time-btn, [id^="setting-hour-"], .ql-settings-drum')) {
         closeAllFloatingPopovers();
       }
     });
@@ -553,7 +577,7 @@
     // Tapping outside an open composer saves it (if there is anything to save)
     // and closes it; that tap does nothing else. Parts that belong to the
     // editing (the When sheet, menus, dialogs, toasts) don't count as outside.
-    const EDITOR_KEEP = '#when-sheet, [id$="-mode-menu"], [id$="-mode-pill"], #photo-lightbox, #photo-markup-modal, #notes-fullscreen-modal, #ql-toast-host, .ql-toast, #settings-time-drum-pop, [id$="-voice-pill"], #capture-overlay, #autotag-rules-modal, #goto-date-modal';
+    const EDITOR_KEEP = '#when-sheet, [id$="-mode-menu"], [id$="-mode-pill"], #photo-lightbox, #photo-markup-modal, #notes-fullscreen-modal, #ql-toast-host, .ql-toast, #app-mic-btn, [id$="-voice-pill"], #capture-overlay, #autotag-rules-modal, #goto-date-modal';
     document.addEventListener('click', (e) => {
       const t = e.target;
       if (!t || !t.closest || !e.isTrusted) return;

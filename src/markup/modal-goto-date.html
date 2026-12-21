@@ -8,27 +8,15 @@
           <span class="font-semibold text-base tracking-tight">Calendar</span>
         </div>
 
-        <!-- Semantic Entry Color Legend -->
-        <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-[var(--muted-foreground)]">
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-log);"></span>Log</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-notes);"></span>Notes</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-[2px] border-[1.5px] bg-[var(--card)]" style="border-color: var(--ql-col-todo);"></span>To-Do</span>
-          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-done);"></span>Done</span>
-        </div>
-
         <div class="flex items-center gap-2">
           <button type="button" onclick="jumpGotoToToday()" class="ql-btn ql-btn-soft ql-btn-sm">Today</button>
           <button type="button" onclick="closeGotoDateModal()" class="tap-feel w-7 h-7 ql-pill-radius flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] border border-[var(--card-border)]" aria-label="Close calendar">✕</button>
         </div>
       </div>
 
-      <!-- Natural-language jump + Year selector -->
-      <div class="flex flex-col sm:flex-row sm:items-center gap-2 max-w-5xl mx-auto">
-        <div class="flex-1 min-w-0 space-y-0.5">
-          <input id="goto-nl-input" type="text" oninput="onGotoNLInput(this.value)" onkeydown="onGotoNLKeydown(event)" placeholder="Jump by date: 'last Tuesday', 'Jan 15 2028', 'March 2028', 'christmas'..." class="w-full ql-pill-radius bg-[var(--background)] px-3 py-1.5 text-xs focus:outline-none theme-smooth" style="border: 1px solid var(--ql-accent-border);" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--ql-accent-border)'" />
-          <div id="goto-nl-preview" class="font-mono text-[11px] min-h-[14px] px-1" style="color: var(--ql-accent);"></div>
-        </div>
-        <div class="relative flex items-center justify-center gap-1.5 shrink-0 sm:self-start">
+      <!-- Year selector. (To jump by typing a date, use the search bar.) -->
+      <div class="flex flex-wrap items-center justify-between gap-2 max-w-5xl mx-auto">
+        <div class="relative flex items-center justify-center gap-1.5 shrink-0">
           <button type="button" onclick="shiftGotoYear(-1)" class="tap-feel w-7 h-7 ql-pill-radius flex items-center justify-center font-bold" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">‹</button>
           <button type="button" id="goto-year-btn" onpointerdown="onYearPillDown(event)" title="Tap for year drum · Hold & slide to glide years" class="tap-feel ql-pill-radius px-3.5 py-1 font-mono font-bold text-xs select-none touch-none cursor-ns-resize inline-flex items-center gap-1" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1.5px solid var(--ql-accent-border);">
             <span id="goto-year-label">2026</span>
@@ -45,6 +33,13 @@
               </div>
             </div>
           </div>
+        </div>
+        <!-- Semantic Entry Color Legend -->
+        <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-[var(--muted-foreground)]">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-log);"></span>Log</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-notes);"></span>Notes</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-[2px] border-[1.5px] bg-[var(--card)]" style="border-color: var(--ql-col-todo);"></span>To-Do</span>
+          <span class="inline-flex items-center gap-1"><span style="color: var(--ql-col-done);">✓</span>Done</span>
         </div>
       </div>
 

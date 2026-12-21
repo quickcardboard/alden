@@ -33,7 +33,7 @@
         <ImageView
             android:id="@+id/widget_rail_top"
             android:layout_width="2dp"
-            android:layout_height="14dp"
+            android:layout_height="10dp"
             android:layout_gravity="top|center_horizontal"
             android:importantForAccessibility="no"
             android:scaleType="fitXY"
@@ -43,22 +43,23 @@
         <ImageView
             android:id="@+id/widget_rail_bottom"
             android:layout_width="2dp"
-            android:layout_height="14dp"
+            android:layout_height="10dp"
             android:layout_gravity="bottom|center_horizontal"
             android:importantForAccessibility="no"
             android:scaleType="fitXY"
             android:src="@drawable/alden_widget_rail_line"
             android:visibility="invisible" />
 
-        <TextView
+        <ImageView
             android:id="@+id/widget_item_glyph"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:gravity="center"
+            android:layout_gravity="top"
             android:minHeight="38dp"
-            android:text="●"
-            android:textColor="@color/widget_accent"
-            android:textSize="16sp" />
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_dot" />
     </FrameLayout>
 
     <TextView

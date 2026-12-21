@@ -11,7 +11,7 @@
       --ql-col-log: #4d7c6f;
       --ql-col-notes: #6e72a8;
       --ql-col-todo: #c6834c;
-      --ql-col-done: #3d9970;
+      --ql-col-done: #4d7c6f;
       --ql-col-log-soft: color-mix(in srgb, var(--ql-col-log) 14%, transparent);
       --ql-col-notes-soft: color-mix(in srgb, var(--ql-col-notes) 14%, transparent);
       --ql-col-todo-soft: color-mix(in srgb, var(--ql-col-todo) 14%, transparent);
