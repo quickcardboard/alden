@@ -164,19 +164,23 @@
           });
         });
 
-        for (const dayKey of pastDayKeys) {
-          const dayEntries = pastByDay.get(dayKey) || [];
-          html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length });
-          dayEntries.forEach((e, i) => {
-            html += renderRailRow(e, i, dayEntries.length, {
-              isFuture: false,
-              connectTop: i > 0,
-              connectBottom: i < dayEntries.length - 1
-            });
-          });
+        // Only the most recent past days are drawn; older ones are appended
+        // by loadMoreRailDays() as the user scrolls towards them.
+        const shownDays = railInitialDayCount(pastDayKeys, pastByDay, jumpedKey);
+        for (const dayKey of pastDayKeys.slice(0, shownDays)) {
+          html += renderRailDayHTML(dayKey, pastByDay.get(dayKey) || [], jumpedKey);
+        }
+        state.railShownDays = shownDays;
+        state.railMore = shownDays < pastDayKeys.length
+          ? { keys: pastDayKeys.slice(shownDays), byDay: pastByDay, jumpedKey }
+          : null;
+        if (state.railMore) {
+          // overflow-anchor: none stops the browser pinning the marker in view while
+          // days are inserted above it, which would trigger load after load.
+          html += `<div id="rail-load-more" class="py-4 text-center text-[11px] text-[var(--muted-foreground)]" style="overflow-anchor: none;">Loading earlier days…</div>`;
         }
 
-        html += `<div class="h-[90vh] pointer-events-none" aria-hidden="true"></div>`;
+        html += `<div class="h-[90vh] pointer-events-none" aria-hidden="true" style="overflow-anchor: none;"></div>`;
       } else {
         const hasFutureJumped = jumpedKey && jumpedKey > todayKey;
         let jumpedFutureInserted = false;
@@ -282,6 +286,81 @@
       } else {
         requestAnimationFrame(onRailScroll);
       }
+    }
+
+    // --- Timeline window -------------------------------------------------
+    // How many past days to draw: at least the last 21 days and at least 60
+    // entries, every day the user already loaded, and the day Go to date
+    // jumped to (plus a week beyond it).
+    const RAIL_MIN_DAYS_BACK = 21;
+    const RAIL_MIN_ROWS = 60;
+    const RAIL_CHUNK_DAYS = 30;
+    function railInitialDayCount(keys, byDay, jumpedKey) {
+      const cutoff = toLocalDateKey(new Date(Date.now() - RAIL_MIN_DAYS_BACK * 864e5));
+      let n = 0;
+      let rows = 0;
+      while (n < keys.length && (keys[n] >= cutoff || rows < RAIL_MIN_ROWS)) {
+        rows += (byDay.get(keys[n]) || []).length;
+        n++;
+      }
+      n = Math.max(n, Math.min(keys.length, state.railShownDays || 0));
+      if (jumpedKey) {
+        const j = keys.indexOf(jumpedKey);
+        if (j >= 0) n = Math.max(n, Math.min(keys.length, j + 8));
+      }
+      return n;
+    }
+
+    function renderRailDayHTML(dayKey, dayEntries, jumpedKey) {
+      let html = renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length });
+      dayEntries.forEach((e, i) => {
+        html += renderRailRow(e, i, dayEntries.length, {
+          isFuture: false,
+          connectTop: i > 0,
+          connectBottom: i < dayEntries.length - 1
+        });
+      });
+      return html;
+    }
+
+    // Appends the next chunk of older days above the bottom marker.
+    function loadMoreRailDays() {
+      const more = state.railMore;
+      const marker = document.getElementById('rail-load-more');
+      if (!more || !marker) return false;
+      const chunk = more.keys.slice(0, RAIL_CHUNK_DAYS);
+      const tpl = document.createElement('template');
+      tpl.innerHTML = chunk.map(k => renderRailDayHTML(k, more.byDay.get(k) || [], more.jumpedKey)).join('');
+      const rows = Array.from(tpl.content.querySelectorAll('[data-swipe-id]'));
+      marker.before(tpl.content);
+      rows.forEach(row => attachSwipe(row, row.dataset.swipeId, row.dataset.swipeTodo === '1'));
+      more.keys = more.keys.slice(chunk.length);
+      state.railShownDays = (state.railShownDays || 0) + chunk.length;
+      if (!more.keys.length) {
+        state.railMore = null;
+        marker.remove();
+      }
+      return true;
+    }
+
+    // Called from onRailScroll(): load more when the marker is within ~1.5 screens.
+    function maybeLoadMoreRailDays(sc) {
+      const marker = document.getElementById('rail-load-more');
+      if (!marker || !state.railMore || !sc) return;
+      const reach = sc.getBoundingClientRect().bottom + sc.clientHeight * 1.5;
+      if (marker.getBoundingClientRect().top < reach) loadMoreRailDays();
+    }
+
+    // The "To-Do N" count on the tab, kept current while the list itself is hidden.
+    // Counts exactly what renderTodos() counts.
+    function updateTodoTabCount() {
+      const dateFilter = state.activeDateFilter;
+      const q = ((document.getElementById('todo-search') && document.getElementById('todo-search').value) || '').toLowerCase().trim();
+      const n = db.entries.filter(e => e.type === 'todo' && !e.isFuture && !e.archived
+        && (!dateFilter || toLocalDateKey(e.timestamp) === dateFilter)
+        && (!q || (e.text || '').toLowerCase().includes(q))).length;
+      const el = document.getElementById('tab-todo-count');
+      if (el) el.textContent = n ? `${n}` : '';
     }
 
     function renderTodos() {
@@ -439,12 +518,18 @@
       }
     }
 
+    // Redraws what is on screen. Hidden views are redrawn when they are
+    // opened: setAppTab() renders the To-Do list and Settings, and the
+    // simulated home-screen widget only exists in the desktop preview.
     function renderAll() {
-      renderWidgetSize();
-      renderWidgetTimeline();
+      if (!isNativeApp()) {
+        renderWidgetSize();
+        renderWidgetTimeline();
+      }
       renderRailFeed();
-      renderTodos();
-      renderExportStats();
+      if (state.appTab === 'todos') renderTodos();
+      else updateTodoTabCount();
+      if (state.appTab === 'export') renderExportStats();
       requestAnimationFrame(moveAppUnderline);
       setTimeout(() => { state.lastAddedId = null; }, 60);
     }

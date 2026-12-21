@@ -103,9 +103,7 @@
       state.jumpedDateKey = null;
       state.jumpedTopExtra = 0;
       state.jumpedBottomExtra = 0;
-      state.timelineTopDays = 14;
-      state.timelineBottomDays = 30;
-      state._suppressExtendUntil = Date.now() + 400;
+      state.railShownDays = 0;
       renderRailFeed();
       renderTodos();
       requestAnimationFrame(() => {
@@ -121,6 +119,7 @@
     function onRailScroll() {
       const sc = document.getElementById('rail-scroll-container');
       const todayPill = document.getElementById('scroll-today-pill');
+      if (sc) maybeLoadMoreRailDays(sc);
       if (!sc || !todayPill) return;
       if (state.activeDateFilter) {
         todayPill.classList.remove('hidden');

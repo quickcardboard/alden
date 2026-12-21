@@ -166,6 +166,20 @@ and otherwise just closes. Only the Cancel button discards.
 
 ### Rendering
 
+`renderAll()` redraws only what is visible: the timeline always; the To-Do
+list and Settings only on their tab (`setAppTab()` redraws them on opening,
+and `updateTodoTabCount()` keeps the tab badge current); the simulated widget
+only in the desktop preview.
+
+The timeline is **windowed** (`27-render-feeds.js`): it draws the future
+zone, today, and at least the last 21 days / 60 entries. A
+`#rail-load-more` marker at the bottom makes `onRailScroll()` append the next
+30 days (`loadMoreRailDays()`), without redrawing what is above. Go to date
+always includes the target day. Search and tag filters draw all matches.
+With ~2,000 entries a full redraw went from ~550 ms to ~60 ms (4x CPU
+slowdown). Anything that looks up a row in the page must cope with that row
+not being drawn.
+
 All UI is built as HTML strings and assigned with `innerHTML`. Any value that
 did not come from a constant **must** go through `escapeHTML()` (text) or
 `jsArg()` (a value placed inside an inline `onclick="fn('...')"`). Entry text,

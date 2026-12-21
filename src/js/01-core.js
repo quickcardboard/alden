@@ -298,6 +298,8 @@
       jumpedDateKey: null,
       timelineTopDays: 14,
       timelineBottomDays: 30,
+      railShownDays: 0,
+      railMore: null,
       jumpedTopExtra: 0,
       jumpedBottomExtra: 0,
       _extendingTimeline: false,

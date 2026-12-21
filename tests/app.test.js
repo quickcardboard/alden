@@ -988,7 +988,7 @@ test('v15: clearArchivedTodos only hides visually from To-Do archive (never dele
   const archTodosBefore = run("db.entries.filter(e => e.type === 'todo' && e.archived).length");
   assert.ok(archTodosBefore > 0, 'need archived todos in demo');
 
-  run('clearArchivedTodos();');
+  run("setAppTab('todos'); clearArchivedTodos();");  // the archive is cleared from the To-Do tab
   assert.strictEqual(run('db.entries.length'), totalBefore, 'clearArchivedTodos must NOT delete entries from db.entries');
   assert.strictEqual(run("db.entries.filter(e => e.type === 'log').length"), logsBefore, 'clearArchivedTodos must NOT touch log entries');
   assert.strictEqual(String(getEl('archive-count').textContent), '0', 'visible archive count must be 0 after clearing');

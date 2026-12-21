@@ -441,7 +441,7 @@
       state.jumpedBottomExtra = 0;
       state.initialScrollDone = true;
       state.todoInitialScrollDone = true;
-      state._suppressExtendUntil = Date.now() + 400;
+      state.railShownDays = 0;
       closeGotoDateModal();
       if (state.appTab === 'export') setAppTab('timeline');
       renderRailFeed();
