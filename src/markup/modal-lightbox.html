@@ -1,0 +1,11 @@
+  <!-- PHOTO LIGHTBOX MODAL (For 1-Line Log Photos) -->
+  <div id="photo-lightbox" onclick="closePhotoLightbox()" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background: color-mix(in srgb, var(--background) 78%, transparent); backdrop-filter: blur(8px);">
+    <div onclick="event.stopPropagation()" class="ql-popover ql-card-radius p-3 max-w-sm w-full space-y-2 view-enter">
+      <div class="flex items-center justify-between text-xs">
+        <span id="lightbox-caption" class="font-medium truncate">Photo</span>
+        <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('entry', state.lightboxEntryId)" class="px-2 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Markup</button><button onclick="closePhotoLightbox()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1">✕</button></div>
+      </div>
+      <img id="lightbox-img" src="" alt="Preview" class="w-full max-h-64 object-contain ql-pill-radius" style="border: 1px solid var(--ql-accent-border);" />
+    </div>
+  </div>
+

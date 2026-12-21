@@ -1,0 +1,28 @@
+  <!-- FLOATING TIME PICKER (Drum expands while holding a preset anchor: click, slide, release) -->
+  <div id="floating-time-pop" class="ql-popover w-[248px] p-3 ql-card-radius space-y-2 text-xs theme-smooth">
+    <div class="flex items-center justify-between pb-1.5" style="border-bottom: 1px solid var(--ql-accent-border);">
+      <div class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-accent);"></span>
+        <span id="time-pop-date-label" class="font-semibold">Today · Time</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="openCalClickMode()" class="font-medium hover:underline" style="color: var(--ql-accent);">Calendar</button>
+        <button type="button" onclick="resetActiveDate()" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Reset</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-1 font-mono" id="time-quick-jumps"></div>
+
+    <div id="time-drum-wrap">
+      <div class="drum-shell">
+        <div class="drum-highlight"></div>
+        <div id="time-drum-scroll" class="drum-viewport"></div>
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between pt-0.5 text-[11px]">
+      <button type="button" onclick="clearActiveTimeOnly()" class="tap-feel px-2 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--foreground); border: 1px solid var(--ql-accent-border);">Date only</button>
+      <span class="text-[var(--muted-foreground)] opacity-75">Hold preset · slide · release</span>
+    </div>
+  </div>
+

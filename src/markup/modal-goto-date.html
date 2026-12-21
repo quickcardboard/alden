@@ -1,0 +1,62 @@
+  <!-- FULL-SCREEN SCROLLABLE CALENDAR (Go to Date + Daily Entry Summaries) -->
+  <div id="goto-date-modal" class="fixed inset-0 z-50 flex flex-col bg-[var(--background)] text-[var(--foreground)] text-xs theme-smooth">
+    <!-- Sticky Top Header -->
+    <div class="shrink-0 px-3 sm:px-5 pt-3 pb-2.5 space-y-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
+      <div class="flex flex-wrap items-center justify-between gap-2 max-w-5xl mx-auto">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-accent);"></span>
+          <span class="font-semibold text-base tracking-tight">Calendar</span>
+        </div>
+
+        <!-- Semantic Entry Color Legend -->
+        <div class="flex flex-wrap items-center gap-2.5 text-[11px] font-medium text-[var(--muted-foreground)]">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-log);"></span>Log</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-notes);"></span>Notes</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-[2px] border-[1.5px] bg-[var(--card)]" style="border-color: var(--ql-col-todo);"></span>To-Do</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full" style="background: var(--ql-col-done);"></span>Done</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="jumpGotoToToday()" class="tap-feel px-2.5 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Today</button>
+          <button type="button" onclick="closeGotoDateModal()" class="tap-feel w-7 h-7 ql-pill-radius flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] border border-[var(--card-border)]" aria-label="Close calendar">✕</button>
+        </div>
+      </div>
+
+      <!-- Natural-language jump + Year selector -->
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2 max-w-5xl mx-auto">
+        <div class="flex-1 min-w-0 space-y-0.5">
+          <input id="goto-nl-input" type="text" oninput="onGotoNLInput(this.value)" onkeydown="onGotoNLKeydown(event)" placeholder="Jump by date: 'last Tuesday', 'Jan 15 2028', 'March 2028', 'christmas'..." class="w-full ql-pill-radius bg-[var(--background)] px-3 py-1.5 text-xs focus:outline-none theme-smooth" style="border: 1px solid var(--ql-accent-border);" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--ql-accent-border)'" />
+          <div id="goto-nl-preview" class="font-mono text-[11px] min-h-[14px] px-1" style="color: var(--ql-accent);"></div>
+        </div>
+        <div class="relative flex items-center justify-center gap-1.5 shrink-0 sm:self-start">
+          <button type="button" onclick="shiftGotoYear(-1)" class="tap-feel w-7 h-7 ql-pill-radius flex items-center justify-center font-bold" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">‹</button>
+          <button type="button" id="goto-year-btn" onpointerdown="onYearPillDown(event)" title="Tap for year drum · Hold & slide to glide years" class="tap-feel ql-pill-radius px-3.5 py-1 font-mono font-bold text-xs select-none touch-none cursor-ns-resize inline-flex items-center gap-1" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1.5px solid var(--ql-accent-border);">
+            <span id="goto-year-label">2026</span>
+            <span class="opacity-75 text-[10px]">▾</span>
+          </button>
+          <button type="button" onclick="shiftGotoYear(1)" class="tap-feel w-7 h-7 ql-pill-radius flex items-center justify-center font-bold" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">›</button>
+
+          <!-- Floating Year Drum Picker -->
+          <div id="goto-year-drum-pop" class="ql-popover absolute top-full mt-1.5 left-1/2 -translate-x-1/2 w-[112px] p-2 ql-card-radius z-50 theme-smooth">
+            <div class="drum-shell-sm">
+              <div class="drum-highlight"></div>
+              <div id="year-drum-viewport" class="drum-viewport">
+                <div id="year-drum-track" class="drum-track"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pinned Weekday Header -->
+      <div id="goto-cal-weekdays" class="grid grid-cols-7 gap-1 sm:gap-1.5 text-center text-[11px] font-semibold tracking-wide max-w-5xl mx-auto pt-0.5" style="color: var(--ql-accent);">
+        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+      </div>
+    </div>
+
+    <!-- Vertically Scrollable 12-Month Calendar Container -->
+    <div id="goto-cal-scroll" class="flex-1 overflow-y-auto px-3 sm:px-5 py-4">
+      <div id="goto-cal-months" class="max-w-5xl mx-auto space-y-6 pb-8"></div>
+    </div>
+  </div>
+

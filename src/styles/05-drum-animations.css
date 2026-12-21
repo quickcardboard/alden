@@ -1,0 +1,101 @@
+    /* Vertical Drum Time Picker (Expands only while holding a preset anchor) */
+    #time-drum-wrap {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      margin-top: 0;
+      transition: max-height 0.24s var(--spring), opacity 0.18s ease, margin-top 0.2s ease;
+    }
+    #time-drum-wrap.is-expanded {
+      max-height: 164px;
+      opacity: 1;
+      margin-top: 6px;
+    }
+    .drum-shell {
+      position: relative;
+      height: 156px;
+    }
+    .drum-shell-sm {
+      position: relative;
+      height: 120px;
+    }
+    .drum-highlight {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 60px;
+      height: 36px;
+      border-radius: var(--ql-pill-radius);
+      background: var(--ql-accent-soft);
+      border: 1.5px solid var(--ql-accent-border);
+      pointer-events: none;
+      z-index: 1;
+    }
+    .drum-shell-sm .drum-highlight {
+      top: 42px;
+    }
+    .drum-viewport {
+      position: relative;
+      z-index: 2;
+      height: 156px;
+      overflow: hidden;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.42) 14%, #000 32%, #000 68%, rgba(0,0,0,0.42) 86%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.42) 14%, #000 32%, #000 68%, rgba(0,0,0,0.42) 86%, transparent 100%);
+      cursor: ns-resize;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .drum-shell-sm .drum-viewport {
+      height: 120px;
+    }
+    .drum-track {
+      will-change: transform;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .drum-track.is-instant {
+      transition: none;
+    }
+    .drum-item {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      color: var(--muted-foreground);
+      opacity: 0.24;
+      transform: scale(0.82);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), color 0.16s ease, opacity 0.16s ease, font-weight 0.16s ease;
+      cursor: pointer;
+    }
+    .drum-item.is-near {
+      opacity: 0.62;
+      transform: scale(0.93);
+    }
+    .drum-item:hover { opacity: 0.9; color: var(--foreground); }
+    .drum-item.is-active {
+      color: var(--ql-accent);
+      opacity: 1;
+      font-weight: 700;
+      transform: scale(1.06);
+    }
+
+    /* App opening & directional section switch microanimations */
+    @keyframes app-open-in {
+      0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .app-opening { animation: app-open-in 0.34s var(--spring); }
+
+    @keyframes tab-slide-right {
+      0% { opacity: 0; transform: translateX(14px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    @keyframes tab-slide-left {
+      0% { opacity: 0; transform: translateX(-14px); }
+      100% { opacity: 1; transform: translateX(0); }
+    }
+    .tab-enter-right { animation: tab-slide-right 0.24s var(--ease-out); }
+    .tab-enter-left { animation: tab-slide-left 0.24s var(--ease-out); }
+

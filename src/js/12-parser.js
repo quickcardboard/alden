@@ -1,0 +1,1221 @@
+    // --- UPGRADED CATEGORIZER + TYPO-TOLERANT NATURAL-LANGUAGE PARSER ---
+    const STT_OPENER_RE = /^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)+/i;
+    const FUTURE_INTENT_RE = /\b(?:will|going\s+to|gonna|plan(?:ning)?\s+to|need\s+to|have\s+to|gotta|remind\s+me|remember\s+to|don'?t\s+forget|tomorrow|next\s+(?:week|month|year|weekend|sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat))\b/i;
+
+    const PAST_TENSE_VERBS = /^(?:(?:i|we|they|he|she|i've|we've|i'd|we'd)\s+)?(?:(?:just|already|finally|earlier|accidentally|really)\s+)?(walked|fed|watered|washed|cleaned|tidied|vacuumed|mopped|swept|mowed|trimmed|cooked|baked|packed|unpacked|picked\s+up|dropped\s+off|returned|renewed|canceled|cancelled|confirmed|replied|responded|prepped|prepared|planned|organized|sorted|filed|backed\s+up|updated|upgraded|installed|set\s+up|charged|refilled|restocked|grabbed|got|brought|took|put\s+away|moved|hung|folded|ironed|painted|signed|printed|scanned|mailed|shipped|delivered|donated|recycled|replaced|swapped|registered|applied|submitted|uploaded|downloaded|exported|synced|archived|deleted|cleared|reset|checked|verified|tested|debugged|deployed|released|merged|studied|practiced|read|watched|listened|stretched|meditated|booked|reserved|scheduled|rescheduled|invited|asked|told|reminded|pinged|dm'?d|texted|emailed|called|visited|met|paid|transferred|deposited|withdrew|budgeted|invoiced|ordered|bought|shopped|sold|repaired|fixed|wrapped|locked|unlocked|turned\s+off|turned\s+on|unplugged|plugged\s+in|started|stopped|finished|completed|drafted|edited|proofread|designed|built|made|created|wrote|sent|reviewed|researched|found|compared|decided|chose|exercised|worked\s+out|worked|stayed|missed|forgot|lost|biked|hiked|skied|climbed|attended|helped|received|caught|left|arrived|picked|ran|jogged|swam|went|did|had|saw|ate|drank|drove|flew|slept|woke(?:\s+up)?|captured|logged|spent|saved|felt|noticed|learned|discussed|talked|spoke|was|were|been)\b/i;
+
+    function detectPastTense(raw) {
+      const cleaned = String(raw || '').trim().replace(STT_OPENER_RE, '');
+      if (!cleaned) return false;
+      if (FUTURE_INTENT_RE.test(cleaned)) return false;
+      return PAST_TENSE_VERBS.test(cleaned);
+    }
+
+    const ACTION_VERBS = /^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to|need\s+to|have\s+to|gotta|todo:?|task:?|\[\]|-\s*\[\s*\]|walk|feed|water|wash|clean|tidy|vacuum|mop|sweep|mow|trim|cook|bake|defrost|pack|unpack|pick\s+up|drop\s+off|return|renew|cancel|confirm|follow\s+up|reply|respond|prep|prepare|plan|organize|sort|file|back\s*up|update|upgrade|install|set\s*up|charge|refill|restock|grab|get|bring|take\s+out|take|put\s+away|move|hang|fold|iron|paint|sign|print|scan|mail|ship|deliver|donate|recycle|replace|swap|register|apply|submit|upload|download|export|sync|archive|delete|clear|reset|check|verify|test|debug|deploy|release|merge|study|practice|read|watch|listen|stretch|meditate|book|reserve|schedule|reschedule|invite|ask|tell|remind|ping|dm|text|email|call|visit|meet|pay|transfer|deposit|withdraw|budget|invoice|order|buy|shop|sell|repair|fix|wrap|lock|unlock|turn\s+off|turn\s+on|unplug|plug\s+in|start|stop|finish|complete|draft|edit|proofread|design|build|make|create|write|send|review|research|look\s+up|find|compare|decide|choose|exercise|work\s+out|run|jog|swim)\b/i;
+
+    const TYPO_REPLACEMENTS = [
+      [/\ba\.m\./gi, 'am'],
+      [/\bp\.m\./gi, 'pm'],
+      [/\b(tomorow|tommorow|tomorro|tmrw|tmr)\b/gi, 'tomorrow'],
+      [/\b(yestarday|yesterdy|yday)\b/gi, 'yesterday'],
+      [/\b(evry|evey|evryday)\b/gi, (m) => m.toLowerCase() === 'evryday' ? 'everyday' : 'every'],
+      [/\b(mothly|montly|mthly)\b/gi, 'monthly'],
+      [/\b(wekly|wkly)\b/gi, 'weekly'],
+      [/\b(dayly|daly)\b/gi, 'daily'],
+      [/\b(yrly|anually)\b/gi, (m) => m.toLowerCase() === 'anually' ? 'annually' : 'yearly'],
+      [/\b(wednsday|wensday|weds)\b/gi, 'wednesday'],
+      [/\b(thrusday|thrus|thurs|thur)\b/gi, 'thursday'],
+      [/\b(tuesdy|tues)\b/gi, 'tuesday'],
+      [/\b(janurary|janury)\b/gi, 'january'],
+      [/\b(febuary|februry)\b/gi, 'february'],
+      [/\b(septmber|septmbr)\b/gi, 'september'],
+      [/\b(novmber|novmbr)\b/gi, 'november'],
+      [/\b(decmber|decmbr)\b/gi, 'december'],
+      [/\b(chirstmas|chrismas|x-?mas)\b/gi, 'christmas'],
+      [/\b(thxgiving|thanksgivng)\b/gi, 'thanksgiving'],
+      [/\b(hallowen|haloween)\b/gi, 'halloween'],
+      [/\b(hrs|hr)\b/gi, (m) => m.toLowerCase() === 'hr' ? 'hour' : 'hours'],
+      [/\b(mins|min)\b/gi, (m) => m.toLowerCase() === 'min' ? 'minute' : 'minutes'],
+      [/\b(wks|wk)\b/gi, (m) => m.toLowerCase() === 'wk' ? 'week' : 'weeks'],
+      [/\b(mos|mo)\b/gi, (m) => m.toLowerCase() === 'mo' ? 'month' : 'months'],
+      [/\bthru\b/gi, 'through'],
+      [/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(hours?|minutes?|days?|weeks?|months?)\b/gi, (m, w, u) => {
+        const nums = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+        return `${nums[w.toLowerCase()]} ${u}`;
+      }]
+    ];
+
+    const SPOKEN_NUM_MAP = {
+      one: '1', two: '2', three: '3', four: '4', five: '5', six: '6',
+      seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12',
+      fifteen: '15', twenty: '20', thirty: '30', 'forty-five': '45', 'forty five': '45',
+      couple: '2', few: '3'
+    };
+    const SPOKEN_ORD_MAP = {
+      first: '1st', second: '2nd', third: '3rd', fourth: '4th', fifth: '5th',
+      sixth: '6th', seventh: '7th', eighth: '8th', ninth: '9th', tenth: '10th',
+      eleventh: '11th', twelfth: '12th', thirteenth: '13th', fourteenth: '14th',
+      fifteenth: '15th', sixteenth: '16th', seventeenth: '17th', eighteenth: '18th',
+      nineteenth: '19th', twentieth: '20th', 'twenty-first': '21st', 'twenty first': '21st',
+      'twenty-second': '22nd', 'twenty second': '22nd', 'twenty-third': '23rd', 'twenty third': '23rd',
+      'twenty-fourth': '24th', 'twenty fourth': '24th', 'twenty-fifth': '25th', 'twenty fifth': '25th',
+      'twenty-sixth': '26th', 'twenty sixth': '26th', 'twenty-seventh': '27th', 'twenty seventh': '27th',
+      'twenty-eighth': '28th', 'twenty eighth': '28th', 'twenty-ninth': '29th', 'twenty ninth': '29th',
+      thirtieth: '30th', 'thirty-first': '31st', 'thirty first': '31st'
+    };
+    const SPOKEN_NUM_RE = '(?:a\\s+couple(?:\\s+of)?|a\\s+few|forty[-\\s]five|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty)';
+    const SPOKEN_ORD_RE = '(?:thirty[-\\s]first|twenty[-\\s](?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)';
+    const NORM_MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
+
+    function normalizeTypos(str) {
+      let out = str;
+      for (const [re, rep] of TYPO_REPLACEMENTS) out = out.replace(re, rep);
+      // STT meridiem spacing ("p. m.", "a.m", "p.m.")
+      out = out.replace(/\b([ap])\.\s*m\.?(?=\s|$|[,.!?])/gi, (_, c) => c.toLowerCase() + 'm');
+      // Spoken range connectors ("till", "til", "through") -> "until"
+      out = out.replace(/\b(?:till|til|through)\b/gi, 'until');
+      // Spoken numbers strictly before time/date units or "o'clock"
+      out = out.replace(
+        new RegExp(`\\b(${SPOKEN_NUM_RE})\\s+(minutes?|mins?|hours?|hrs?|days?|weeks?|months?|times?|events?|o'?clock)\\b`, 'gi'),
+        (_, numTok, unit) => {
+          const k = numTok.toLowerCase().trim();
+          let n = SPOKEN_NUM_MAP[k];
+          if (!n && /couple/.test(k)) n = '2';
+          if (!n && /few/.test(k)) n = '3';
+          return `${n || numTok} ${unit}`;
+        }
+      );
+      // Spoken ordinals adjacent to month names or "on the <ord>" / "<ord> of every month"
+      out = out.replace(
+        new RegExp(`\\b(${NORM_MONTH_RE})\\s+(${SPOKEN_ORD_RE})\\b`, 'gi'),
+        (_, mo, ord) => `${mo} ${SPOKEN_ORD_MAP[ord.toLowerCase()] || ord}`
+      );
+      out = out.replace(
+        new RegExp(`\\b(on\\s+the\\s+)(${SPOKEN_ORD_RE})\\b`, 'gi'),
+        (_, pre, ord) => `${pre}${SPOKEN_ORD_MAP[ord.toLowerCase()] || ord}`
+      );
+      out = out.replace(
+        new RegExp(`\\b(${SPOKEN_ORD_RE})(\\s+of\\s+(?:every|each)\\s+month)\\b`, 'gi'),
+        (_, ord, post) => `${SPOKEN_ORD_MAP[ord.toLowerCase()] || ord}${post}`
+      );
+      return out;
+    }
+
+    function escapeRegex(s) {
+      return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function getNthWeekdayOfMonth(year, month, weekday, nth) {
+      if (nth === -1) {
+        const last = new Date(year, month + 1, 0, 9, 0, 0, 0);
+        const diff = (last.getDay() - weekday + 7) % 7;
+        last.setDate(last.getDate() - diff);
+        return last;
+      }
+      const first = new Date(year, month, 1, 9, 0, 0, 0);
+      const diff = (weekday - first.getDay() + 7) % 7;
+      first.setDate(1 + diff + (nth - 1) * 7);
+      return first;
+    }
+
+    function resolveHolidayDate(name, now, preferPast = false) {
+      const key = name.toLowerCase().trim();
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      if (key === 'thanksgiving') {
+        let d = getNthWeekdayOfMonth(now.getFullYear(), 10, 4, 4);
+        if (preferPast && d.getTime() > todayMid) d = getNthWeekdayOfMonth(now.getFullYear() - 1, 10, 4, 4);
+        else if (!preferPast && d.getTime() < now.getTime() - 86400000) d = getNthWeekdayOfMonth(now.getFullYear() + 1, 10, 4, 4);
+        return d;
+      }
+      const map = {
+        'new year': [0, 1], "new year's": [0, 1], 'new years': [0, 1],
+        'valentine': [1, 14], "valentine's": [1, 14], 'valentines': [1, 14],
+        'canada day': [6, 1], 'independence day': [6, 4],
+        'halloween': [9, 31], 'christmas eve': [11, 24],
+        'christmas': [11, 25], 'xmas': [11, 25], 'boxing day': [11, 26]
+      };
+      const entry = map[key];
+      if (!entry) return null;
+      const d = new Date(now.getFullYear(), entry[0], entry[1], 9, 0, 0, 0);
+      if (preferPast && d.getTime() > todayMid) d.setFullYear(d.getFullYear() - 1);
+      else if (!preferPast && d.getTime() < now.getTime() - 86400000) d.setFullYear(d.getFullYear() + 1);
+      return d;
+    }
+
+    function parseWeekdayToken(tok) {
+      const map = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+      return map[tok.toLowerCase().slice(0, 3)];
+    }
+
+    function parseMonthToken(tok) {
+      const map = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+      return map[tok.toLowerCase().slice(0, 3)];
+    }
+
+    function parseSingleDatePhrase(phrase, now, preferPast = false) {
+      const p = String(phrase || '').toLowerCase().trim().replace(/^(?:on|the)\s+/, '');
+      const MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
+      const DAY_RE = '(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)';
+      const HOL_RE = "(?:christmas\\s+eve|christmas|boxing\\s+day|new\\s+year'?s?|valentine'?s?|thanksgiving|halloween|canada\\s+day|independence\\s+day)";
+      const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+      if (p === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
+      if (p === 'tomorrow') return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0, 0, 0);
+      if (p === 'yesterday') return new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 9, 0, 0, 0);
+
+      const iso = p.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (iso) return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10), 9, 0, 0, 0);
+
+      const slash = p.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+      if (slash) {
+        const mm = parseInt(slash[1], 10), dd = parseInt(slash[2], 10);
+        if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+          let yy = slash[3] ? parseInt(slash[3], 10) : now.getFullYear();
+          if (yy < 100) yy += 2000;
+          const d = new Date(yy, mm - 1, dd, 9, 0, 0, 0);
+          if (!slash[3]) {
+            if (preferPast && d.getTime() > todayMid) d.setFullYear(d.getFullYear() - 1);
+            else if (!preferPast && d.getTime() < now.getTime() - 86400000) d.setFullYear(d.getFullYear() + 1);
+          }
+          return d;
+        }
+      }
+
+      const md = p.match(new RegExp(`^(${MONTH_RE})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?$`));
+      if (md) {
+        const explicitYear = md[3] ? parseInt(md[3], 10) : null;
+        const d = new Date(explicitYear !== null ? explicitYear : now.getFullYear(), parseMonthToken(md[1]), parseInt(md[2], 10), 9, 0, 0, 0);
+        if (explicitYear === null) {
+          if (preferPast && d.getTime() > todayMid) d.setFullYear(d.getFullYear() - 1);
+          else if (!preferPast && d.getTime() < now.getTime() - 86400000) d.setFullYear(d.getFullYear() + 1);
+        }
+        return d;
+      }
+
+      const dm = p.match(new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_RE})(?:,?\\s+(\\d{4}))?$`));
+      if (dm) {
+        const explicitYear = dm[3] ? parseInt(dm[3], 10) : null;
+        const d = new Date(explicitYear !== null ? explicitYear : now.getFullYear(), parseMonthToken(dm[2]), parseInt(dm[1], 10), 9, 0, 0, 0);
+        if (explicitYear === null) {
+          if (preferPast && d.getTime() > todayMid) d.setFullYear(d.getFullYear() - 1);
+          else if (!preferPast && d.getTime() < now.getTime() - 86400000) d.setFullYear(d.getFullYear() + 1);
+        }
+        return d;
+      }
+
+      const wd = p.match(new RegExp(`^(?:next\\s+|this\\s+)?(${DAY_RE})$`));
+      if (wd) {
+        const targetDay = parseWeekdayToken(wd[1]);
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
+        if (preferPast) {
+          const back = ((now.getDay() - targetDay + 7) % 7) || 7;
+          d.setDate(d.getDate() - back);
+        } else {
+          const diff = ((targetDay - now.getDay() + 7) % 7) || 7;
+          d.setDate(d.getDate() + diff);
+        }
+        return d;
+      }
+
+      const hol = p.match(new RegExp(`^(${HOL_RE})$`));
+      if (hol) return resolveHolidayDate(hol[1], now, preferPast);
+
+      return null;
+    }
+
+    function parseMonthYearPhrase(str) {
+      const p = String(str || '').toLowerCase().trim();
+      const MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
+      const m = p.match(new RegExp(`^(${MONTH_RE})(?:\\s+(\\d{4}))?$`));
+      if (!m) return null;
+      const month = parseMonthToken(m[1]);
+      if (month === undefined) return null;
+      const year = m[2] ? parseInt(m[2], 10) : new Date().getFullYear();
+      return { year, month };
+    }
+
+    function nextDateForMonthDays(monthDays, now) {
+      const candidates = [];
+      for (let mOff = 0; mOff <= 2; mOff++) {
+        const y = now.getFullYear(), m = now.getMonth() + mOff;
+        const lastDay = new Date(y, m + 1, 0).getDate();
+        for (const dayVal of monthDays) {
+          const dom = dayVal === -1 ? lastDay : Math.min(lastDay, dayVal);
+          const d = new Date(y, m, dom, 9, 0, 0, 0);
+          if (d.getTime() >= new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime()) {
+            candidates.push(d);
+          }
+        }
+      }
+      candidates.sort((a, b) => a - b);
+      const afterNow = candidates.find(d => d.getTime() > now.getTime());
+      return afterNow || candidates[0] || new Date(now.getFullYear(), now.getMonth() + 1, 1, 9, 0, 0, 0);
+    }
+
+    function parseShorthandSlashDays(str) {
+      const m = str.match(/\bevery\s+((?:m|t|w|th|f|s|su)(?:\s*\/\s*(?:m|t|w|th|f|s|su))+)\b/i);
+      if (!m) return null;
+      const map = { su: 0, s: 6, m: 1, t: 2, w: 3, th: 4, f: 5 };
+      const tokens = m[1].toLowerCase().split(/\s*\/\s*/).map(t => map[t]).filter(x => x !== undefined);
+      if (!tokens.length) return null;
+      return { days: [...new Set(tokens)].sort((a, b) => a - b), fullMatch: m[0] };
+    }
+
+    function parseEntry(rawText, composer) {
+      const text = rawText.trim();
+      const normalized = normalizeTypos(text);
+      let cleanText = normalized;
+      const now = new Date();
+      let targetDate = composer.manualDateISO ? new Date(composer.manualDateISO) : new Date(now);
+      let dateDetected = !!composer.manualDateISO;
+      let hasTime = !!composer.manualHasTime || (composer.reminderTimes && composer.reminderTimes.length > 0);
+      let repeat = composer.repeat || 'none';
+      let repeatDays = [...(composer.repeatDays || [])];
+      let repeatMonthDays = [...(composer.repeatMonthDays || [])];
+      let repeatInterval = composer.repeatInterval || 1;
+      let repeatByDay = composer.repeatByDay || null;
+      let repeatCount = composer.repeatCount || null;
+      let repeatUntil = composer.repeatUntil || null;
+      let repeatExcludeDays = [...(composer.repeatExcludeDays || [])];
+      let durationMinutes = composer.durationMinutes || null;
+      let reminderTimes = [...(composer.reminderTimes || [])];
+      let isPastExplicit = false;
+      const isPastTense = detectPastTense(text);
+
+      const matchedRanges = [];
+      const recordMatches = (regex) => {
+        if (!regex || !text) return;
+        try {
+          const flags = regex.flags.includes('g') ? regex.flags : regex.flags + 'g';
+          const re = new RegExp(regex.source, flags);
+          let m;
+          let found = false;
+          while ((m = re.exec(text)) !== null) {
+            if (!m[0]) { re.lastIndex++; continue; }
+            found = true;
+            matchedRanges.push({ start: m.index, end: m.index + m[0].length });
+          }
+          // Fallback if a typo was normalized before matching (align against raw text via fuzzy copy)
+          if (!found && normalized !== text) {
+            const normM = normalized.match(new RegExp(regex.source, regex.flags.replace('g', '')));
+            if (normM && normM[0]) {
+              const escaped = normM[0].trim().replace(/\s+/g, '\\s+').replace(/tomorrow/i, 'tommor+ow|tomor+ow').replace(/every/i, 'eve?ry').replace(/christmas/i, 'ch(?:ir|ri)stmas');
+              const rawRe = new RegExp(escaped, 'gi');
+              let rm;
+              while ((rm = rawRe.exec(text)) !== null) {
+                if (!rm[0]) { rawRe.lastIndex++; continue; }
+                matchedRanges.push({ start: rm.index, end: rm.index + rm[0].length });
+              }
+            }
+          }
+        } catch (err) {}
+      };
+      const stripMatch = (regex) => { recordMatches(regex); cleanText = cleanText.replace(regex, ' '); };
+      const pad = n => String(n).padStart(2, '0');
+      const setTimeFromHM = (h, min) => {
+        const hhmm = `${pad(h)}:${pad(min)}`;
+        if (!reminderTimes.includes(hhmm)) reminderTimes.push(hhmm);
+        hasTime = true;
+      };
+
+      if (text) {
+        let lower = normalized.toLowerCase();
+        const DAY_RE = '(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|wed|thu|fri|sat)';
+        const MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
+        const HOL_RE = "(?:christmas\\s+eve|christmas|boxing\\s+day|new\\s+year'?s?|valentine'?s?|thanksgiving|halloween|canada\\s+day|independence\\s+day)";
+        const DATE_TOK_RE = `(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|${MONTH_RE}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:,?\\s+\\d{4})?|${HOL_RE}|today|tomorrow|yesterday|(?:next\\s+|this\\s+)?${DAY_RE})`;
+
+        // 0A. Exclusions ("except Sunday", "except weekends", "excluding Sat and Sun", "except Mon, Wed, Fri")
+        const exclGroup = lower.match(/\b(?:except|excluding|excl\.?|not\s+on)\s+(weekends?|weekdays?)\b/i);
+        if (exclGroup) {
+          const days = exclGroup[1].toLowerCase().startsWith('weekend') ? [0, 6] : [1, 2, 3, 4, 5];
+          repeatExcludeDays = [...new Set([...repeatExcludeDays, ...days])].sort((a, b) => a - b);
+          stripMatch(new RegExp(escapeRegex(exclGroup[0]), 'i'));
+          lower = lower.replace(exclGroup[0], ' ');
+        } else {
+          const DAY_OPT_PLURAL = '(?:sundays?|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sun|mon|tue|wed|thu|fri|sat)';
+          const exclDays = lower.match(new RegExp(`\\b(?:except|excluding|excl\\.?|not\\s+on)\\s+(${DAY_OPT_PLURAL}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*)${DAY_OPT_PLURAL})*)\\b`, 'i'));
+          if (exclDays) {
+            const toks = exclDays[1].match(new RegExp(`\\b${DAY_OPT_PLURAL}\\b`, 'gi')) || [];
+            const mapped = toks.map(t => parseWeekdayToken(t)).filter(x => x !== undefined);
+            repeatExcludeDays = [...new Set([...repeatExcludeDays, ...mapped])].sort((a, b) => a - b);
+            stripMatch(new RegExp(escapeRegex(exclDays[0]), 'i'));
+            lower = lower.replace(exclDays[0], ' ');
+          }
+        }
+
+        // 0. End-after count ("for 6 times", "end after 5 events", "stop after 10", "5 times")
+        if (!repeatCount) {
+          const cnt = lower.match(/\b(?:stop\s+after|end\s+after|for)\s+(\d+)\s*(?:times?|events?|weeks?|months?)?\b/)
+            || lower.match(/\b(\d+)\s+times?\b/);
+          if (cnt && !(cnt[0].startsWith('for ') && !/\b(?:times?|events?|weeks?|months?)\b/.test(cnt[0]))) {
+            repeatCount = parseInt(cnt[1], 10);
+            stripMatch(new RegExp(escapeRegex(cnt[0]), 'i'));
+          }
+        }
+
+        // 0B. Date Ranges ("from Jan 15 to Feb 10", "starting Jan 5 ending Mar 1", "between Dec 28 and Jan 5")
+        let rangeDetected = false;
+        if (!composer.manualDateISO) {
+          const rangeRes = [
+            new RegExp(`\\bfrom\\s+(${DATE_TOK_RE})\\s+(?:to|through|until|-)\\s+(${DATE_TOK_RE})\\b`, 'i'),
+            new RegExp(`\\bstarting\\s+(${DATE_TOK_RE})\\s+(?:ending|until|through|to)\\s+(${DATE_TOK_RE})\\b`, 'i'),
+            new RegExp(`\\bbetween\\s+(${DATE_TOK_RE})\\s+and\\s+(${DATE_TOK_RE})\\b`, 'i')
+          ];
+          for (const re of rangeRes) {
+            const rm = lower.match(re);
+            if (rm) {
+              const startD = parseSingleDatePhrase(rm[1], now, false);
+              const endD = parseSingleDatePhrase(rm[2], now, false);
+              if (startD && endD) {
+                if (endD.getTime() < startD.getTime()) endD.setFullYear(endD.getFullYear() + 1);
+                endD.setHours(23, 59, 59, 0);
+                targetDate = startD;
+                repeatUntil = endD.toISOString();
+                dateDetected = true;
+                rangeDetected = true;
+                stripMatch(new RegExp(escapeRegex(rm[0]), 'i'));
+                // Remove matched range from lower so single-date rules don't re-match inside it
+                lower = lower.replace(rm[0], ' ');
+                break;
+              }
+            }
+          }
+        }
+
+        // 0C. "for the next N days" / "for N days"
+        if (!repeatCount && !rangeDetected && repeat === 'none') {
+          const nextNDays = lower.match(/\bfor\s+(?:the\s+next\s+)?(\d+)\s+days?\b/);
+          if (nextNDays) {
+            repeat = 'daily';
+            repeatCount = parseInt(nextNDays[1], 10);
+            if (!dateDetected) {
+              targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(nextNDays[0]), 'i'));
+            lower = lower.replace(nextNDays[0], ' ');
+          }
+        }
+
+        // 1A. Multi-day monthly ("on the 10th and 19th of every month", "1st, 15th, and 30th of every month", "every month on the 10th and 19th", "10th & 19th monthly")
+        if (repeat === 'none') {
+          const SEP_RE = '(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*)';
+          const ORD_RE = '(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)?';
+          const LIST_RE = `(\\d{1,2}(?:st|nd|rd|th)?(?:${SEP_RE}${ORD_RE})+)`;
+          const multiM1 = lower.match(new RegExp(`\\b(?:on\\s+(?:the\\s+)?)?${LIST_RE}\\s+(?:of\\s+)?(?:every|each)\\s+month\\b`));
+          const multiM2 = lower.match(new RegExp(`\\b(?:every\\s+month|each\\s+month|monthly)\\s+(?:on\\s+(?:the\\s+)?)?${LIST_RE}\\b`));
+          const multiM3 = lower.match(new RegExp(`\\b(?:on\\s+(?:the\\s+)?)?${LIST_RE}\\s+monthly\\b`));
+          const multiM = multiM1 || multiM2 || multiM3;
+          if (multiM) {
+            const nums = [...multiM[1].matchAll(/\d{1,2}/g)]
+              .map(m => Math.max(1, Math.min(31, parseInt(m[0], 10))));
+            repeatMonthDays = [...new Set(nums)].sort((a, b) => a - b);
+            repeat = 'monthly';
+            if (!dateDetected && repeatMonthDays.length) {
+              targetDate = nextDateForMonthDays(repeatMonthDays, now);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(multiM[0]), 'i'));
+          }
+        }
+
+        // 1B. Last day of every month
+        if (repeat === 'none') {
+          const lastDayM = lower.match(/\b(?:on\s+the\s+)?last\s+day\s+of\s+(?:every|each)\s+month\b|\bevery\s+month\s+on\s+the\s+last\s+day\b|\bend\s+of\s+every\s+month\b/);
+          if (lastDayM) {
+            repeat = 'monthly';
+            repeatMonthDays = [-1];
+            if (!dateDetected) {
+              targetDate = nextDateForMonthDays([-1], now);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(lastDayM[0]), 'i'));
+          }
+        }
+
+        // 1C. Nth weekday of every month ("1st Monday of every month", "last Friday of every month", "every first monday")
+        if (repeat === 'none') {
+          const ordPat = '(1st|first|2nd|second|3rd|third|4th|fourth|last)';
+          const nthWd = lower.match(new RegExp(`\\b(?:on\\s+the\\s+)?${ordPat}\\s+(${DAY_RE})\\s+of\\s+(?:every|each)\\s+month\\b`))
+            || lower.match(new RegExp(`\\b(?:every|each)\\s+${ordPat}\\s+(${DAY_RE})\\b`));
+          if (nthWd) {
+            const ordMap = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4, last: -1 };
+            const nth = ordMap[nthWd[1]];
+            const wd = parseWeekdayToken(nthWd[2]);
+            repeat = 'monthly';
+            repeatByDay = `${nth}${DAY_RRULE[wd]}`;
+            if (!dateDetected) {
+              let cand = getNthWeekdayOfMonth(now.getFullYear(), now.getMonth(), wd, nth);
+              if (cand.getTime() <= now.getTime()) cand = getNthWeekdayOfMonth(now.getFullYear(), now.getMonth() + 1, wd, nth);
+              targetDate = cand;
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(nthWd[0]), 'i'));
+          }
+        }
+
+        // 1D. Shorthand multi-weekday ("every m/w/f", "every t/th")
+        if (repeat === 'none') {
+          const slash = parseShorthandSlashDays(lower);
+          if (slash) {
+            repeat = 'weekly';
+            repeatDays = slash.days;
+            if (!dateDetected) {
+              const diffs = repeatDays.map(d => ((d - now.getDay() + 7) % 7) || 7);
+              targetDate.setDate(targetDate.getDate() + Math.min(...diffs));
+              targetDate.setHours(9, 0, 0, 0);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(slash.fullMatch), 'i'));
+          }
+        }
+
+        // 1E. Intervals / biweekly / every other / quarterly / twice a week / once a month
+        if (repeat === 'none') {
+          const biwk = lower.match(new RegExp(`\\bbi-?weekly(?:\\s+(?:on\\s+)?(${DAY_RE}))?\\b`));
+          const everyNWeeks = lower.match(new RegExp(`\\bevery\\s+(\\d+)\\s+weeks?(?:\\s+(?:on\\s+)?(${DAY_RE}))?\\b`));
+          const everyOtherWd = lower.match(new RegExp(`\\bevery\\s+other\\s+(${DAY_RE})\\b`));
+          const everyOtherUnit = lower.match(/\bevery\s+other\s+(day|week|month)\b/);
+          const everyNDays = lower.match(/\bevery\s+(\d+)\s+days?\b/);
+          const everyNMonths = lower.match(/\bevery\s+(\d+)\s+months?\b/);
+
+          if (biwk || everyNWeeks) {
+            const m = biwk || everyNWeeks;
+            repeat = 'weekly';
+            repeatInterval = biwk ? 2 : Math.max(1, parseInt(m[1], 10));
+            const wdTok = biwk ? m[1] : m[2];
+            if (wdTok) {
+              const wd = parseWeekdayToken(wdTok);
+              repeatDays = [wd];
+              if (!dateDetected) {
+                const diff = ((wd - now.getDay() + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() + diff);
+                targetDate.setHours(9, 0, 0, 0);
+                dateDetected = true;
+              }
+            } else if (!dateDetected) {
+              targetDate.setDate(targetDate.getDate() + 7 * repeatInterval);
+              targetDate.setHours(9, 0, 0, 0);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(m[0]), 'i'));
+          } else if (everyOtherWd) {
+            const wd = parseWeekdayToken(everyOtherWd[1]);
+            repeat = 'weekly';
+            repeatInterval = 2;
+            repeatDays = [wd];
+            if (!dateDetected) {
+              const diff = ((wd - now.getDay() + 7) % 7) || 7;
+              targetDate.setDate(targetDate.getDate() + diff);
+              targetDate.setHours(9, 0, 0, 0);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(everyOtherWd[0]), 'i'));
+          } else if (everyOtherUnit) {
+            repeatInterval = 2;
+            if (everyOtherUnit[1] === 'day') { repeat = 'daily'; if (!dateDetected) { targetDate.setDate(targetDate.getDate() + 2); targetDate.setHours(9, 0, 0, 0); dateDetected = true; } }
+            else if (everyOtherUnit[1] === 'week') { repeat = 'weekly'; if (!dateDetected) { targetDate.setDate(targetDate.getDate() + 14); targetDate.setHours(9, 0, 0, 0); dateDetected = true; } }
+            else { repeat = 'monthly'; if (!dateDetected) { targetDate.setMonth(targetDate.getMonth() + 2); targetDate.setHours(9, 0, 0, 0); dateDetected = true; } }
+            stripMatch(new RegExp(escapeRegex(everyOtherUnit[0]), 'i'));
+          } else if (everyNDays) {
+            repeat = 'daily';
+            repeatInterval = Math.max(1, parseInt(everyNDays[1], 10));
+            if (!dateDetected) { targetDate.setDate(targetDate.getDate() + repeatInterval); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
+            stripMatch(new RegExp(escapeRegex(everyNDays[0]), 'i'));
+          } else if (everyNMonths) {
+            repeat = 'monthly';
+            repeatInterval = Math.max(1, parseInt(everyNMonths[1], 10));
+            if (!dateDetected) { targetDate.setMonth(targetDate.getMonth() + repeatInterval); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
+            stripMatch(new RegExp(escapeRegex(everyNMonths[0]), 'i'));
+          } else if (/\b(?:quarterly|every\s+quarter)\b/.test(lower)) {
+            repeat = 'monthly';
+            repeatInterval = 3;
+            if (!dateDetected) { targetDate.setMonth(targetDate.getMonth() + 3); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
+            stripMatch(/\b(?:quarterly|every\s+quarter)\b/i);
+          } else if (/\btwice\s+a\s+week\b/.test(lower)) {
+            repeat = 'weekly';
+            repeatDays = [1, 4];
+            if (!dateDetected) {
+              const diffs = repeatDays.map(d => ((d - now.getDay() + 7) % 7) || 7);
+              targetDate.setDate(targetDate.getDate() + Math.min(...diffs));
+              targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            }
+            stripMatch(/\btwice\s+a\s+week\b/i);
+          } else if (/\bonce\s+a\s+month\b/.test(lower)) {
+            repeat = 'monthly';
+            repeatMonthDays = [now.getDate()];
+            if (!dateDetected) { targetDate.setMonth(targetDate.getMonth() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
+            stripMatch(/\bonce\s+a\s+month\b/i);
+          }
+        }
+
+        // 1F. Multi-weekday recurrence ("every tue and thur", "every mon, wed and fri")
+        if (repeat === 'none') {
+          const multiDay = lower.match(new RegExp(`\\bevery\\s+(${DAY_RE}(?:(?:\\s*,\\s*(?:and\\s+)?|\\s+and\\s+|\\s*&\\s*)${DAY_RE})+)\\b`));
+          if (multiDay) {
+            const tokens = multiDay[1].match(new RegExp(`\\b${DAY_RE}\\b`, 'g')) || [];
+            repeatDays = [...new Set(tokens.map(parseWeekdayToken))].sort((a, b) => a - b);
+            repeat = 'weekly';
+            if (!dateDetected && repeatDays.length) {
+              const diffs = repeatDays.map(d => ((d - now.getDay() + 7) % 7) || 7);
+              targetDate.setDate(targetDate.getDate() + Math.min(...diffs));
+              targetDate.setHours(9, 0, 0, 0);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(multiDay[0]), 'i'));
+          }
+        }
+
+        // 1G. Yearly / annual ("every year on May 12", "annually on July 4", "yearly on Dec 25")
+        if (repeat === 'none') {
+          const yearlyMatch = lower.match(new RegExp(`\\b(?:every\\s+year|each\\s+year|yearly|annually)(?:\\s+(?:on\\s+)?(${MONTH_RE})\\s+(\\d{1,2})(?:st|nd|rd|th)?)?\\b`));
+          if (yearlyMatch) {
+            repeat = 'yearly';
+            if (!dateDetected) {
+              if (yearlyMatch[1] && yearlyMatch[2]) {
+                targetDate = new Date(now.getFullYear(), parseMonthToken(yearlyMatch[1]), parseInt(yearlyMatch[2], 10), 9, 0, 0, 0);
+                if (targetDate.getTime() < now.getTime() - 86400000) targetDate.setFullYear(targetDate.getFullYear() + 1);
+              } else {
+                targetDate.setFullYear(targetDate.getFullYear() + 1);
+                targetDate.setHours(9, 0, 0, 0);
+              }
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(yearlyMatch[0]), 'i'));
+          }
+        }
+
+        // 1H. Single-day monthly, daily, weekdays, weekends, weekly
+        if (repeat === 'none') {
+          const nthOfEveryMonth = lower.match(/\b(?:on\s+the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+of\s+(?:every|each)\s+month\b/);
+          const everyMonthOnNth = lower.match(/\b(?:every\s+month|each\s+month|monthly)(?:\s+on\s+(?:the\s+)?)?(\d{1,2})?(?:st|nd|rd|th)?\b/);
+          if (nthOfEveryMonth) {
+            repeat = 'monthly';
+            const dayNum = Math.max(1, Math.min(31, parseInt(nthOfEveryMonth[1], 10)));
+            repeatMonthDays = [dayNum];
+            if (!dateDetected) {
+              targetDate = nextDateForMonthDays(repeatMonthDays, now);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(nthOfEveryMonth[0]), 'i'));
+          } else if (everyMonthOnNth) {
+            repeat = 'monthly';
+            const dayNum = everyMonthOnNth[1] ? Math.max(1, Math.min(31, parseInt(everyMonthOnNth[1], 10))) : now.getDate();
+            repeatMonthDays = [dayNum];
+            if (!dateDetected) {
+              targetDate = nextDateForMonthDays(repeatMonthDays, now);
+              dateDetected = true;
+            }
+            stripMatch(new RegExp(escapeRegex(everyMonthOnNth[0]), 'i'));
+          } else if (/\b(?:every\s*day|everyday|daily)\b/.test(lower)) {
+            repeat = 'daily';
+            if (!dateDetected) { targetDate.setDate(targetDate.getDate() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
+            stripMatch(/\b(?:every\s*day|everyday|daily)\b/i);
+          } else if (/\b(?:on\s+)?(?:every\s*weekday|weekdays|mon\s*-\s*fri)\b/.test(lower)) {
+            repeat = 'weekdays';
+            if (!dateDetected) { targetDate.setDate(targetDate.getDate() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
+            stripMatch(/\b(?:on\s+)?(?:every\s*weekday|weekdays|mon\s*-\s*fri)\b/i);
+          } else if (/\b(?:on\s+)?(?:every\s*weekend|weekends)\b/.test(lower)) {
+            repeat = 'weekends';
+            if (!dateDetected) {
+              const daysToSat = ((6 - now.getDay() + 7) % 7) || 7;
+              targetDate.setDate(targetDate.getDate() + (now.getDay() === 6 ? 1 : daysToSat));
+              targetDate.setHours(9, 0, 0, 0);
+              dateDetected = true;
+            }
+            stripMatch(/\b(?:on\s+)?(?:every\s*weekend|weekends)\b/i);
+          } else if (/\b(?:every\s*week|weekly)\b/.test(lower)) {
+            repeat = 'weekly';
+            if (!dateDetected) { targetDate.setDate(targetDate.getDate() + 7); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
+            stripMatch(/\b(?:every\s*week|weekly)\b/i);
+          }
+        }
+
+        // If a date range was given without an explicit recurrence, repeat daily across the range
+        if (rangeDetected && repeat === 'none') {
+          repeat = 'daily';
+        }
+
+        // 2. Past-Event Logging ("2 hours ago", "last week", "last Tuesday", "last night", "day before yesterday")
+        if (!composer.manualDateISO && !dateDetected) {
+          const halfHrAgo = lower.match(/\bhalf\s+an\s+hour\s+ago\b/);
+          const anHrAgo = lower.match(/\ban\s+hour\s+ago\b/);
+          const nTimeAgo = lower.match(/\b(\d+)\s+(hour|minute)s?\s+ago\b/);
+          const aUnitAgo = lower.match(/\ba\s+(day|week|month)\s+ago\b/);
+          const nDateAgo = lower.match(/\b(\d+)\s+(day|week|month)s?\s+ago\b/);
+          const lastWd = lower.match(new RegExp(`\\b(?:last|this\\s+past)\\s+(${DAY_RE})\\b`));
+
+          if (halfHrAgo) {
+            targetDate = new Date(now.getTime() - 30 * 60000);
+            dateDetected = true; isPastExplicit = true;
+            setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
+            stripMatch(new RegExp(escapeRegex(halfHrAgo[0]), 'i'));
+          } else if (anHrAgo) {
+            targetDate = new Date(now.getTime() - 60 * 60000);
+            dateDetected = true; isPastExplicit = true;
+            setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
+            stripMatch(new RegExp(escapeRegex(anHrAgo[0]), 'i'));
+          } else if (nTimeAgo) {
+            const n = parseInt(nTimeAgo[1], 10);
+            targetDate = new Date(now.getTime() - (nTimeAgo[2] === 'hour' ? n * 3600000 : n * 60000));
+            dateDetected = true; isPastExplicit = true;
+            setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
+            stripMatch(new RegExp(escapeRegex(nTimeAgo[0]), 'i'));
+          } else if (aUnitAgo) {
+            if (aUnitAgo[1] === 'day') targetDate.setDate(targetDate.getDate() - 1);
+            else if (aUnitAgo[1] === 'week') targetDate.setDate(targetDate.getDate() - 7);
+            else targetDate.setMonth(targetDate.getMonth() - 1);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(new RegExp(escapeRegex(aUnitAgo[0]), 'i'));
+          } else if (nDateAgo) {
+            const n = parseInt(nDateAgo[1], 10);
+            if (nDateAgo[2] === 'day') targetDate.setDate(targetDate.getDate() - n);
+            else if (nDateAgo[2] === 'week') targetDate.setDate(targetDate.getDate() - n * 7);
+            else targetDate.setMonth(targetDate.getMonth() - n);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(new RegExp(escapeRegex(nDateAgo[0]), 'i'));
+          } else if (/\bday\s+before\s+yesterday\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() - 2);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(/\b(?:on\s+)?day\s+before\s+yesterday\b/i);
+          } else if (/\blast\s+night\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() - 1);
+            targetDate.setHours(20, 0, 0, 0);
+            dateDetected = true; isPastExplicit = true;
+            setTimeFromHM(20, 0);
+            stripMatch(/\blast\s+night\b/i);
+          } else if (/\blast\s+week\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() - 7);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(/\blast\s+week\b/i);
+          } else if (/\bthe\s+other\s+day\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() - 3);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(/\bthe\s+other\s+day\b/i);
+          } else if (/\bearlier\s+today\b/.test(lower)) {
+            targetDate = new Date(now.getTime() - 2 * 3600000);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(/\bearlier\s+today\b/i);
+          } else if (/\byesterday\s+(morning|afternoon|evening)\b/.test(lower)) {
+            const ym = lower.match(/\byesterday\s+(morning|afternoon|evening)\b/);
+            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+            const [h, mn] = (dh[ym[1]] || '09:00').split(':').map(Number);
+            targetDate.setDate(targetDate.getDate() - 1);
+            targetDate.setHours(h, mn, 0, 0);
+            dateDetected = true; isPastExplicit = true;
+            setTimeFromHM(h, mn);
+            stripMatch(new RegExp(escapeRegex(ym[0]), 'i'));
+          } else if (/\blast\s+month\b/.test(lower)) {
+            targetDate.setMonth(targetDate.getMonth() - 1);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(/\blast\s+month\b/i);
+          } else if (lastWd) {
+            const wd = parseWeekdayToken(lastWd[1]);
+            const back = ((now.getDay() - wd + 7) % 7) || 7;
+            targetDate.setDate(targetDate.getDate() - back);
+            dateDetected = true; isPastExplicit = true;
+            stripMatch(new RegExp(escapeRegex(lastWd[0]), 'i'));
+          }
+        }
+
+        // 3. Holiday + offset ("5 days after christmas", "2 days before thanksgiving")
+        if (!composer.manualDateISO && !dateDetected) {
+          const holOff = lower.match(new RegExp(`\\b(\\d+)\\s+(day|week)s?\\s+(after|before)\\s+(${HOL_RE})\\b`));
+          if (holOff) {
+            const base = resolveHolidayDate(holOff[4], now, isPastTense);
+            if (base) {
+              const mult = (holOff[3] === 'before' ? -1 : 1) * (holOff[2] === 'week' ? 7 : 1);
+              base.setDate(base.getDate() + parseInt(holOff[1], 10) * mult);
+              targetDate = base; dateDetected = true;
+              stripMatch(new RegExp(escapeRegex(holOff[0]), 'i'));
+            }
+          } else {
+            const holOnly = lower.match(new RegExp(`\\b(?:on\\s+)?(${HOL_RE})\\b`));
+            if (holOnly) {
+              const base = resolveHolidayDate(holOnly[1], now, isPastTense);
+              if (base) { targetDate = base; dateDetected = true; stripMatch(new RegExp(escapeRegex(holOnly[0]), 'i')); }
+            }
+          }
+        }
+
+        // 4. Relative dates & explicit calendar dates
+        if (!composer.manualDateISO && !dateDetected) {
+          const inHalfHr = lower.match(/\bin\s+half\s+an\s+hour\b/);
+          const inAnHr = lower.match(/\bin\s+an\s+hour\b/);
+          const inTimeUnits = lower.match(/\bin\s+(\d+)\s+(hour|minute)s?\b/);
+          const inAUnit = lower.match(/\bin\s+a\s+(day|week|month)\b/);
+          const inDateUnits = lower.match(/\bin\s+(\d+)\s+(day|week|month)s?\b/);
+          const weekFromDay = lower.match(new RegExp(`\\ba\\s+week\\s+from\\s+(today|tomorrow|${DAY_RE})\\b`));
+
+          if (inHalfHr) {
+            targetDate = new Date(now.getTime() + 30 * 60000);
+            dateDetected = true;
+            setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
+            stripMatch(new RegExp(escapeRegex(inHalfHr[0]), 'i'));
+          } else if (inAnHr) {
+            targetDate = new Date(now.getTime() + 60 * 60000);
+            dateDetected = true;
+            setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
+            stripMatch(new RegExp(escapeRegex(inAnHr[0]), 'i'));
+          } else if (inTimeUnits) {
+            const n = parseInt(inTimeUnits[1], 10);
+            if (inTimeUnits[2] === 'hour') targetDate.setHours(targetDate.getHours() + n);
+            else targetDate.setMinutes(targetDate.getMinutes() + n);
+            dateDetected = true;
+            setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
+            stripMatch(new RegExp(escapeRegex(inTimeUnits[0]), 'i'));
+          } else if (weekFromDay) {
+            const base = parseSingleDatePhrase(weekFromDay[1], now, false) || new Date(now);
+            base.setDate(base.getDate() + 7);
+            base.setHours(9, 0, 0, 0);
+            targetDate = base; dateDetected = true;
+            stripMatch(new RegExp(escapeRegex(weekFromDay[0]), 'i'));
+          } else if (/\bday\s+after\s+tomorrow\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() + 2); targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            stripMatch(/\b(?:on\s+)?day\s+after\s+tomorrow\b/i);
+          } else if (/\btomorrow\s+(morning|afternoon|evening|night)\b/.test(lower)) {
+            const tm = lower.match(/\btomorrow\s+(morning|afternoon|evening|night)\b/);
+            const dh = db.settings.dayHours || { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+            const [h, mn] = tm[1] === 'night' ? [20, 0] : (dh[tm[1]] || '09:00').split(':').map(Number);
+            targetDate.setDate(targetDate.getDate() + 1);
+            targetDate.setHours(h, mn, 0, 0);
+            dateDetected = true;
+            setTimeFromHM(h, mn);
+            stripMatch(new RegExp(escapeRegex(tm[0]), 'i'));
+          } else if (/\btomorrow\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            stripMatch(/\btomorrow\b/i);
+          } else if (/\byesterday\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() - 1); dateDetected = true; isPastExplicit = true;
+            stripMatch(/\byesterday\b/i);
+          } else if (/\b(?:by\s+)?(?:eoy|end\s+of\s+year)\b/.test(lower)) {
+            targetDate = new Date(now.getFullYear(), 11, 31, 9, 0, 0, 0);
+            dateDetected = true;
+            stripMatch(/\b(?:by\s+)?(?:eoy|end\s+of\s+year)\b/i);
+          } else if (/\b(?:by\s+)?(?:eow|end\s+of\s+week)\b/.test(lower)) {
+            const diff = (5 - now.getDay() + 7) % 7;
+            targetDate.setDate(targetDate.getDate() + (diff === 0 && now.getHours() >= 17 ? 7 : diff));
+            targetDate.setHours(17, 0, 0, 0);
+            dateDetected = true;
+            setTimeFromHM(17, 0);
+            stripMatch(/\b(?:by\s+)?(?:eow|end\s+of\s+week)\b/i);
+          } else if (/\b(?:by\s+)?(?:eod|end\s+of\s+day)\b/.test(lower)) {
+            targetDate.setHours(17, 0, 0, 0);
+            dateDetected = true;
+            setTimeFromHM(17, 0);
+            stripMatch(/\b(?:by\s+)?(?:eod|end\s+of\s+day)\b/i);
+          } else if (/\b(?:by\s+)?(?:eom|end\s+of\s+month)\b/.test(lower)) {
+            targetDate = new Date(now.getFullYear(), now.getMonth() + 1, 0, 9, 0, 0, 0);
+            dateDetected = true;
+            stripMatch(/\b(?:by\s+)?(?:eom|end\s+of\s+month)\b/i);
+          } else if (/\b(?:next|this)\s+weekend\b/.test(lower)) {
+            const m = lower.match(/\b(next|this)\s+weekend\b/);
+            const diff = ((6 - now.getDay() + 7) % 7) || (m[1] === 'next' ? 7 : 0);
+            targetDate.setDate(targetDate.getDate() + diff + (m[1] === 'next' && diff <= 2 ? 7 : 0));
+            targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            stripMatch(/\b(?:on\s+)?(?:next|this)\s+weekend\b/i);
+          } else if (/\bnext\s+week\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() + 7); targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            stripMatch(/\bnext\s+week\b/i);
+          } else if (/\bnext\s+month\b/.test(lower)) {
+            targetDate.setMonth(targetDate.getMonth() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            stripMatch(/\bnext\s+month\b/i);
+          } else if (inAUnit) {
+            if (inAUnit[1] === 'day') targetDate.setDate(targetDate.getDate() + 1);
+            else if (inAUnit[1] === 'week') targetDate.setDate(targetDate.getDate() + 7);
+            else targetDate.setMonth(targetDate.getMonth() + 1);
+            targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            stripMatch(new RegExp(escapeRegex(inAUnit[0]), 'i'));
+          } else if (inDateUnits) {
+            const n = parseInt(inDateUnits[1], 10);
+            if (inDateUnits[2] === 'day') targetDate.setDate(targetDate.getDate() + n);
+            else if (inDateUnits[2] === 'week') targetDate.setDate(targetDate.getDate() + n * 7);
+            else targetDate.setMonth(targetDate.getMonth() + n);
+            targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+            stripMatch(new RegExp(escapeRegex(inDateUnits[0]), 'i'));
+          } else {
+            const isoMatch = lower.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+            const slashDate = lower.match(/\b(?:on\s+)?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+            const monthDay = lower.match(new RegExp(`\\b(?:on\\s+)?(${MONTH_RE})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?\\b`));
+            const dayMonth = lower.match(new RegExp(`\\b(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+(${MONTH_RE})(?:,?\\s+(\\d{4}))?\\b`));
+            const nextWeekday = lower.match(new RegExp(`\\b(next|on|this|every)\\s+(${DAY_RE})\\b`));
+            const bareWeekday = lower.match(new RegExp(`\\b(${DAY_RE})\\b`));
+            const onTheNth = lower.match(/\bon\s+the\s+(\d{1,2})(?:st|nd|rd|th)\b/);
+            const todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
+            if (isoMatch) {
+              targetDate = new Date(parseInt(isoMatch[1], 10), parseInt(isoMatch[2], 10) - 1, parseInt(isoMatch[3], 10), 9, 0, 0, 0);
+              dateDetected = true;
+              stripMatch(/\b(?:on\s+)?\d{4}-\d{1,2}-\d{1,2}\b/i);
+            } else if (slashDate) {
+              const mm = parseInt(slashDate[1], 10), dd = parseInt(slashDate[2], 10);
+              if (mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31) {
+                let yy = slashDate[3] ? parseInt(slashDate[3], 10) : now.getFullYear();
+                if (yy < 100) yy += 2000;
+                targetDate = new Date(yy, mm - 1, dd, 9, 0, 0, 0);
+                if (!slashDate[3]) {
+                  if (isPastTense && targetDate.getTime() > todayMid) targetDate.setFullYear(targetDate.getFullYear() - 1);
+                  else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000) targetDate.setFullYear(targetDate.getFullYear() + 1);
+                }
+                if (targetDate.getTime() < todayMid) isPastExplicit = true;
+                dateDetected = true;
+                stripMatch(new RegExp(escapeRegex(slashDate[0]), 'i'));
+              }
+            } else if (monthDay) {
+              const explicitYear = monthDay[3] ? parseInt(monthDay[3], 10) : null;
+              targetDate = new Date(explicitYear !== null ? explicitYear : now.getFullYear(), parseMonthToken(monthDay[1]), parseInt(monthDay[2], 10), 9, 0, 0, 0);
+              if (explicitYear === null) {
+                if (isPastTense && targetDate.getTime() > todayMid) targetDate.setFullYear(targetDate.getFullYear() - 1);
+                else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000) targetDate.setFullYear(targetDate.getFullYear() + 1);
+              }
+              if (targetDate.getTime() < todayMid) isPastExplicit = true;
+              dateDetected = true;
+              stripMatch(new RegExp(escapeRegex(monthDay[0]), 'i'));
+            } else if (dayMonth) {
+              const explicitYear = dayMonth[3] ? parseInt(dayMonth[3], 10) : null;
+              targetDate = new Date(explicitYear !== null ? explicitYear : now.getFullYear(), parseMonthToken(dayMonth[2]), parseInt(dayMonth[1], 10), 9, 0, 0, 0);
+              if (explicitYear === null) {
+                if (isPastTense && targetDate.getTime() > todayMid) targetDate.setFullYear(targetDate.getFullYear() - 1);
+                else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000) targetDate.setFullYear(targetDate.getFullYear() + 1);
+              }
+              if (targetDate.getTime() < todayMid) isPastExplicit = true;
+              dateDetected = true;
+              stripMatch(new RegExp(escapeRegex(dayMonth[0]), 'i'));
+            } else if (nextWeekday) {
+              const targetDay = parseWeekdayToken(nextWeekday[2]);
+              const kw = nextWeekday[1].toLowerCase();
+              if (isPastTense && kw !== 'next' && kw !== 'every') {
+                const back = ((now.getDay() - targetDay + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() - back);
+                targetDate.setHours(9, 0, 0, 0);
+                dateDetected = true;
+                isPastExplicit = true;
+              } else {
+                const diff = ((targetDay - targetDate.getDay() + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() + diff);
+                targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+                if (kw === 'every' && repeat === 'none') { repeat = 'weekly'; repeatDays = [targetDay]; }
+              }
+              stripMatch(new RegExp(escapeRegex(nextWeekday[0]), 'i'));
+            } else if (bareWeekday) {
+              const targetDay = parseWeekdayToken(bareWeekday[1]);
+              if (isPastTense) {
+                const back = ((now.getDay() - targetDay + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() - back);
+                targetDate.setHours(9, 0, 0, 0);
+                dateDetected = true;
+                isPastExplicit = true;
+              } else {
+                const diff = ((targetDay - now.getDay() + 7) % 7) || 7;
+                targetDate.setDate(targetDate.getDate() + diff);
+                targetDate.setHours(9, 0, 0, 0); dateDetected = true;
+              }
+              stripMatch(new RegExp(`\\b${escapeRegex(bareWeekday[1])}\\b`, 'i'));
+            } else if (onTheNth) {
+              const dayNum = Math.max(1, Math.min(31, parseInt(onTheNth[1], 10)));
+              if (isPastTense) {
+                let cand = new Date(now.getFullYear(), now.getMonth(), dayNum, 9, 0, 0, 0);
+                if (cand.getTime() > todayMid) cand = new Date(now.getFullYear(), now.getMonth() - 1, dayNum, 9, 0, 0, 0);
+                targetDate = cand;
+                isPastExplicit = true;
+              } else {
+                targetDate = nextDateForMonthDays([dayNum], now);
+              }
+              dateDetected = true;
+              stripMatch(new RegExp(escapeRegex(onTheNth[0]), 'i'));
+            }
+          }
+        }
+
+        // 5. Times, Ranges (with colonless, dot, 24-hr & duration), Spoken Phrases & Time-of-Day Keywords
+        const dateWasExplicitBeforeTime = dateDetected;
+        if (!composer.reminderTimes.length && !composer.manualHasTime) {
+          const isEveningHint = /\b(?:tonight|evening|night)\b/.test(lower);
+
+          // Flexible parser for h:mm, h.mm, colonless hmm/hhmm (330, 0930, 1530), or bare h
+          const parseFlexTime = (tok, ap = null, fallbackAp = null, allowBarePMGuess = false) => {
+            const s = String(tok || '').trim();
+            let h = 0, m = 0, hasSep = false, isColonless = false;
+            if (/[:.]/.test(s)) {
+              const parts = s.split(/[:.]/);
+              h = parseInt(parts[0], 10); m = parseInt(parts[1], 10); hasSep = true;
+            } else if (s.length === 4) {
+              h = parseInt(s.slice(0, 2), 10); m = parseInt(s.slice(2), 10); isColonless = true;
+            } else if (s.length === 3) {
+              h = parseInt(s.slice(0, 1), 10); m = parseInt(s.slice(1), 10); isColonless = true;
+            } else {
+              h = parseInt(s, 10); m = 0;
+            }
+            if (isNaN(h) || isNaN(m) || m < 0 || m > 59 || h < 0 || h > 23) return null;
+            const useAp = ap || fallbackAp;
+            if (useAp === 'pm' && h < 12) h += 12;
+            else if (useAp === 'am' && h === 12) h = 0;
+            else if (!useAp && h >= 1 && h <= 12 && allowBarePMGuess) {
+              if (isEveningHint && h < 12) h += 12;
+              else if (h >= 1 && h <= 6) h += 12;
+            }
+            return { h, m, total: h * 60 + m, explicitAp: !!ap, hasSep, isColonless };
+          };
+
+          const commitRange = (st, en, matchStr, hasStartAp) => {
+            if (!st || !en) return false;
+            let diff = en.total - st.total;
+            if (diff <= 0) {
+              // e.g. "from 11am until 130" -> 130 means 13:30 (PM), not 1:30 AM
+              if (!en.explicitAp && en.h < 12 && (en.total + 720) > st.total) {
+                diff = (en.total + 720) - st.total;
+              } else {
+                diff += hasStartAp ? 1440 : 720;
+              }
+            }
+            if (diff > 0 && diff <= 1440 && !durationMinutes) durationMinutes = diff;
+            setTimeFromHM(st.h, st.m);
+            targetDate.setHours(st.h, st.m, 0, 0);
+            dateDetected = true;
+            stripMatch(new RegExp(escapeRegex(matchStr), 'i'));
+            lower = lower.replace(matchStr, ' ');
+            return true;
+          };
+
+          const TIME_FLEX_TOK = '(?:[01]?\\d|2[0-3])[:.][0-5]\\d|(?:[01]\\d|2[0-3])[0-5]\\d|\\d[0-5]\\d|\\d{1,2}';
+          const flexRangeRe = new RegExp(`\\b(?:from\\s+|at\\s+)?(${TIME_FLEX_TOK})\\s*(am|pm)?\\s*(?:-|–|to|until)\\s*(${TIME_FLEX_TOK})\\s*(am|pm)?\\b`, 'i');
+          const rm = lower.match(flexRangeRe);
+          let rangeMatched = false;
+          if (rm) {
+            const raw1 = rm[1], ap1 = rm[2] ? rm[2].toLowerCase() : null;
+            const raw2 = rm[3], ap2 = rm[4] ? rm[4].toLowerCase() : null;
+            // Require strong time signal (am/pm on either side, separator : or ., or 3-4 digit time token)
+            const hasTimeSignal = !!(ap1 || ap2 || /[:.]/.test(raw1) || /[:.]/.test(raw2) || raw1.length >= 3 || raw2.length >= 3);
+            if (hasTimeSignal) {
+              // Avoid misparsing "2027-2028" or "Jan 15 to 20" (where both are 4-digit years or plain small ints with no am/pm/sep)
+              const looksLikeYearRange = (!ap1 && !ap2 && !/[:.]/.test(raw1) && !/[:.]/.test(raw2) && ((/^20\d{2}$/.test(raw1)) || (/^20\d{2}$/.test(raw2))));
+              if (!looksLikeYearRange) {
+                const st = parseFlexTime(raw1, ap1, ap2 || null, !ap1 && !ap2 && raw1.length <= 3 && !/^0/.test(raw1) && parseInt(raw1, 10) < 13);
+                const endFallback = ap2 ? null : (ap1 || (st && st.h >= 12 && !/[:.]/.test(raw2) && raw2.length <= 3 && parseInt(raw2, 10) < 1300 ? 'pm' : null));
+                const en = parseFlexTime(raw2, ap2, endFallback, false);
+                if (st && en) rangeMatched = commitRange(st, en, rm[0], !!ap1);
+              }
+            }
+          }
+
+          if (!rangeMatched) {
+            // 5a. Spoken human time phrases ("half past 3", "half 3", "quarter past 2", "quarter to 4", "3 o'clock", "midday", "midnight")
+            const spokenHalf = lower.match(/\b(?:at\s+)?half\s+(?:past\s+)?(\d{1,2})\s*(am|pm)?\b/i);
+            const spokenQPast = lower.match(/\b(?:at\s+)?quarter\s+past\s+(\d{1,2})\s*(am|pm)?\b/i);
+            const spokenQTo = lower.match(/\b(?:at\s+)?quarter\s+to\s+(\d{1,2})\s*(am|pm)?\b/i);
+            const spokenOclock = lower.match(/\b(?:at\s+)?(\d{1,2})\s*o'?clock\s*(am|pm)?\b/i);
+
+            if (spokenHalf) {
+              const t = parseFlexTime(`${spokenHalf[1]}:30`, spokenHalf[2] ? spokenHalf[2].toLowerCase() : null, null, !spokenHalf[2]);
+              if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(spokenHalf[0]), 'i')); }
+            } else if (spokenQPast) {
+              const t = parseFlexTime(`${spokenQPast[1]}:15`, spokenQPast[2] ? spokenQPast[2].toLowerCase() : null, null, !spokenQPast[2]);
+              if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(spokenQPast[0]), 'i')); }
+            } else if (spokenQTo) {
+              let hh = parseInt(spokenQTo[1], 10) - 1;
+              if (hh <= 0) hh = 12;
+              const t = parseFlexTime(`${hh}:45`, spokenQTo[2] ? spokenQTo[2].toLowerCase() : null, null, !spokenQTo[2]);
+              if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(spokenQTo[0]), 'i')); }
+            } else if (spokenOclock) {
+              const t = parseFlexTime(spokenOclock[1], spokenOclock[2] ? spokenOclock[2].toLowerCase() : null, null, !spokenOclock[2]);
+              if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(spokenOclock[0]), 'i')); }
+            } else {
+              // 5b. One or more AM/PM times (supports 3pm, 3:30pm, 330pm, 2.30pm, 930am)
+              const allAmPm = [...lower.matchAll(/\b(?:at\s+|by\s+|before\s+|until\s+|around\s+|about\s+)?(\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(am|pm)\b/gi)];
+              if (allAmPm.length) {
+                const nonUntil = allAmPm.filter(m => !/^until\b/i.test(m[0]));
+                const untilTok = allAmPm.find(m => /^until\b/i.test(m[0]));
+                if (nonUntil.length && untilTok) {
+                  const st = parseFlexTime(nonUntil[0][1], nonUntil[0][2].toLowerCase(), null, false);
+                  const en = parseFlexTime(untilTok[1], untilTok[2].toLowerCase(), null, false);
+                  if (st && en) commitRange(st, en, untilTok[0], true) && stripMatch(new RegExp(escapeRegex(nonUntil[0][0]), 'i'));
+                } else {
+                  allAmPm.forEach(m => {
+                    const t = parseFlexTime(m[1], m[2].toLowerCase(), null, false);
+                    if (t) setTimeFromHM(t.h, t.m);
+                  });
+                  if (reminderTimes.length) {
+                    const [fh, fm] = reminderTimes[0].split(':').map(Number);
+                    targetDate.setHours(fh, fm, 0, 0);
+                    dateDetected = true;
+                    stripMatch(/\b(?:at\s+|by\s+|before\s+|around\s+|about\s+)?(?:\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(?:am|pm)(?:\s+and\s+(?:at\s+)?(?:\d{1,2}(?:[:.]\d{2})?|\d{3,4})\s*(?:am|pm))?\b/gi);
+                  }
+                }
+              } else {
+                // 5c. 24-hour with colon/dot (14:30, 14.30, 09:15)
+                const h24 = lower.match(/\b(?:at\s+|by\s+|around\s+|about\s+)?([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
+                // 5d. Colonless 3-4 digit times ("at 1530", "at 0930", "at 330", or bare "tomorrow 1530" / "friday 0930" / "tonight 2030")
+                const h24At = !h24 ? lower.match(/\b(?:at|by|before|until)\s+([01]?\d|2[0-3])([0-5]\d)\b/) : null;
+                const h24Bare = (!h24 && !h24At) ? lower.match(/\b([01]\d|2[0-3])([0-5]\d)\b/) : null;
+                // Guard bare 4-digit years 2020..2039 unless preceded by at/by/until (h24At handles those!)
+                const bareValid = h24Bare && !(/^20[23]\d$/.test(h24Bare[0]) && !isEveningHint);
+
+                if (h24) {
+                  const h = parseInt(h24[1], 10), min = parseInt(h24[2], 10);
+                  setTimeFromHM(h, min); targetDate.setHours(h, min, 0, 0); dateDetected = true;
+                  stripMatch(new RegExp(escapeRegex(h24[0]), 'i'));
+                } else if (h24At) {
+                  const t = parseFlexTime(h24At[1] + h24At[2], null, null, parseInt(h24At[1], 10) >= 1 && parseInt(h24At[1], 10) <= 6 && !/^0/.test(h24At[1]));
+                  if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(h24At[0]), 'i')); }
+                } else if (bareValid && (dateDetected || isEveningHint || parseInt(h24Bare[1], 10) >= 13)) {
+                  const t = parseFlexTime(h24Bare[1] + h24Bare[2], null, null, false);
+                  if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(h24Bare[0]), 'i')); }
+                } else {
+                  const bareAt = (dateDetected || isEveningHint) ? lower.match(/\bat\s+(\d{1,2})\b/) : null;
+                  if (bareAt && parseInt(bareAt[1], 10) >= 1 && parseInt(bareAt[1], 10) <= 12) {
+                    const t = parseFlexTime(bareAt[1], null, null, true);
+                    if (t) {
+                      setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true;
+                      stripMatch(new RegExp(escapeRegex(bareAt[0]), 'i'));
+                      stripMatch(/\b(?:tonight|this\s+evening|evening|night)\b/i);
+                    }
+                  } else {
+                    const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours) ? db.settings.dayHours : { morning: '09:00', afternoon: '15:00', evening: '18:00' };
+                    const [mh, mm] = (dh.morning || '09:00').split(':').map(Number);
+                    const [ah, am] = (dh.afternoon || '15:00').split(':').map(Number);
+                    const [eh, em] = (dh.evening || '18:00').split(':').map(Number);
+                    const todMap = [
+                      [/\bthis\s+morning\b/i, mh, mm],
+                      [/\bthis\s+afternoon\b/i, ah, am],
+                      [/\bthis\s+evening\b/i, eh, em],
+                      [/\btonight\b/i, 20, 0],
+                      [/\b(?:at\s+)?(?:noon|midday)\b/i, 12, 0],
+                      [/\b(?:at\s+)?midnight\b/i, 0, 0],
+                      [/\bmorning\b/i, mh, mm],
+                      [/\bafternoon\b/i, ah, am],
+                      [/\bevening\b/i, eh, em],
+                      [/\bnight\b/i, 20, 0]
+                    ];
+                    for (const [re, h, min] of todMap) {
+                      if (re.test(lower)) {
+                        setTimeFromHM(h, min);
+                        targetDate.setHours(h, min, 0, 0);
+                        dateDetected = true;
+                        stripMatch(re);
+                        break;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // 5B. Explicit Inline Durations ("for 45m", "for 1h 30m", "for 1.5 hours", "duration 45m", "45 minute duration", "(45m)", "for half an hour")
+        if (!durationMinutes) {
+          const durPatterns = [
+            // for / duration: Xh Ym
+            { re: /\b(?:for|duration:?|lasting|lasts)\s+(\d+)\s*(?:hours?|hrs?|h)\s*(?:and\s*)?(\d+)\s*(?:minutes?|mins?|m)\b/i, calc: m => parseInt(m[1], 10) * 60 + parseInt(m[2], 10) },
+            // for / duration: half an hour / an hour
+            { re: /\b(?:for|duration:?|lasting)\s+(?:a\s+)?half\s+(?:an\s+)?hour\b/i, calc: () => 30 },
+            { re: /\b(?:for|duration:?|lasting)\s+(?:an|1)\s+hour\s+and\s+(?:a\s+)?half\b/i, calc: () => 90 },
+            { re: /\b(?:for|duration:?|lasting)\s+an\s+hour\b/i, calc: () => 60 },
+            // for / duration: X.Y hours / Nh
+            { re: /\b(?:for|duration:?|lasting|lasts)\s+(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b/i, calc: m => Math.round(parseFloat(m[1]) * 60) },
+            // for / duration: Nm / N minutes
+            { re: /\b(?:for|duration:?|lasting|lasts)\s+(\d+)\s*(?:minutes?|mins?|m)\b/i, calc: m => parseInt(m[1], 10) },
+            // "45 minute duration" / "2 hour duration"
+            { re: /\b(\d+)\s*(?:minutes?|mins?|m)\s+duration\b/i, calc: m => parseInt(m[1], 10) },
+            { re: /\b(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\s+duration\b/i, calc: m => Math.round(parseFloat(m[1]) * 60) },
+            // parenthetical "(1h 30m)", "(45m)", "(2h)"
+            { re: /\(\s*(\d+)\s*h(?:ours?|rs?)?\s*(\d+)\s*m(?:in(?:utes?|s)?)?\s*\)/i, calc: m => parseInt(m[1], 10) * 60 + parseInt(m[2], 10) },
+            { re: /\(\s*(\d+(?:\.\d+)?)\s*h(?:ours?|rs?)?\s*\)/i, calc: m => Math.round(parseFloat(m[1]) * 60) },
+            { re: /\(\s*(\d+)\s*m(?:in(?:utes?|s)?)?\s*\)/i, calc: m => parseInt(m[1], 10) }
+          ];
+          for (const pat of durPatterns) {
+            const dm = lower.match(pat.re);
+            if (dm) {
+              const mins = pat.calc(dm);
+              if (mins > 0 && mins <= 1440) {
+                durationMinutes = mins;
+                stripMatch(new RegExp(escapeRegex(dm[0]), 'i'));
+                break;
+              }
+            }
+          }
+        }
+
+        // If user wrote a past-tense entry with a time but NO explicit date, roll back 1 day if it lands in the future
+        if (isPastTense && !dateWasExplicitBeforeTime && hasTime && repeat === 'none' && !composer.manualDateISO) {
+          isPastExplicit = true;
+          if (targetDate.getTime() > now.getTime() + 5 * 60 * 1000) {
+            targetDate.setDate(targetDate.getDate() - 1);
+          }
+        }
+
+        // Skip excluded weekdays on initial recurring date
+        if (repeat !== 'none' && repeatExcludeDays.length > 0 && !composer.manualDateISO) {
+          let guard = 0;
+          while (repeatExcludeDays.includes(targetDate.getDay()) && guard < 7) {
+            targetDate.setDate(targetDate.getDate() + 1);
+            guard++;
+          }
+        }
+
+        // Clean up leading STT/conversational openers, "Remind me to ", "Remember to ", dangling prepositions & stray punctuation
+        cleanText = cleanText
+          .replace(STT_OPENER_RE, '')
+          .replace(/^(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i, '')
+          .replace(/\b(?:on|at|by|from|for|around|about|duration:?)\s+(?=#|$)/gi, ' ')
+          .replace(/\s+/g, ' ')
+          .replace(/^[\s,.\-]+|[\s,.\-]+$/g, '');
+        if (cleanText) cleanText = cleanText.charAt(0).toUpperCase() + cleanText.slice(1);
+        else cleanText = text;
+      }
+
+      const isFuture = isPastExplicit && repeat === 'none'
+        ? false
+        : (targetDate.getTime() > (now.getTime() + 5 * 60 * 1000) || repeat !== 'none');
+
+      let type = composer.mode;
+      if (type === 'auto') {
+        if (!text) type = 'log';
+        else if (detectPastTense(text)) type = 'log';
+        else if (ACTION_VERBS.test(text)) type = 'todo';
+        else if (text.length >= 130 || text.includes('\n') || /^(note:|notes:|idea:|thinking\b|realized\b)/i.test(text) || /https?:\/\//i.test(text)) type = 'notes';
+        else type = 'log';
+      }
+
+      if (dateDetected || hasTime || repeat !== 'none' || durationMinutes) {
+        recordMatches(/^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i);
+      }
+
+      // Merge overlapping or adjacent matched token ranges for live highlighting
+      const sortedRanges = matchedRanges
+        .filter(r => r.end > r.start)
+        .sort((a, b) => a.start - b.start || a.end - b.end);
+      const mergedRanges = [];
+      for (const r of sortedRanges) {
+        const last = mergedRanges[mergedRanges.length - 1];
+        if (last && r.start <= last.end) last.end = Math.max(last.end, r.end);
+        else mergedRanges.push({ start: r.start, end: r.end });
+      }
+
+      // Strictly enforce: Logs are ALWAYS current or past; ONLY To-Dos are future entries.
+      if (isFuture && type === 'log') {
+        type = 'todo';
+      }
+
+      return {
+        type,
+        cleanText,
+        matchedRanges: mergedRanges,
+        timestamp: targetDate.toISOString(),
+        hasTime: hasTime,
+        isFuture: isFuture && type === 'todo',
+        dateDetected: dateDetected || hasTime,
+        repeat,
+        repeatDays,
+        repeatMonthDays,
+        repeatInterval,
+        repeatByDay,
+        repeatCount,
+        repeatUntil,
+        repeatExcludeDays,
+        durationMinutes,
+        reminderTimes
+      };
+    }
+

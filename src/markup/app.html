@@ -1,0 +1,509 @@
+      <!-- RIGHT: FULL LOCAL APP -->
+      <div id="pane-app" class="md:col-span-7 min-w-0 ql-card-radius border border-[var(--border)] bg-[var(--card)] p-4 space-y-1.5 theme-smooth">
+
+        <!-- Editorial Underline Nav -->
+        <div class="flex items-center justify-between gap-2 border-b border-[var(--card-border)]">
+          <div class="underline-track flex items-center gap-3 sm:gap-4 text-base font-semibold overflow-x-auto whitespace-nowrap no-scrollbar" id="app-tab-track">
+            <div id="app-tab-bar" class="underline-bar"></div>
+            <button onclick="setAppTab('timeline')" data-atab="timeline" class="pb-2.5 font-medium transition">Timeline</button>
+            <button onclick="setAppTab('log')" data-atab="log" class="pb-2.5 font-medium transition">Log</button>
+            <button onclick="setAppTab('notes')" data-atab="notes" class="pb-2.5 font-medium transition">Notes</button>
+            <button onclick="setAppTab('todos')" data-atab="todos" class="pb-2.5 font-medium transition">To-Do <span id="tab-todo-count" class="font-mono opacity-65"></span></button>
+          </div>
+          <button id="app-new-btn" onclick="toggleInlineComposer()" class="tap-feel mb-2 shrink-0 ql-action-pill ql-pill-radius hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ New</button>
+        </div>
+
+        <!-- INLINE +NEW COMPOSER -->
+        <div id="app-inline-composer" class="ql-card-radius border-[var(--border)] bg-[var(--background)] px-3 space-y-2 theme-smooth">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="relative shrink-0">
+              <button id="inline-mode-pill"
+                onpointerdown="onModePillDown(event, 'inline')"
+                title="Tap to cycle · Hold to pick"
+                class="tap-feel inline-flex items-center gap-1.5 px-2.5 py-1 ql-pill-radius text-xs font-medium select-none touch-none"
+                style="background: var(--ql-accent-soft); color: var(--foreground); border: 1px solid var(--ql-accent-border);">
+                <span id="inline-mode-dot" class="w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-accent);"></span>
+                <span id="inline-mode-label">Auto · Log</span>
+              </button>
+
+              <div id="inline-mode-menu" class="pop-menu-left ql-popover absolute left-0 top-full mt-1 z-30 w-28 p-1 ql-pill-radius space-y-0.5 text-xs">
+                <button type="button" data-mode-opt="auto" onclick="setComposerMode('inline', 'auto')" class="mode-opt w-full text-left px-2.5 py-1.5 rounded-md hover:bg-[var(--ql-accent-soft)]">Auto</button>
+                <button type="button" data-mode-opt="log" onclick="setComposerMode('inline', 'log')" class="mode-opt w-full text-left px-2.5 py-1.5 rounded-md hover:bg-[var(--ql-accent-soft)]">Log</button>
+                <button type="button" data-mode-opt="notes" onclick="setComposerMode('inline', 'notes')" class="mode-opt w-full text-left px-2.5 py-1.5 rounded-md hover:bg-[var(--ql-accent-soft)]">Notes</button>
+                <button type="button" data-mode-opt="todo" onclick="setComposerMode('inline', 'todo')" class="mode-opt w-full text-left px-2.5 py-1.5 rounded-md hover:bg-[var(--ql-accent-soft)]">To-Do</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1 min-w-0">
+              <button id="inline-date-btn"
+                onpointerdown="onDatePillDown(event, 'inline')"
+                title="Tap: pick time (tap again to reset to Now / auto-detect) · Hold & glide: 2D Calendar"
+                class="tap-feel inline-flex items-center gap-1 px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs font-mono select-none touch-none whitespace-nowrap shrink-0">
+                <span id="inline-date-dot" class="hidden w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--ql-future-dot);"></span>
+                <span id="inline-date-text" class="whitespace-nowrap">Now</span>
+              </button>
+
+              <button id="inline-repeat-btn"
+                onclick="openRepeatPopover(event, 'inline')"
+                title="Repeat schedule (defaults to No repeat)"
+                class="tap-feel inline-flex items-center gap-1 px-2 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] shrink-0">
+                <span>↻</span>
+                <span id="inline-repeat-text" class="hidden"></span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Quiet Format Bar (Only visible when Notes mode is active) -->
+          <div id="inline-notes-bar" class="hidden flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+            <button type="button" onclick="wrapSelection('inline', '**', '**')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)] font-bold">B</button>
+            <button type="button" onclick="wrapSelection('inline', '*', '*')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)] italic">I</button>
+            <button type="button" onclick="insertBullet('inline')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)]">• List</button>
+            <button type="button" onclick="insertOrderedBullet('inline')" class="tap-feel h-8 px-3 rounded-md bg-[var(--card)] border border-[var(--card-border)]">1. List</button>
+            <span class="ml-auto opacity-65">Auto-list · URLs link</span>
+          </div>
+
+          <div class="ql-hl-wrap bg-[var(--card)]">
+            <div id="inline-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
+            <textarea id="inline-input" rows="2" onscroll="syncComposerScroll('inline')" onkeydown="handleComposerKeydown(event, 'inline')" oninput="updateComposerLive('inline')" placeholder="Capture a log, note, or to-do..." class="ql-hl-textarea ql-pill-radius border border-[var(--card-border)] focus:outline-none resize-none theme-smooth" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'"></textarea>
+          </div>
+          <div id="inline-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
+
+          <div id="inline-photo-preview" class="hidden flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs view-enter">
+            <div class="flex items-center gap-2 min-w-0">
+              <img id="inline-photo-img" src="" alt="Attached" class="w-8 h-8 rounded-md object-cover border border-[var(--card-border)] shrink-0" />
+              <span id="inline-photo-label" class="truncate text-[var(--muted-foreground)]">Photo attached</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'inline')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('inline')" class="text-[var(--error)] hover:underline">Remove</button></div>
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="openPhotoPicker('inline')" title="Attach photo" aria-label="Attach photo" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </button>
+              <button type="button" id="inline-mic-btn" onclick="triggerComposerVoice('inline')" title="Dictate" aria-label="Dictate" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius bg-[var(--card)] border border-[var(--card-border)]">
+                <svg class="w-4 h-4" style="color: var(--ql-accent);" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="closeInlineComposer()" class="tap-feel h-8 inline-flex items-center px-3 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+              <button type="button" onclick="saveComposerEntry('inline')" class="tap-feel h-8 inline-flex items-center px-4 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RAIL VIEW -->
+        <div id="app-view-rail" class="space-y-1">
+          <div id="rail-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="scroll-today-pill" onclick="scrollToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+                <span>Today</span>
+              </button>
+              <button id="active-hashtag-pill" onclick="setHashtagFilter(null)" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
+                <span id="active-hashtag-text">#home</span>
+                <span>✕</span>
+              </button>
+              <button id="active-date-pill" onclick="clearDateFilter()" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+                <span id="active-date-text">Viewing: Today</span>
+                <span>✕</span>
+              </button>
+            </div>
+            <div id="rail-search-wrap" class="relative flex-1 max-w-[200px] ml-auto">
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="timeline-search" type="text" oninput="renderRailFeed()" placeholder="Search or #tag..." class="w-full pl-7 pr-7 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <button type="button" id="timeline-search-clear" onclick="clearSearchInput('timeline')" aria-label="Clear search" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+            </div>
+          </div>
+
+          <div id="rail-scroll-container" onscroll="onRailScroll()" class="relative feed-scroll pr-1">
+            <div id="timeline-list"></div>
+          </div>
+        </div>
+
+        <!-- TO-DO VIEW -->
+        <div id="app-view-todos" class="hidden space-y-1">
+          <div id="todo-toolbar" class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="todo-scroll-today-pill" onclick="scrollTodoToToday()" class="hidden tap-feel ql-action-pill ql-pill-radius" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+                <span>Today</span>
+              </button>
+              <button id="todo-date-pill" onclick="clearDateFilter()" class="hidden tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+                <span id="todo-date-text">Viewing: Today</span>
+                <span>✕</span>
+              </button>
+            </div>
+            <div id="todo-search-wrap" class="relative flex-1 max-w-[200px] ml-auto">
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input id="todo-search" type="text" oninput="renderTodos()" placeholder="Search or #tag..." class="w-full pl-7 pr-7 py-1 bg-transparent border-b border-[var(--card-border)] text-xs focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+              <button type="button" id="todo-search-clear" onclick="clearSearchInput('todo')" aria-label="Clear search" class="hidden absolute right-1 top-1/2 -translate-y-1/2 w-5 h-5 inline-flex items-center justify-center rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">✕</button>
+            </div>
+          </div>
+          <div id="todo-scroll-container" onscroll="onTodoScroll()" class="relative feed-scroll pr-1">
+            <div id="app-todo-future"></div>
+            <div id="app-todo-active"></div>
+            <div class="mt-2 pt-2 border-t border-[var(--card-border)] space-y-1">
+              <div class="flex items-center justify-between px-1 text-xs text-[var(--muted-foreground)]">
+                <span class="font-medium">Archived (<span id="archive-count" class="font-mono">0</span>)</span>
+                <button onclick="clearArchivedTodos()" class="hover:text-[var(--error)] transition">Clear</button>
+              </div>
+              <div id="app-todo-archived"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LOCAL DATA & SETTINGS VIEW -->
+        <div id="app-view-export" class="hidden space-y-2 text-xs">
+          <!-- GROUP 1: APPEARANCE (open by default) -->
+          <details class="settings-acc ql-card-radius" data-settings-group="appearance" open>
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Appearance</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Theme, mode &amp; text size</div>
+              </div>
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div id="color-mode-controls" class="inline-flex items-center rounded-lg border border-[var(--card-border)] bg-[var(--background)] p-0.5 text-[11px]">
+                  <button type="button" data-cmode="system" onclick="setColorMode('system')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Auto</button>
+                  <button type="button" data-cmode="light" onclick="setColorMode('light')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Light</button>
+                  <button type="button" data-cmode="dark" onclick="setColorMode('dark')" class="tap-feel px-2 py-0.5 rounded-md font-medium transition">Dark</button>
+                </div>
+                <button type="button" onclick="toggleCornerFeel()" id="feel-toggle-btn" class="tap-feel px-2.5 py-0.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Corners: Soft</button>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2" id="theme-swatches"></div>
+                  <label class="relative w-5 h-5 rounded-full border border-[var(--card-border)] cursor-pointer overflow-hidden flex items-center justify-center hover:scale-110 transition" title="Custom accent color">
+                    <input id="custom-color-input" type="color" value="#4d7c6f" oninput="applyCustomAccent(this.value)" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer" />
+                    <svg class="w-3 h-3 text-[var(--muted-foreground)] pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+                  </label>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-log-soft); color: var(--ql-col-log);">● Log</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-notes-soft); color: var(--ql-col-notes);">● Notes</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-todo-soft); color: var(--ql-col-todo);">□ To-Do</span>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓ Done</span>
+                </div>
+              </div>
+              <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+                <div class="space-y-1.5">
+                  <span class="text-[var(--muted-foreground)] font-medium block">Text size</span>
+                  <div id="font-scale-controls" class="grid grid-cols-4 gap-1.5 w-full">
+                    <button type="button" data-fscale="sm" onclick="setFontScale('sm')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Small</button>
+                    <button type="button" data-fscale="md" onclick="setFontScale('md')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Default</button>
+                    <button type="button" data-fscale="lg" onclick="setFontScale('lg')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">Large</button>
+                    <button type="button" data-fscale="xl" onclick="setFontScale('xl')" style="font-size: 12px;" class="tap-feel px-1 py-1.5 text-center whitespace-nowrap ql-pill-radius border border-[var(--card-border)] font-medium transition">XL</button>
+                  </div>
+                </div>
+                <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2 overflow-hidden">
+                  <span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">9:30 AM</span>
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-log);"></span>
+                  <span class="text-sm min-w-0 flex-1 truncate">Morning coffee</span>
+                  <span class="hashtag-chip shrink-0">#health</span>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- GROUP 2: BEHAVIOR & PARSING -->
+          <details class="settings-acc ql-card-radius" data-settings-group="behavior">
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Behavior &amp; Parsing</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Timeline, clock, stripping &amp; auto-tags</div>
+              </div>
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-3">
+              <!-- Timeline & Widget Pinned Non-Dated To-Dos -->
+              <div class="space-y-2">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Timeline &amp; Widget</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Timeline pinned <span class="whitespace-nowrap">to-dos</span></span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-timeline-undated-dec" onclick="stepPinnedTodos('timeline', -1)" aria-label="Decrease timeline pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-timeline-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
+                      <button type="button" id="setting-timeline-undated-inc" onclick="stepPinnedTodos('timeline', 1)" aria-label="Increase timeline pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Widget pinned <span class="whitespace-nowrap">to-dos</span></span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-widget-undated-dec" onclick="stepPinnedTodos('widget', -1)" aria-label="Decrease widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-widget-undated-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
+                      <button type="button" id="setting-widget-undated-inc" onclick="stepPinnedTodos('widget', 1)" aria-label="Increase widget pinned to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Timeline upcoming events</span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-timeline-future-dec" onclick="stepPinnedTodos('timelineFuture', -1)" aria-label="Decrease timeline upcoming events" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-timeline-future-val" class="w-6 text-center font-mono text-xs font-semibold">10</span>
+                      <button type="button" id="setting-timeline-future-inc" onclick="stepPinnedTodos('timelineFuture', 1)" aria-label="Increase timeline upcoming events" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Widget upcoming to-dos <span class="opacity-70">(scroll up)</span></span>
+                    <div class="inline-flex items-center gap-1 select-none">
+                      <button type="button" id="setting-widget-future-dec" onclick="stepPinnedTodos('widgetFuture', -1)" aria-label="Decrease widget upcoming to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">◀</button>
+                      <span id="setting-widget-future-val" class="w-6 text-center font-mono text-xs font-semibold">3</span>
+                      <button type="button" id="setting-widget-future-inc" onclick="stepPinnedTodos('widgetFuture', 1)" aria-label="Increase widget upcoming to-dos" class="tap-feel w-6 h-6 ql-pill-radius flex items-center justify-center border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)] text-[10px] leading-none">▶</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="pt-0.5 space-y-0.5">
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input id="setting-gestures-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                    <span>Enable swipe gestures</span>
+                  </label>
+                  <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Swipe → right on a to-do to complete &amp; archive · Swipe ← left on any entry to delete.</p>
+                </div>
+                <div class="pt-0.5 space-y-0.5">
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input id="setting-autoroll-missed" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                    <span>Auto-roll missed to-dos to today</span>
+                  </label>
+                  <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Brings overdue dated to-dos up under Today with a soft overdue highlight.</p>
+                </div>
+                <label class="inline-flex items-center gap-2 pt-0.5 cursor-pointer select-none">
+                  <input id="setting-autolog-todo" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Auto-log completed to-dos</span>
+                </label>
+                <label class="inline-flex items-center gap-2 pt-0.5 cursor-pointer select-none">
+                  <input id="setting-haptics-enabled" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Haptic feedback on drums, calendar &amp; check-offs</span>
+                </label>
+              </div>
+
+              <!-- Date & Time Preferences + Custom Day-Part Anchor Hours -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Date &amp; Time</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Clock format</span>
+                    <div id="time-format-controls" class="inline-flex items-center gap-1">
+                      <button type="button" data-tfmt="12h" onclick="setTimeFormat('12h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">12h</button>
+                      <button type="button" data-tfmt="24h" onclick="setTimeFormat('24h')" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">24h</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)]">
+                    <span class="text-[var(--muted-foreground)]">Week starts</span>
+                    <div id="week-start-controls" class="inline-flex items-center gap-1">
+                      <button type="button" data-wstart="0" onclick="setWeekStart(0)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Sun</button>
+                      <button type="button" data-wstart="1" onclick="setWeekStart(1)" class="tap-feel px-2 py-0.5 ql-pill-radius border border-[var(--card-border)] text-[11px] font-medium transition">Mon</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="space-y-1">
+                  <span class="text-[11px] text-[var(--muted-foreground)] block">Anchor hours (used for NL phrases &amp; time picker presets · hold &amp; drag)</span>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" id="setting-hour-morning-btn" onpointerdown="onSettingsDayHourDown(event, 'morning')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                      <span class="text-[10px] text-[var(--muted-foreground)]">Morning</span>
+                      <span id="setting-hour-morning-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">9:00 AM</span>
+                    </button>
+                    <button type="button" id="setting-hour-afternoon-btn" onpointerdown="onSettingsDayHourDown(event, 'afternoon')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                      <span class="text-[10px] text-[var(--muted-foreground)]">Afternoon</span>
+                      <span id="setting-hour-afternoon-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">3:00 PM</span>
+                    </button>
+                    <button type="button" id="setting-hour-evening-btn" onpointerdown="onSettingsDayHourDown(event, 'evening')" class="tap-feel flex flex-col items-center py-1.5 px-2 ql-pill-radius bg-[var(--background)] border select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border);">
+                      <span class="text-[10px] text-[var(--muted-foreground)]">Evening</span>
+                      <span id="setting-hour-evening-label" class="font-mono text-xs font-semibold" style="color: var(--ql-accent);">6:00 PM</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Title Stripping -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-1.5">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Title Stripping</span>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-strip-title" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Strip parsed dates, times &amp; repeat phrases from saved title</span>
+                </label>
+                <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Parsed tokens are underlined in your accent color while typing, and struck through when stripping is on.</p>
+              </div>
+
+              <!-- Auto-Tag Rules (1-line drill-down) -->
+              <div class="pt-2.5 border-t border-[var(--card-border)]">
+                <button type="button" id="open-autotag-rules-btn" onclick="openAutoTagRulesModal()" class="tap-feel w-full flex items-center justify-between gap-2 px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] hover:border-[var(--ql-accent-border)] text-left transition">
+                  <div class="min-w-0">
+                    <span class="font-medium text-[var(--foreground)]">Auto-Tag Rules</span>
+                    <span class="text-[11px] text-[var(--muted-foreground)] block truncate">Assign #hashtags from keywords automatically</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span id="settings-autotag-count" class="px-2 py-0.5 rounded-full text-[10px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent);">2 active</span>
+                    <span class="text-sm text-[var(--muted-foreground)] leading-none">›</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </details>
+
+          <!-- GROUP 3: REMINDERS & SYNC -->
+          <details class="settings-acc ql-card-radius" data-settings-group="sync">
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Reminders &amp; Sync</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Alerts &amp; Google Calendar</div>
+              </div>
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-3">
+              <!-- Notifications & Morning Reminder -->
+              <div class="space-y-2">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Notifications</span>
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-default-notify" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Default notifications ON for new scheduled to-dos</span>
+                </label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input id="setting-morning-reminder" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                    <span>Morning reminder for non-dated to-dos</span>
+                  </label>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="setting-morning-time-btn" onpointerdown="onSettingsMorningTimeDown(event)" title="Hold &amp; drag to scroll from 9:00 AM · Release to set" class="tap-feel inline-flex items-center gap-1.5 ql-pill-radius bg-[var(--background)] border px-2.5 py-1 font-mono text-xs font-medium hover:opacity-90 select-none touch-none cursor-ns-resize" style="border-color: var(--ql-accent-border); color: var(--ql-accent);"><span id="setting-morning-time-label">8:00 AM</span><span class="opacity-65 text-[10px]">▾</span></button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Google Calendar Sync Settings -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Google Calendar Sync</span>
+                  <span id="gcal-status-badge" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-[var(--secondary)] text-[var(--muted-foreground)]">Off</span>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-gcal-connected" type="checkbox" onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                  <span>Connect Google Calendar (device calendar API / zero Alden server)</span>
+                </label>
+                <div id="gcal-options-panel" class="hidden pl-5 space-y-2 pt-1 view-enter">
+                  <div class="space-y-1.5">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                      <input id="setting-gcal-todos" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                      <span>Sync Future To-Dos to calendar</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none">
+                      <input id="setting-gcal-pull" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
+                      <span>Pull future events (including shared &amp; invited)</span>
+                    </label>
+                  </div>
+                  <div class="space-y-1 pt-0.5">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Calendars to sync</span>
+                      <button type="button" id="gcal-sync-now-btn" onclick="syncNowGoogleCalendar()" class="tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Sync now</button>
+                    </div>
+                    <div id="gcal-calendar-list" class="space-y-1 text-xs"></div>
+                  </div>
+                  <p class="text-[11px] text-[var(--muted-foreground)]">Archived to-dos are kept on Google Calendar (never deleted). Archiving a future to-do today moves its date to today.</p>
+                  <div class="space-y-1">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                      <label for="setting-gcal-hashtags" class="text-[var(--muted-foreground)]">Only sync entries with these hashtags (optional)</label>
+                      <button type="button" onclick="openAutoTagRulesModal()" class="text-[11px] font-medium hover:underline shrink-0" style="color: var(--ql-accent);">Auto-tag rules ›</button>
+                    </div>
+                    <input id="setting-gcal-hashtags" type="text" oninput="saveSettings()" placeholder="#cal, #bills, #work  (blank = all selected)" class="w-full ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] px-2.5 py-1.5 text-xs font-mono focus:outline-none" onfocus="this.style.borderColor='var(--ql-accent)'" onblur="this.style.borderColor='var(--card-border)'" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- GROUP 4: PRIVACY & DATA -->
+          <details class="settings-acc ql-card-radius" data-settings-group="privacy">
+            <summary>
+              <div class="min-w-0">
+                <div class="font-medium text-sm text-[var(--foreground)]">Privacy &amp; Data</div>
+                <div class="text-[11px] text-[var(--muted-foreground)]">Biometrics, backup &amp; export</div>
+              </div>
+              <svg class="settings-acc-chev w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </summary>
+            <div class="settings-acc-body space-y-3">
+              <!-- Security / Biometric Unlock -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Security</span>
+                  <button type="button" id="lock-now-btn" onclick="lockApp()" class="hidden tap-feel px-2.5 py-0.5 ql-pill-radius text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">Lock now</button>
+                </div>
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input id="setting-biometric-lock" type="checkbox" onchange="onBiometricToggleChange(this)" style="accent-color: var(--ql-accent);" />
+                  <span>Biometric / device unlock on open &amp; resume</span>
+                </label>
+                <p class="text-[11px] text-[var(--muted-foreground)] pl-5">Uses Face ID, fingerprint, or device screen lock when supported.</p>
+              </div>
+
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Local-Only Storage</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-medium" style="background: var(--ql-accent-soft);">Offline · No Account</span>
+                </div>
+                <p class="text-[var(--muted-foreground)]">All entries stay strictly on your device. Future to-dos can optionally open in Google Calendar via a zero-account link.</p>
+                <p id="storage-stats" class="font-mono text-[var(--muted-foreground)]"></p>
+              </div>
+
+              <!-- Local Markdown Folder Sync ("Back up now") -->
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Local Markdown Backup</span>
+                    <span id="backup-status-text" class="text-[11px] text-[var(--muted-foreground)]">Not backed up yet · Saves per-day .md files locally</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="backup-change-folder-btn" onclick="backupToLocalMarkdownFolder(true)" class="tap-feel px-2.5 py-1.5 ql-pill-radius text-xs border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Change folder</button>
+                    <button type="button" onclick="restoreFromBackup()" class="tap-feel px-3 py-1.5 ql-pill-radius text-xs font-medium border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-[var(--foreground)]">Restore backup</button>
+                    <button type="button" onclick="backupToLocalMarkdownFolder(false)" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Back up now</button>
+                    <input id="restore-backup-input" type="file" accept=".json,.md,.txt" multiple class="hidden" onchange="handleRestoreBackupFiles(event)" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <div class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Export</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <button onclick="exportData('md')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
+                    <div class="font-semibold">Markdown</div>
+                    <div class="text-[var(--muted-foreground)]">.md</div>
+                  </button>
+                  <button onclick="exportData('json')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
+                    <div class="font-semibold">JSON</div>
+                    <div class="text-[var(--muted-foreground)]">.json</div>
+                  </button>
+                  <button onclick="exportData('csv')" class="tap-feel p-2.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] hover:border-[var(--ql-accent-border)] text-left space-y-0.5">
+                    <div class="font-semibold">CSV</div>
+                    <div class="text-[var(--muted-foreground)]">.csv</div>
+                  </button>
+                </div>
+              </div>
+
+              <div id="export-preview-box" class="hidden space-y-1.5 view-enter">
+                <div class="flex items-center justify-between">
+                  <span id="export-preview-title" class="font-medium">Preview</span>
+                  <div class="flex gap-2">
+                    <button onclick="copyExportText()" class="hover:underline" style="color: var(--ql-accent);">Copy</button>
+                    <button onclick="document.getElementById('export-preview-box').classList.add('hidden')" class="text-[var(--muted-foreground)]">Hide</button>
+                  </div>
+                </div>
+                <pre id="export-preview-content" class="p-2.5 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] font-mono text-xs overflow-x-auto max-h-40 whitespace-pre-wrap"></pre>
+              </div>
+
+              <div class="pt-2.5 border-t border-[var(--card-border)] flex items-center justify-between">
+                <span class="text-[var(--muted-foreground)]">Clear all local entries on this device</span>
+                <button type="button" onclick="clearAllLocalData()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--error)] hover:bg-[var(--secondary)]">Clear Data</button>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <!-- Unified Bottom App Bar: Settings Cog (left) · Go to Date (right) -->
+        <div id="app-bottom-bar" class="flex items-center justify-between gap-3 pt-2.5 border-t border-[var(--card-border)] text-xs">
+          <button type="button" id="app-settings-cog-btn" onclick="toggleSettingsView()" title="Settings" aria-label="Settings" class="tap-feel inline-flex items-center justify-center w-11 h-11 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+          <button type="button" id="app-goto-date-btn" onclick="openGotoDateModal()" class="tap-feel ml-auto inline-flex items-center gap-2 h-11 px-4 text-sm font-medium ql-action-pill ql-pill-radius" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Go to date</span>
+          </button>
+        </div>
+      </div>
+

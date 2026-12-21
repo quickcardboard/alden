@@ -1,0 +1,17 @@
+  <!-- BIOMETRIC LOCK SCREEN -->
+  <div id="alden-lock-screen" class="fixed inset-0 z-[70] flex flex-col items-center justify-center p-6 bg-[var(--background)]/92 text-center space-y-4">
+    <div class="w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg" style="background: var(--ql-accent);">
+      <svg class="w-10 h-10" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M8.5 24.5L16 6.5L23.5 24.5" stroke="#f7f5f0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="7.5" x2="16" y2="24.5" stroke="#f7f5f0" stroke-width="1.3" opacity="0.9"/><line x1="11.5" y1="16.8" x2="20.5" y2="16.8" stroke="#f7f5f0" stroke-width="2" stroke-linecap="round"/><circle cx="16" cy="16.8" r="2.8" fill="#c6834c"/></svg>
+    </div>
+    <div class="space-y-1">
+      <h2 id="lock-screen-title" class="text-base font-semibold tracking-tight">Alden is locked</h2>
+      <p id="lock-screen-subtitle" class="text-xs text-[var(--muted-foreground)]">Verify your identity to view your entries.</p>
+    </div>
+    <button type="button" onclick="unlockWithBiometrics()" class="tap-feel inline-flex items-center gap-2 px-5 py-2.5 ql-pill-radius text-xs font-medium shadow hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 11a3 3 0 0 0-3 3c0 2.5 1 4.5 2.5 6"/><path d="M15 14a3 3 0 0 0-3-3"/><path d="M6.5 14a5.5 5.5 0 0 1 11 0c0 2-.5 3.5-1.2 5"/><path d="M4 11.5a8 8 0 0 1 16 0"/></svg>
+      <span id="lock-screen-btn-label">Unlock with Biometrics</span>
+    </button>
+    <button type="button" id="lock-screen-cancel-btn" onclick="cancelBiometricPrompt()" class="hidden tap-feel px-4 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+    <p id="lock-screen-status" class="text-[11px] text-[var(--muted-foreground)] min-h-[16px]"></p>
+  </div>
+

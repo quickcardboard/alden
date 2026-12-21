@@ -1,0 +1,500 @@
+    function renderRailFeed() {
+      const q = (document.getElementById('timeline-search').value || '').toLowerCase().trim();
+      const tlClear = document.getElementById('timeline-search-clear');
+      if (tlClear) tlClear.classList.toggle('hidden', q.length === 0);
+      const tab = state.appTab;
+      const dateFilter = state.activeDateFilter;
+      const jumpedKey = state.jumpedDateKey;
+      const todayKey = toLocalDateKey(new Date());
+      const filterByTab = (e) => tab === 'log' ? e.type === 'log' : tab === 'notes' ? e.type === 'notes' : true;
+      const filterByTag = (e) => !state.hashtagFilter || e.text.toLowerCase().includes(state.hashtagFilter.toLowerCase());
+      const filterByDate = (e) => !dateFilter || toLocalDateKey(e.timestamp) === dateFilter;
+
+      // Active hashtag pill
+      const tagPill = document.getElementById('active-hashtag-pill');
+      if (state.hashtagFilter) {
+        document.getElementById('active-hashtag-text').textContent = state.hashtagFilter;
+        tagPill.classList.remove('hidden');
+      } else {
+        tagPill.classList.add('hidden');
+      }
+
+      // Active date pill
+      const datePill = document.getElementById('active-date-pill');
+      if (datePill) {
+        if (dateFilter) {
+          document.getElementById('active-date-text').textContent = `Viewing: ${formatDateKeyLabel(dateFilter)}`;
+          datePill.classList.remove('hidden');
+        } else {
+          datePill.classList.add('hidden');
+        }
+      }
+
+      const futures = db.entries
+        .filter(e => e.isFuture && !e.archived && filterByTab(e) && filterByTag(e) && filterByDate(e))
+        .filter(e => !q || e.text.toLowerCase().includes(q))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      // Pinned non-dated active To-Dos (only on Timeline tab when unfiltered)
+      let pinnedTodos = [];
+      let totalUndatedCount = 0;
+      const showPinned = tab === 'timeline' && !dateFilter && !q && !state.hashtagFilter;
+      if (showPinned) {
+        const allUndated = db.entries
+          .filter(e => e.type === 'todo' && !e.isFuture && !e.archived && e.isDated === false)
+          .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        totalUndatedCount = allUndated.length;
+        const limit = Math.max(0, db.settings.timelineUndatedCount ?? 3);
+        pinnedTodos = allUndated.slice(0, limit);
+      }
+      const pinnedIds = new Set(pinnedTodos.map(e => e.id));
+
+      const rollOverdue = db.settings.autoRollMissedTodos !== false && tab === 'timeline' && !dateFilter;
+      const rolledMissed = rollOverdue
+        ? db.entries
+            .filter(e => isOverdueTodo(e) && filterByTag(e) && (!q || e.text.toLowerCase().includes(q)))
+            .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+        : [];
+      const rolledIds = new Set(rolledMissed.map(e => e.id));
+
+      const past = db.entries
+        .filter(e => !e.isFuture && !e.archived && !pinnedIds.has(e.id) && !rolledIds.has(e.id) && filterByTab(e) && filterByTag(e) && filterByDate(e))
+        .filter(e => !q || e.text.toLowerCase().includes(q))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      const el = document.getElementById('timeline-list');
+      if (!futures.length && !rolledMissed.length && !pinnedTodos.length && !past.length && !jumpedKey) {
+        if (dateFilter) {
+          const lbl = formatDateKeyLabel(dateFilter);
+          el.innerHTML = renderDateDividerHTML(dateFilter, lbl, dateFilter === todayKey, true);
+        } else {
+          el.innerHTML = `<div class="py-8 text-center text-xs text-[var(--muted-foreground)]">Your timeline is clear — tap + New to capture.</div>`;
+        }
+        return;
+      }
+
+      const isFiltered = !!(q || state.hashtagFilter || dateFilter);
+      let html = '';
+
+      let hasRenderedFutures = false;
+      if (!isFiltered) {
+        const futLimit = Math.max(0, Math.min(20, db.settings.timelineFutureCount ?? 10));
+        let visibleFutures = futLimit > 0 ? futures.slice(-futLimit) : [];
+        if (jumpedKey && jumpedKey > todayKey) {
+          const visIds = new Set(visibleFutures.map(e => e.id));
+          const extraJumped = futures.filter(e => toLocalDateKey(e.timestamp) === jumpedKey && !visIds.has(e.id));
+          if (extraJumped.length) {
+            visibleFutures = visibleFutures.concat(extraJumped).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+          }
+        }
+
+        const futureByDay = new Map();
+        for (const e of visibleFutures) {
+          const k = toLocalDateKey(e.timestamp);
+          if (!futureByDay.has(k)) futureByDay.set(k, []);
+          futureByDay.get(k).push(e);
+        }
+        const pastByDay = new Map();
+        for (const e of past) {
+          const k = toLocalDateKey(e.timestamp);
+          if (!pastByDay.has(k)) pastByDay.set(k, []);
+          pastByDay.get(k).push(e);
+        }
+
+        const futureDaySet = new Set(futureByDay.keys());
+        if (jumpedKey && jumpedKey > todayKey) futureDaySet.add(jumpedKey);
+
+        const pastDaySet = new Set();
+        for (const k of pastByDay.keys()) {
+          if (k !== todayKey) pastDaySet.add(k);
+        }
+        if (jumpedKey && jumpedKey < todayKey) pastDaySet.add(jumpedKey);
+
+        const futureDayKeys = Array.from(futureDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+        const pastDayKeys = Array.from(pastDaySet).sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+        hasRenderedFutures = futureDayKeys.length > 0;
+
+        if (futureDayKeys.length) {
+          html += `<div class="future-zone py-1 mb-1">`;
+          for (const dayKey of futureDayKeys) {
+            const dayEntries = futureByDay.get(dayKey) || [];
+            html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length });
+            dayEntries.forEach((e, i) => {
+              html += renderRailRow(e, i, dayEntries.length, {
+                isFuture: true,
+                connectTop: i > 0,
+                connectBottom: i < dayEntries.length - 1
+              });
+            });
+          }
+          html += `</div>`;
+        }
+
+        html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
+
+        if (rolledMissed.length) {
+          html += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
+          html += `<div class="px-1.5 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${rolledMissed.length}</div>`;
+          html += rolledMissed.map((e, i) =>
+            renderRailRow(e, i, rolledMissed.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        if (pinnedTodos.length) {
+          html += `<div class="mb-1.5 pb-1.5 border-b border-[var(--card-border)]">`;
+          html += `
+            <div class="flex items-center justify-between px-1.5 pt-1 pb-0.5 text-[11px] font-medium">
+              <span style="color: var(--ql-col-todo);">To-Do · showing ${pinnedTodos.length} of ${totalUndatedCount}</span>
+              ${totalUndatedCount > pinnedTodos.length ? `<button type="button" onclick="setAppTab('todos')" class="hover:underline" style="color: var(--ql-accent);">See all →</button>` : ''}
+            </div>
+          `;
+          html += pinnedTodos.map((e, i) =>
+            renderRailRow(e, i, pinnedTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        const todayEntries = pastByDay.get(todayKey) || [];
+        todayEntries.forEach((e, i) => {
+          html += renderRailRow(e, i, todayEntries.length, {
+            isFuture: false,
+            connectTop: i > 0,
+            connectBottom: i < todayEntries.length - 1
+          });
+        });
+
+        for (const dayKey of pastDayKeys) {
+          const dayEntries = pastByDay.get(dayKey) || [];
+          html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length });
+          dayEntries.forEach((e, i) => {
+            html += renderRailRow(e, i, dayEntries.length, {
+              isFuture: false,
+              connectTop: i > 0,
+              connectBottom: i < dayEntries.length - 1
+            });
+          });
+        }
+
+        html += `<div class="h-[90vh] pointer-events-none" aria-hidden="true"></div>`;
+      } else {
+        const hasFutureJumped = jumpedKey && jumpedKey > todayKey;
+        let jumpedFutureInserted = false;
+        const futureDayKeys = new Set(futures.map(e => toLocalDateKey(e.timestamp)));
+
+        if (futures.length || hasFutureJumped) {
+          html += `<div class="future-zone py-1 mb-1">`;
+          let lastFutDayKey = null;
+          futures.forEach((e, i) => {
+            const dayKey = toLocalDateKey(e.timestamp);
+            if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
+              html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+              jumpedFutureInserted = true;
+            }
+            if (dayKey !== lastFutDayKey) {
+              lastFutDayKey = dayKey;
+              html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
+            }
+            const nextDifferentDay = i < futures.length - 1 && toLocalDateKey(futures[i + 1].timestamp) !== dayKey;
+            const prevDifferentDay = i === 0 || toLocalDateKey(futures[i - 1].timestamp) !== dayKey;
+            html += renderRailRow(e, i, futures.length, {
+              isFuture: true,
+              connectTop: !prevDifferentDay,
+              connectBottom: i < futures.length - 1 && !nextDifferentDay
+            });
+          });
+          if (hasFutureJumped && !jumpedFutureInserted && !futureDayKeys.has(jumpedKey)) {
+            html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+          }
+          html += `</div>`;
+        }
+
+        html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
+
+        if (rolledMissed.length) {
+          html += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
+          html += `<div class="px-1.5 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${rolledMissed.length}</div>`;
+          html += rolledMissed.map((e, i) =>
+            renderRailRow(e, i, rolledMissed.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        if (pinnedTodos.length) {
+          html += `<div class="mb-1.5 pb-1.5 border-b border-[var(--card-border)]">`;
+          html += `
+            <div class="flex items-center justify-between px-1.5 pt-1 pb-0.5 text-[11px] font-medium">
+              <span style="color: var(--ql-col-todo);">To-Do · showing ${pinnedTodos.length} of ${totalUndatedCount}</span>
+              ${totalUndatedCount > pinnedTodos.length ? `<button type="button" onclick="setAppTab('todos')" class="hover:underline" style="color: var(--ql-accent);">See all →</button>` : ''}
+            </div>
+          `;
+          html += pinnedTodos.map((e, i) =>
+            renderRailRow(e, i, pinnedTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+          ).join('');
+          html += `</div>`;
+        }
+
+        const hasPastJumped = jumpedKey && jumpedKey < todayKey;
+        let jumpedPastInserted = false;
+        const pastDayKeys = new Set(past.map(e => toLocalDateKey(e.timestamp)));
+
+        if (past.length) {
+          let lastDayKey = todayKey;
+          past.forEach((e, i) => {
+            const dayKey = toLocalDateKey(e.timestamp);
+            if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey) && dayKey < jumpedKey) {
+              html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+              jumpedPastInserted = true;
+            }
+            if (dayKey !== lastDayKey) {
+              lastDayKey = dayKey;
+              html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey);
+            }
+            const nextDifferentDay = i < past.length - 1 && toLocalDateKey(past[i + 1].timestamp) !== dayKey;
+            const prevDifferentDay = i === 0 || toLocalDateKey(past[i - 1].timestamp) !== dayKey;
+            html += renderRailRow(e, i, past.length, {
+              isFuture: false,
+              connectTop: !prevDifferentDay,
+              connectBottom: i < past.length - 1 && !nextDifferentDay
+            });
+          });
+        }
+        if (hasPastJumped && !jumpedPastInserted && !pastDayKeys.has(jumpedKey)) {
+          html += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true);
+        }
+      }
+
+      el.innerHTML = html;
+
+      // Wire up swipe gestures on rendered rows
+      el.querySelectorAll('[data-swipe-id]').forEach(row => {
+        attachSwipe(row, row.dataset.swipeId, row.dataset.swipeTodo === '1');
+      });
+
+      if (!state.initialScrollDone && !isFiltered && hasRenderedFutures) {
+        state.initialScrollDone = true;
+        requestAnimationFrame(() => {
+          const sc = document.getElementById('rail-scroll-container');
+          const anchor = document.getElementById('today-anchor');
+          if (sc && anchor) scrollAnchorToTop(sc, anchor, false);
+          onRailScroll();
+        });
+      } else {
+        requestAnimationFrame(onRailScroll);
+      }
+    }
+
+    function renderTodos() {
+      const dateFilter = state.activeDateFilter;
+      const todayKey = toLocalDateKey(new Date());
+      const q = ((document.getElementById('todo-search') && document.getElementById('todo-search').value) || '').toLowerCase().trim();
+      const tdClear = document.getElementById('todo-search-clear');
+      if (tdClear) tdClear.classList.toggle('hidden', q.length === 0);
+      const filterByDate = (e, useCompleted = false) => !dateFilter || toLocalDateKey(useCompleted ? (e.completedAt || e.timestamp) : e.timestamp) === dateFilter;
+      const filterByQ = (e) => !q || (e.text || '').toLowerCase().includes(q);
+
+      const todoDatePill = document.getElementById('todo-date-pill');
+      if (todoDatePill) {
+        if (dateFilter) {
+          document.getElementById('todo-date-text').textContent = `Viewing: ${formatDateKeyLabel(dateFilter)}`;
+          todoDatePill.classList.remove('hidden');
+        } else {
+          todoDatePill.classList.add('hidden');
+        }
+      }
+
+      const futureTodos = db.entries
+        .filter(e => e.type === 'todo' && e.isFuture && !e.archived && filterByDate(e) && filterByQ(e))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      const allActive = db.entries
+        .filter(e => e.type === 'todo' && !e.isFuture && !e.archived && filterByDate(e) && filterByQ(e));
+      const rollOverdue = db.settings.autoRollMissedTodos !== false && !dateFilter;
+      const overdueTodos = rollOverdue
+        ? allActive.filter(e => isOverdueTodo(e)).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
+        : [];
+      const overdueIds = new Set(overdueTodos.map(e => e.id));
+      const undatedTodos = allActive
+        .filter(e => !overdueIds.has(e.id) && e.isDated === false)
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      const undatedIds = new Set(undatedTodos.map(e => e.id));
+      const datedTodos = allActive
+        .filter(e => !overdueIds.has(e.id) && !undatedIds.has(e.id))
+        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      const archived = db.entries.filter(e => e.type === 'todo' && e.archived && !e.hiddenFromTodoArchive && filterByDate(e, true) && filterByQ(e));
+
+      document.getElementById('tab-todo-count').textContent = allActive.length ? `${allActive.length}` : '';
+      document.getElementById('archive-count').textContent = archived.length;
+      const autoLogEl = document.getElementById('setting-autolog-todo');
+      if (autoLogEl) autoLogEl.checked = !!db.settings.autoLogTodo;
+
+      const jumpedKey = state.jumpedDateKey;
+      const futDaySet = new Set(futureTodos.map(f => toLocalDateKey(f.timestamp)));
+      const hasFutJump = jumpedKey && jumpedKey > todayKey;
+      const futEl = document.getElementById('app-todo-future');
+      if (futureTodos.length || hasFutJump) {
+        let fHtml = `<div class="future-zone py-1 mb-1">`;
+        let lastFutDay = null;
+        let jumpedFutInserted = false;
+        futureTodos.forEach((f, i) => {
+          const dayKey = toLocalDateKey(f.timestamp);
+          if (hasFutJump && !jumpedFutInserted && !futDaySet.has(jumpedKey) && dayKey < jumpedKey) {
+            fHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+            jumpedFutInserted = true;
+          }
+          if (dayKey !== lastFutDay) {
+            lastFutDay = dayKey;
+            fHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { idPrefix: 'todo-day-anchor-' });
+          }
+          const nextDiff = i < futureTodos.length - 1 && toLocalDateKey(futureTodos[i + 1].timestamp) !== dayKey;
+          const prevDiff = i === 0 || toLocalDateKey(futureTodos[i - 1].timestamp) !== dayKey;
+          fHtml += renderRailRow(f, i, futureTodos.length, {
+            isFuture: true,
+            connectTop: !prevDiff,
+            connectBottom: i < futureTodos.length - 1 && !nextDiff
+          });
+        });
+        if (hasFutJump && !jumpedFutInserted && !futDaySet.has(jumpedKey)) {
+          fHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+        }
+        fHtml += `</div>`;
+        futEl.innerHTML = fHtml;
+      } else {
+        futEl.innerHTML = '';
+      }
+      futEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
+
+      const actEl = document.getElementById('app-todo-active');
+      let aHtml = `<div id="todo-today-anchor">${renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey, { idPrefix: 'todo-day-anchor-' }).replace('id="todo-today-anchor"', '')}</div>`;
+      if (overdueTodos.length) {
+        aHtml += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
+        aHtml += `<div class="px-1 pt-1 pb-0.5 text-[11px] font-medium" style="color: var(--ql-overdue);">Overdue · ${overdueTodos.length}</div>`;
+        aHtml += overdueTodos.map((t, i) =>
+          renderRailRow(t, i, overdueTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+        ).join('');
+        aHtml += `</div>`;
+      }
+      if (undatedTodos.length) {
+        aHtml += `<div class="mb-1.5 pb-1.5 border-b border-[var(--card-border)]">`;
+        aHtml += undatedTodos.map((t, i) =>
+          renderRailRow(t, i, undatedTodos.length, { isFuture: false, connectTop: false, connectBottom: false })
+        ).join('');
+        aHtml += `</div>`;
+      }
+      const hasPastJump = jumpedKey && jumpedKey < todayKey;
+      const datedDaySet = new Set(datedTodos.map(t => toLocalDateKey(t.timestamp)));
+      let jumpedPastInserted = false;
+      if (datedTodos.length) {
+        let lastDayKey = todayKey;
+        datedTodos.forEach((t, i) => {
+          const dayKey = toLocalDateKey(t.timestamp);
+          if (hasPastJump && !jumpedPastInserted && !datedDaySet.has(jumpedKey) && dayKey < jumpedKey) {
+            aHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+            jumpedPastInserted = true;
+          }
+          if (dayKey !== lastDayKey) {
+            lastDayKey = dayKey;
+            aHtml += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { idPrefix: 'todo-day-anchor-' });
+          }
+          const nextDiff = i < datedTodos.length - 1 && toLocalDateKey(datedTodos[i + 1].timestamp) !== dayKey;
+          const prevDiff = i === 0 || toLocalDateKey(datedTodos[i - 1].timestamp) !== dayKey;
+          aHtml += renderRailRow(t, i, datedTodos.length, {
+            isFuture: false,
+            connectTop: !prevDiff,
+            connectBottom: i < datedTodos.length - 1 && !nextDiff
+          });
+        });
+      }
+      if (hasPastJump && !jumpedPastInserted && !datedDaySet.has(jumpedKey)) {
+        aHtml += renderDateDividerHTML(jumpedKey, formatDateKeyLabel(jumpedKey), false, true, { idPrefix: 'todo-day-anchor-', isEmpty: true });
+      }
+      if (!allActive.length) {
+        aHtml += dateFilter
+          ? `<div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]"><div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div><button type="button" onclick="openInlineForDate('${dateFilter}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button></div>`
+          : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">No active to-dos — tap + New to add one.</div>`;
+      }
+      aHtml += `<div class="h-[80vh] pointer-events-none" aria-hidden="true"></div>`;
+      actEl.innerHTML = aHtml;
+      actEl.querySelectorAll('[data-swipe-id]').forEach(row => attachSwipe(row, row.dataset.swipeId, true));
+
+      document.getElementById('app-todo-archived').innerHTML = archived.length ? archived.map(t => `
+        <div class="flex items-center justify-between gap-2 py-1.5 px-1 text-xs">
+          <div class="flex items-center gap-2 min-w-0 opacity-80">
+            <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 text-[9px] font-bold" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓</span>
+            <span class="line-through truncate">${escapeHTML(t.text)}</span>
+          </div>
+          <button onclick="restoreTodo('${t.id}')" class="hover:underline shrink-0" style="color: var(--ql-accent);">Restore</button>
+        </div>
+      `).join('') : `<div class="py-2 px-1 text-xs text-[var(--muted-foreground)]">No archived to-dos yet.</div>`;
+
+      if (!state.todoInitialScrollDone && futureTodos.length && state.appTab === 'todos') {
+        state.todoInitialScrollDone = true;
+        requestAnimationFrame(() => {
+          const sc = document.getElementById('todo-scroll-container');
+          const anchor = document.getElementById('todo-today-anchor');
+          if (sc && anchor) scrollAnchorToTop(sc, anchor, false);
+          onTodoScroll();
+        });
+      } else {
+        requestAnimationFrame(onTodoScroll);
+      }
+    }
+
+    function renderAll() {
+      renderWidgetSize();
+      renderWidgetTimeline();
+      renderRailFeed();
+      renderTodos();
+      renderExportStats();
+      requestAnimationFrame(moveAppUnderline);
+      setTimeout(() => { state.lastAddedId = null; }, 60);
+    }
+
+    // Outside click & keyboard shortcuts
+    document.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('[id$="-mode-pill"]') && !e.target.closest('[id$="-mode-menu"]')) {
+        closeModeMenus();
+      }
+      if (!e.target.closest('#goto-year-btn') && !e.target.closest('#goto-year-drum-pop')) {
+        closeYearDrumPop();
+      }
+      if (!e.target.closest('[id$="-date-btn"]') && !e.target.closest('[id$="-repeat-btn"]') && !e.target.closest('#floating-cal-2d') && !e.target.closest('#floating-time-pop') && !e.target.closest('#floating-repeat-pop') && !e.target.closest('#setting-morning-time-btn') && !e.target.closest('#settings-time-drum-pop')) {
+        closeAllFloatingPopovers();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (document.getElementById('notes-fullscreen-modal').classList.contains('is-open')) { closeFullscreenNoteEditor(); return; }
+        if (state.editingEntryId) { cancelInlineEdit(); return; }
+        closeYearDrumPop();
+        closeAllFloatingPopovers();
+        closeGotoDateModal();
+        closePhotoLightbox();
+        closeOverlay();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        if (document.getElementById('notes-fullscreen-modal').classList.contains('is-open')) saveFullscreenNote();
+        else if (document.getElementById('capture-overlay').classList.contains('is-open')) saveComposerEntry('overlay');
+        else if (document.getElementById('app-inline-composer').classList.contains('is-open')) saveComposerEntry('inline');
+      }
+    });
+
+    window.addEventListener('resize', () => { renderPaneVisibility(); moveAppUnderline(); closeAllFloatingPopovers(); });
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => {
+        const kbdH = Math.max(0, window.innerHeight - window.visualViewport.height);
+        document.documentElement.style.setProperty('--alden-kb-bottom', kbdH > 80 ? `${Math.round(kbdH)}px` : '0px');
+        const modal = document.getElementById('notes-fullscreen-modal');
+        if (modal && modal.classList.contains('is-open')) {
+          const spacer = document.getElementById('notes-fs-kbd-spacer');
+          if (spacer && kbdH > 80) spacer.style.height = `${kbdH}px`;
+          return;
+        }
+        const activeTarget = document.getElementById('rowedit-input')
+          || (document.getElementById('capture-overlay')?.classList.contains('is-open') ? document.getElementById('overlay-input') : null)
+          || (document.getElementById('app-inline-composer')?.classList.contains('is-open') ? document.getElementById('inline-input') : null);
+        ensureEditBoxVisible(activeTarget);
+      });
+    }
+

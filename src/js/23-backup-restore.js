@@ -1,0 +1,326 @@
+    // --- LOCAL MARKDOWN FOLDER BACKUP ("Back up now") ---
+    function groupEntriesByDayMarkdown() {
+      const byDay = {};
+      for (const e of db.entries) {
+        const key = toLocalDateKey(e.timestamp);
+        if (!byDay[key]) byDay[key] = [];
+        byDay[key].push(e);
+      }
+      const files = {};
+      Object.keys(byDay).sort().forEach(dayKey => {
+        const lines = byDay[dayKey]
+          .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
+          .map(e => {
+            const tLabel = e.hasTime === false ? 'All day' : formatTime(e.timestamp);
+            const prefix = e.type === 'todo' ? (e.archived ? '- [x] ' : '- [ ] ') : '- ';
+            const rep = repeatSummary(e);
+            const meta = `[${e.type.toUpperCase()}${e.isFuture ? ' UPCOMING' : ''} · ${tLabel}${rep ? ` · ↻ ${rep}` : ''}]`;
+            return `${prefix}${meta} ${e.text}`;
+          });
+        files[`${dayKey}.md`] = `# Alden · ${dayKey}\n\n${lines.join('\n')}\n`;
+      });
+      return files;
+    }
+
+    async function backupToLocalMarkdownFolder(forcePick = false) {
+      const files = groupEntriesByDayMarkdown();
+      const fileNames = Object.keys(files);
+      const stamp = new Date().toISOString();
+      const portableEntries = (db.entries || []).map(e => {
+        if (e && typeof e.photo === 'string' && e.photo.startsWith('idb:')) {
+          return Object.assign({}, e, { photo: getEntryPhotoSrc(e) || e.photo });
+        }
+        return e;
+      });
+      const allFiles = Object.assign({}, files, {
+        '_alden_backup.json': JSON.stringify({ version: 13, exportedAt: stamp, settings: db.settings, entries: portableEntries }, null, 2)
+      });
+
+      const storagePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
+      if (storagePlugin && typeof storagePlugin.writeBackupFiles === 'function') {
+        try {
+          const res = await storagePlugin.writeBackupFiles({
+            filesJson: JSON.stringify(allFiles),
+            forcePick: !!forcePick
+          });
+          if (res && res.cancelled) return;
+          db.settings.lastBackupAt = stamp;
+          if (res && res.folderName) db.settings.backupFolderName = String(res.folderName);
+          saveDB();
+          renderExportStats();
+          const count = (res && res.written) ? res.written : Object.keys(allFiles).length;
+          showToast(`Backed up ${count} files${res && res.folderName ? ` to ${res.folderName}` : ''}`);
+          return;
+        } catch (err) {
+          showToast('Backup failed — check folder permissions');
+          return;
+        }
+      }
+
+      if (typeof window.showDirectoryPicker === 'function') {
+        try {
+          if (!state.backupDirHandle || forcePick) {
+            state.backupDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+          }
+          for (const fname of fileNames) {
+            const fh = await state.backupDirHandle.getFileHandle(fname, { create: true });
+            const writable = await fh.createWritable();
+            await writable.write(files[fname]);
+            await writable.close();
+          }
+          const jsonFh = await state.backupDirHandle.getFileHandle('_alden_backup.json', { create: true });
+          const jsonWriter = await jsonFh.createWritable();
+          await jsonWriter.write(allFiles['_alden_backup.json']);
+          await jsonWriter.close();
+          db.settings.lastBackupAt = stamp;
+          if (state.backupDirHandle.name) db.settings.backupFolderName = state.backupDirHandle.name;
+          saveDB();
+          renderExportStats();
+          showToast(`Backed up ${fileNames.length} day files to folder`);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      // Fallback when directory picker isn't supported or is sandboxed (e.g. iframe preview)
+      const combined = fileNames.map(k => files[k]).join('\n---\n\n');
+      const todayKey = toLocalDateKey(new Date());
+      const outName = `alden-backup-${todayKey}.md`;
+      try {
+        const blob = new Blob([combined], { type: 'text/markdown' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = outName; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (e) {}
+      db.settings.lastBackupAt = stamp;
+      saveDB();
+      renderExportStats();
+      showToast(`Backup downloaded (${outName})`);
+    }
+
+    // --- RESTORE BACKUP (Folder _quicklog_backup.json / per-day .md OR file picker) ---
+    function parseMarkdownBackup(mdText, fallbackDateKey = null) {
+      const lines = String(mdText || '').split(/\r?\n/);
+      let currentDay = fallbackDateKey || toLocalDateKey(new Date());
+      const entries = [];
+      let current = null;
+
+      const flush = () => {
+        if (current) {
+          current.text = current.text.trim();
+          if (current.text) entries.push(current);
+          current = null;
+        }
+      };
+
+      const parseClockToHM = (label) => {
+        if (!label || /all\s*day/i.test(label)) return null;
+        const m = label.trim().match(/^(\d{1,2}):(\d{2})(?:\s*([ap]m))?$/i);
+        if (!m) return null;
+        let h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        const mer = (m[3] || '').toLowerCase();
+        if (mer === 'pm' && h < 12) h += 12;
+        if (mer === 'am' && h === 12) h = 0;
+        if (h < 0 || h > 23 || min < 0 || min > 59) return null;
+        return [h, min];
+      };
+
+      for (const raw of lines) {
+        const line = raw.replace(/\r$/, '');
+        const dayMatch = line.match(/^#\s+(?:(?:Alden|QuickLog)\s*·\s*)?(\d{4}-\d{2}-\d{2})\b/);
+        if (dayMatch) {
+          flush();
+          currentDay = dayMatch[1];
+          continue;
+        }
+        if (/^---+$/.test(line.trim())) {
+          flush();
+          continue;
+        }
+        const itemMatch = line.match(/^-\s+(?:\[([ xX])\]\s+)?\[([A-Z-]+)(?:\s+(UPCOMING))?\s*·\s*([^\]]+)\]\s*(.*)$/);
+        if (itemMatch) {
+          flush();
+          const check = itemMatch[1];
+          const typeTok = itemMatch[2].toLowerCase();
+          const isFuture = !!itemMatch[3];
+          const metaTail = itemMatch[4].split('·')[0].trim();
+          const text = itemMatch[5] || '';
+          const [y, mo, d] = currentDay.split('-').map(Number);
+          const hm = parseClockToHM(metaTail);
+          const tsDate = new Date(y, mo - 1, d, hm ? hm[0] : 9, hm ? hm[1] : 0, 0, 0);
+          const type = typeTok === 'to-do' || typeTok === 'todo' ? 'todo' : (typeTok === 'notes' || typeTok === 'note' ? 'notes' : 'log');
+          current = makeDemoEntry({
+            id: 'res_' + Date.now() + '_' + entries.length + '_' + Math.random().toString(36).slice(2, 6),
+            type,
+            text,
+            timestamp: tsDate.toISOString(),
+            hasTime: !!hm,
+            isFuture,
+            isDated: true,
+            archived: type === 'todo' && !!check && check.toLowerCase() === 'x',
+            completedAt: type === 'todo' && !!check && check.toLowerCase() === 'x' ? tsDate.toISOString() : null
+          });
+          continue;
+        }
+        if (current && line.trim() !== '') {
+          current.text += '\n' + line;
+        }
+      }
+      flush();
+      return entries;
+    }
+
+    function applyRestoredBackupData(payload) {
+      let incomingEntries = null;
+      let incomingSettings = null;
+      if (Array.isArray(payload)) {
+        incomingEntries = payload;
+      } else if (payload && typeof payload === 'object' && Array.isArray(payload.entries)) {
+        incomingEntries = payload.entries;
+        if (payload.settings && typeof payload.settings === 'object') incomingSettings = payload.settings;
+      }
+      if (!incomingEntries || !incomingEntries.length) {
+        showToast('No entries found in backup');
+        return false;
+      }
+
+      const nowMs = Date.now();
+      const normalized = incomingEntries.map((raw, i) => {
+        const type = raw.type === 'notes' ? 'notes' : (raw.type === 'todo' ? 'todo' : 'log');
+        const ts = raw.timestamp && !isNaN(new Date(raw.timestamp).getTime()) ? raw.timestamp : new Date().toISOString();
+        const isFuture = typeof raw.isFuture === 'boolean' ? (raw.isFuture && type === 'todo') : (type === 'todo' && !raw.archived && new Date(ts).getTime() > nowMs + 60000);
+        return makeDemoEntry({
+          id: raw.id || ('res_' + nowMs + '_' + i),
+          type,
+          text: String(raw.text || ''),
+          timestamp: ts,
+          hasTime: raw.hasTime !== false,
+          isFuture,
+          isDated: raw.isDated !== false,
+          notify: !!raw.notify,
+          repeat: raw.repeat || 'none',
+          repeatDays: Array.isArray(raw.repeatDays) ? raw.repeatDays : [],
+          repeatMonthDays: Array.isArray(raw.repeatMonthDays) ? raw.repeatMonthDays : [],
+          repeatInterval: raw.repeatInterval || 1,
+          repeatByDay: raw.repeatByDay || null,
+          repeatCount: raw.repeatCount || null,
+          repeatUntil: raw.repeatUntil || null,
+          repeatExcludeDays: Array.isArray(raw.repeatExcludeDays) ? raw.repeatExcludeDays : [],
+          durationMinutes: raw.durationMinutes || null,
+          reminderTimes: Array.isArray(raw.reminderTimes) ? raw.reminderTimes : [],
+          archived: !!raw.archived,
+          completedAt: raw.completedAt || null,
+          photo: raw.photo || null
+        });
+      });
+
+      const def = defaultData();
+      if (incomingSettings) {
+        db.settings = Object.assign(def.settings, db.settings, incomingSettings);
+        db.settings.gcal = Object.assign(def.settings.gcal, incomingSettings.gcal || {});
+      }
+      db.entries = normalized;
+      saveDB();
+      applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
+      applyFontScale(db.settings.fontScale || 'md');
+      renderAll();
+      showToast(`Restored ${normalized.length} entr${normalized.length === 1 ? 'y' : 'ies'}`);
+      return true;
+    }
+
+    async function restoreFromBackup() {
+      const storagePlugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
+      if (storagePlugin && typeof storagePlugin.readBackupFolder === 'function') {
+        try {
+          const res = await storagePlugin.readBackupFolder({ forcePick: true });
+          if (res && res.cancelled) return;
+          if (res && res.folderName) {
+            db.settings.backupFolderName = String(res.folderName);
+            saveDB();
+          }
+          if (res && res.jsonText) {
+            try {
+              const parsed = JSON.parse(res.jsonText);
+              if (applyRestoredBackupData(parsed)) return;
+            } catch (e) {}
+          }
+          if (res && res.mdFilesJson) {
+            const mdMap = JSON.parse(res.mdFilesJson || '{}');
+            const mdEntries = [];
+            Object.keys(mdMap).forEach(name => {
+              const dk = (name.match(/^(\d{4}-\d{2}-\d{2})\.md$/) || [])[1] || null;
+              mdEntries.push(...parseMarkdownBackup(mdMap[name], dk));
+            });
+            if (mdEntries.length) {
+              applyRestoredBackupData(mdEntries);
+              return;
+            }
+          }
+          showToast('No backup files found in folder');
+          return;
+        } catch (err) {
+          showToast('Restore failed — check folder permissions');
+          return;
+        }
+      }
+
+      if (typeof window.showDirectoryPicker === 'function') {
+        try {
+          const dir = await window.showDirectoryPicker({ mode: 'read' });
+          state.backupDirHandle = dir;
+          try {
+            let jh;
+            try { jh = await dir.getFileHandle('_alden_backup.json'); }
+            catch (_) { jh = await dir.getFileHandle('_quicklog_backup.json'); }
+            const jf = await jh.getFile();
+            const parsed = JSON.parse(await jf.text());
+            if (applyRestoredBackupData(parsed)) return;
+          } catch (e) {}
+
+          const mdEntries = [];
+          for await (const [name, handle] of dir.entries()) {
+            if (handle.kind === 'file' && /\.md$/i.test(name)) {
+              const f = await handle.getFile();
+              const dk = (name.match(/^(\d{4}-\d{2}-\d{2})\.md$/) || [])[1] || null;
+              mdEntries.push(...parseMarkdownBackup(await f.text(), dk));
+            }
+          }
+          if (mdEntries.length) {
+            applyRestoredBackupData(mdEntries);
+            return;
+          }
+          showToast('No backup files found in folder');
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      const inp = document.getElementById('restore-backup-input');
+      if (inp) { inp.value = ''; inp.click(); }
+    }
+
+    async function handleRestoreBackupFiles(e) {
+      const files = Array.from((e && e.target && e.target.files) || []);
+      if (!files.length) return;
+      try {
+        const jsonFile = files.find(f => /\.json$/i.test(f.name));
+        if (jsonFile) {
+          const parsed = JSON.parse(await jsonFile.text());
+          applyRestoredBackupData(parsed);
+          return;
+        }
+        const mdEntries = [];
+        for (const f of files) {
+          const dk = (f.name.match(/^(\d{4}-\d{2}-\d{2})\.md$/) || [])[1] || null;
+          mdEntries.push(...parseMarkdownBackup(await f.text(), dk));
+        }
+        applyRestoredBackupData(mdEntries);
+      } catch (err) {
+        showToast('Could not read backup file');
+      } finally {
+        if (e && e.target) e.target.value = '';
+      }
+    }
+

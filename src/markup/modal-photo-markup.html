@@ -1,0 +1,49 @@
+  <!-- LIGHTWEIGHT PHOTO MARKUP EDITOR (Red, Blue, Yellow Highlighter, Eraser, Crop) -->
+  <div id="photo-markup-modal" class="fixed inset-0 z-[65] flex flex-col bg-[var(--background)] text-[var(--foreground)]">
+    <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2 border-b border-[var(--card-border)] bg-[var(--card)]">
+      <button type="button" onclick="closePhotoMarkup()" class="tap-feel px-2.5 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+      <div class="inline-flex items-center gap-1.5">
+        <button type="button" onclick="undoMarkupStroke()" title="Undo" aria-label="Undo" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button type="button" onclick="resetMarkup()" title="Reset" aria-label="Reset" class="tap-feel w-8 h-8 inline-flex items-center justify-center ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">
+          <svg class="w-[15px] h-[15px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+      <button type="button" onclick="savePhotoMarkup()" class="tap-feel px-3.5 py-1.5 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+    </div>
+
+    <div class="relative flex-1 min-h-0 flex items-center justify-center p-3 overflow-hidden select-none touch-none">
+      <div id="markup-stage" class="relative inline-flex items-center justify-center max-w-full max-h-full rounded-lg overflow-hidden border border-[var(--card-border)] bg-black/5">
+        <canvas id="markup-base-canvas" class="block max-w-full max-h-[68vh]"></canvas>
+        <canvas id="markup-draw-canvas" class="absolute inset-0 w-full h-full cursor-crosshair touch-none" onpointerdown="onMarkupPointerDown(event)"></canvas>
+        <div id="markup-crop-rect" class="hidden absolute border-2 border-dashed pointer-events-none" style="border-color: var(--ql-accent); background: color-mix(in srgb, var(--ql-accent) 16%, transparent);"></div>
+      </div>
+      <button type="button" id="markup-apply-crop-btn" onclick="applyMarkupCrop()" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-10 tap-feel inline-flex items-center gap-1 px-3 py-1.5 ql-pill-radius text-xs font-medium shadow-md" style="background: var(--ql-accent); color: var(--ql-accent-fg);">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        <span>Apply Crop</span>
+      </button>
+    </div>
+
+    <div class="shrink-0 flex items-center justify-center px-3 py-2.5 border-t border-[var(--card-border)] bg-[var(--card)]">
+      <div class="inline-flex items-center justify-center gap-1.5 px-2 py-1.5 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] max-w-full">
+        <button type="button" data-mtool="red" onclick="setMarkupTool('red')" title="Red pen" aria-label="Red pen" class="markup-tool-btn is-active tap-feel">
+          <span class="w-4 h-4 rounded-full shrink-0" style="background: #c94a4a; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);"></span>
+        </button>
+        <button type="button" data-mtool="blue" onclick="setMarkupTool('blue')" title="Blue pen" aria-label="Blue pen" class="markup-tool-btn tap-feel">
+          <span class="w-4 h-4 rounded-full shrink-0" style="background: #3b6fb6; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12);"></span>
+        </button>
+        <span class="w-px h-5 mx-0.5" style="background: var(--card-border);"></span>
+        <button type="button" data-mtool="highlight" onclick="setMarkupTool('highlight')" title="Yellow highlighter" aria-label="Yellow highlighter" class="markup-tool-btn tap-feel">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/><line x1="3" y1="21" x2="12" y2="21" stroke="#e5c135" stroke-width="3"/></svg>
+        </button>
+        <button type="button" data-mtool="eraser" onclick="setMarkupTool('eraser')" title="Eraser" aria-label="Eraser" class="markup-tool-btn tap-feel">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21 7.6c.8.8.8 2 0 2.8L11.4 20"/></svg>
+        </button>
+        <button type="button" data-mtool="crop" onclick="setMarkupTool('crop')" title="Crop" aria-label="Crop" class="markup-tool-btn tap-feel">
+          <svg class="w-[17px] h-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+

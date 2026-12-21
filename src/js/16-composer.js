@@ -1,0 +1,436 @@
+    // --- OVERLAY & INLINE COMPOSERS ---
+    function openOverlay(mode = 'auto', { skipKbd = false } = {}) {
+      closeModeMenus(); closeAllFloatingPopovers();
+      if (mode === 'notes') { openFullscreenNoteEditor(null); return; }
+      state.overlayEditId = null;
+      state.composers.overlay = makeComposerState(mode);
+      document.getElementById('overlay-input').value = '';
+      document.getElementById('overlay-photo-preview').classList.add('hidden');
+      setMobilePane('home');
+      document.getElementById('capture-overlay').classList.add('is-open');
+      updateComposerLive('overlay');
+      setTimeout(() => {
+        const inp = document.getElementById('overlay-input');
+        if (inp) {
+          inp.focus();
+          ensureEditBoxVisible(inp);
+          if (state.isOverlayOnly && !skipKbd) {
+            try { window.Capacitor?.Plugins?.AldenWidget?.showKeyboard?.(); } catch (e) {}
+          }
+        }
+      }, 80);
+    }
+
+    function openOverlayForEdit(id) {
+      const item = db.entries.find(e => e.id === id);
+      if (!item) return;
+      closeModeMenus(); closeAllFloatingPopovers();
+      if (item.type === 'notes') { openFullscreenNoteEditor(id); return; }
+      const cs = makeComposerState(item.type);
+      cs.manualDateISO = item.isDated !== false ? item.timestamp : null;
+      cs.manualHasTime = item.isDated !== false && item.hasTime !== false;
+      cs.reminderTimes = [...(item.reminderTimes || [])];
+      cs.repeat = item.repeat || 'none';
+      cs.repeatDays = [...(item.repeatDays || [])];
+      cs.repeatMonthDays = [...(item.repeatMonthDays || [])];
+      cs.repeatInterval = item.repeatInterval || 1;
+      cs.repeatByDay = item.repeatByDay || null;
+      cs.repeatCount = item.repeatCount || null;
+      cs.repeatUntil = item.repeatUntil || null;
+      cs.repeatExcludeDays = [...(item.repeatExcludeDays || [])];
+      cs.durationMinutes = item.durationMinutes || null;
+      cs.photo = item.photo || null;
+      state.composers.overlay = cs;
+      state.overlayEditId = id;
+      const inp = document.getElementById('overlay-input');
+      if (inp) inp.value = item.text || '';
+      const prev = document.getElementById('overlay-photo-preview');
+      if (prev) {
+        const photoSrc = typeof getEntryPhotoSrc === 'function' ? getEntryPhotoSrc(item) : item.photo;
+        if (photoSrc) {
+          document.getElementById('overlay-photo-img').src = photoSrc;
+          document.getElementById('overlay-photo-label').textContent = 'Attached photo';
+          prev.classList.remove('hidden');
+        } else {
+          prev.classList.add('hidden');
+        }
+      }
+      setMobilePane('home');
+      document.getElementById('capture-overlay').classList.add('is-open');
+      updateComposerLive('overlay');
+      setTimeout(() => {
+        if (!inp) return;
+        inp.focus();
+        const len = inp.value.length;
+        if (typeof inp.setSelectionRange === 'function') inp.setSelectionRange(len, len);
+        ensureEditBoxVisible(inp);
+        if (state.isOverlayOnly) {
+          try { window.Capacitor?.Plugins?.AldenWidget?.showKeyboard?.(); } catch (e) {}
+        }
+      }, 80);
+    }
+
+    function openOverlayWithCamera() {
+      openOverlay(state.activeWidgetTab === 'auto' ? 'log' : state.activeWidgetTab);
+      openPhotoPicker('overlay');
+    }
+
+    function closeOverlayFromBackdrop() {
+      if (Date.now() < (state._ignoreOverlayBackdropUntil || 0)) return;
+      closeOverlay();
+    }
+
+    function closeOverlay() {
+      state.overlayEditId = null;
+      stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
+      const ov = document.getElementById('capture-overlay'); ov.classList.remove('is-open'); ov.style.paddingBottom = '';
+      finishNativeOverlayIfNeeded();
+    }
+
+    function toggleInlineComposer() {
+      if (state.appTab === 'notes') {
+        openFullscreenNoteEditor(null);
+        return;
+      }
+      const box = document.getElementById('app-inline-composer');
+      if (box.classList.contains('is-open')) closeInlineComposer();
+      else {
+        closeModeMenus(); closeAllFloatingPopovers();
+        const defaultMode = ['log', 'todos'].includes(state.appTab)
+          ? (state.appTab === 'todos' ? 'todo' : state.appTab) : 'auto';
+        state.composers.inline = makeComposerState(defaultMode);
+        document.getElementById('inline-input').value = '';
+        document.getElementById('inline-photo-preview').classList.add('hidden');
+        box.classList.add('is-open');
+        const newBtn = document.getElementById('app-new-btn');
+        if (newBtn) newBtn.classList.add('hidden');
+        updateComposerLive('inline');
+        setTimeout(() => document.getElementById('inline-input').focus(), 100);
+      }
+    }
+
+    function closeInlineComposer() {
+      stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
+      document.getElementById('app-inline-composer').classList.remove('is-open');
+      const newBtn = document.getElementById('app-new-btn');
+      if (newBtn) {
+        newBtn.textContent = '+ New';
+        newBtn.classList.toggle('hidden', state.appTab === 'export');
+      }
+    }
+
+    function setComposerMode(scope, mode) {
+      closeModeMenus();
+      if (mode === 'notes') {
+        const ta = document.getElementById(`${scope}-input`);
+        const carried = ta ? ta.value : '';
+        const editId = scope === 'rowedit' ? state.editingEntryId : null;
+        if (scope === 'overlay') {
+          state.overlayEditId = null;
+          stopVoiceCapture(true); closeModeMenus(); closeAllFloatingPopovers();
+          const ov = document.getElementById('capture-overlay');
+          if (ov) { ov.classList.remove('is-open'); ov.style.paddingBottom = ''; }
+        }
+        else if (scope === 'inline') closeInlineComposer();
+        else if (scope === 'rowedit') cancelInlineEdit();
+        openFullscreenNoteEditor(editId, carried);
+        return;
+      }
+      state.composers[scope].mode = mode;
+      updateComposerLive(scope);
+      const lbl = document.getElementById(`${scope}-mode-label`);
+      if (lbl) { lbl.classList.remove('morph-pop'); void lbl.offsetWidth; lbl.classList.add('morph-pop'); }
+    }
+
+    function syncComposerScroll(scope) {
+      const inp = document.getElementById(`${scope}-input`);
+      const bd = document.getElementById(`${scope}-hl-backdrop`);
+      if (inp && bd) {
+        bd.scrollTop = inp.scrollTop;
+        bd.scrollLeft = inp.scrollLeft;
+      }
+    }
+
+    function renderComposerHighlights(scope, rawText, parsed) {
+      const bd = document.getElementById(`${scope}-hl-backdrop`);
+      if (!bd) return;
+      const text = rawText || '';
+      const ranges = (parsed && Array.isArray(parsed.matchedRanges)) ? parsed.matchedRanges : [];
+      if (!text || !ranges.length) {
+        bd.innerHTML = escapeHTML(text) + (text.endsWith('\n') ? ' ' : '');
+        syncComposerScroll(scope);
+        return;
+      }
+      const isStripped = !!(db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected);
+      const cls = isStripped ? 'ql-parsed-tok is-stripped' : 'ql-parsed-tok';
+      let out = '';
+      let cursor = 0;
+      for (const r of ranges) {
+        if (r.start > text.length || r.end <= cursor) continue;
+        const st = Math.max(cursor, r.start);
+        const en = Math.min(text.length, r.end);
+        if (st > cursor) out += escapeHTML(text.slice(cursor, st));
+        out += `<mark class="${cls}">${escapeHTML(text.slice(st, en))}</mark>`;
+        cursor = en;
+      }
+      if (cursor < text.length) out += escapeHTML(text.slice(cursor));
+      if (text.endsWith('\n')) out += ' ';
+      bd.innerHTML = out;
+      syncComposerScroll(scope);
+    }
+
+    function updateComposerLive(scope) {
+      const c = state.composers[scope];
+      const inp = document.getElementById(`${scope}-input`);
+      if (!inp) return;
+      const text = inp.value;
+      const parsed = parseEntry(text, c);
+      renderComposerHighlights(scope, text, parsed);
+
+      const autoBar = document.getElementById(`${scope}-autotag-bar`);
+      if (autoBar) {
+        const dismissed = Array.isArray(c.dismissedAutoTags) ? c.dismissedAutoTags : [];
+        const matched = matchAutoTagRules(text, parsed.type).filter(t => !dismissed.includes(t));
+        if (matched.length) {
+          const calSet = getGCalFilterTagSet();
+          autoBar.innerHTML = matched.map(tag => {
+            const onCal = calSet.has(tag);
+            return `<button type="button" onclick="dismissComposerAutoTag('${scope}', '${tag}')" title="Tap to skip ${tag} for this entry" class="tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);"><span>${escapeHTML(tag)}${onCal ? ' · Cal' : ''}</span><span class="opacity-70">×</span></button>`;
+          }).join('');
+          autoBar.classList.remove('hidden');
+        } else {
+          autoBar.innerHTML = '';
+          autoBar.classList.add('hidden');
+        }
+      }
+
+      const mLbl = document.getElementById(`${scope}-mode-label`);
+      if (mLbl) mLbl.textContent = c.mode === 'auto' ? `Auto · ${MODE_LABELS[parsed.type]}` : MODE_LABELS[parsed.type];
+      const mDot = document.getElementById(`${scope}-mode-dot`);
+      if (mDot) mDot.style.background = entryTypeColor(parsed.type);
+
+      // Show quiet Notes format bar ONLY when mode/classification is Notes
+      const nBar = document.getElementById(`${scope}-notes-bar`);
+      if (nBar) nBar.classList.toggle('hidden', parsed.type !== 'notes');
+
+      // Date button — shows full time(s) when present, DATE ONLY when no time is written/picked
+      const dBtn = document.getElementById(`${scope}-date-btn`);
+      const dTxt = document.getElementById(`${scope}-date-text`);
+      const dDot = document.getElementById(`${scope}-date-dot`);
+      if (!dBtn || !dTxt || !dDot) return;
+
+      if (parsed.dateDetected) {
+        if (parsed.hasTime) {
+          const tStr = parsed.reminderTimes.length > 0
+            ? parsed.reminderTimes.map(formatHHMM).join(', ')
+            : formatTime(parsed.timestamp);
+          const durStr = parsed.durationMinutes ? ` (${formatDuration(parsed.durationMinutes)})` : '';
+          dTxt.textContent = `${formatDate(parsed.timestamp)} · ${tStr}${durStr}`;
+        } else {
+          const durStr = parsed.durationMinutes ? ` (${formatDuration(parsed.durationMinutes)})` : '';
+          dTxt.textContent = `${formatDate(parsed.timestamp)}${durStr}`;
+        }
+        dBtn.style.borderColor = parsed.isFuture ? 'var(--ql-future-rail)' : 'var(--ql-accent-border)';
+        dBtn.style.background = parsed.isFuture ? 'var(--ql-future-bg)' : 'var(--ql-accent-soft)';
+        dDot.classList.toggle('hidden', !parsed.isFuture);
+      } else {
+        dTxt.textContent = parsed.durationMinutes ? `Now (${formatDuration(parsed.durationMinutes)})` : 'Now';
+        dBtn.style.borderColor = 'var(--card-border)';
+        dBtn.style.background = scope === 'inline' ? 'var(--card)' : 'var(--background)';
+        dDot.classList.add('hidden');
+      }
+
+      // Separate Repeat button
+      const rBtn = document.getElementById(`${scope}-repeat-btn`);
+      const rTxt = document.getElementById(`${scope}-repeat-text`);
+      if (!rBtn || !rTxt) return;
+      if (parsed.repeat && parsed.repeat !== 'none') {
+        rTxt.textContent = repeatSummary(parsed);
+        rTxt.classList.remove('hidden');
+        rBtn.style.borderColor = 'var(--ql-accent-border)';
+        rBtn.style.background = 'var(--ql-accent-soft)';
+        rBtn.style.color = 'var(--foreground)';
+      } else {
+        rTxt.classList.add('hidden');
+        rBtn.style.borderColor = 'var(--card-border)';
+        rBtn.style.background = scope === 'inline' ? 'var(--card)' : 'var(--background)';
+        rBtn.style.color = 'var(--muted-foreground)';
+      }
+    }
+
+    function openPhotoPicker(scope) {
+      state.photoTarget = scope;
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+      if (plugin && typeof plugin.capturePhoto === 'function') {
+        plugin.capturePhoto().then(res => {
+          if (!res || !res.dataUrl) {
+            if (res && res.error === 'unavailable') showToast('Camera unavailable on this device');
+            return;
+          }
+          if (scope === 'notesfs') {
+            state.notesFsPhoto = res.dataUrl;
+            const img = document.getElementById('notes-fs-photo-img');
+            const lbl = document.getElementById('notes-fs-photo-label');
+            const prev = document.getElementById('notes-fs-photo-preview');
+            if (img) img.src = res.dataUrl;
+            if (lbl) lbl.textContent = 'Photo attached';
+            if (prev) prev.classList.remove('hidden');
+          } else if (state.composers[scope]) {
+            state.composers[scope].photo = res.dataUrl;
+            const img = document.getElementById(`${scope}-photo-img`);
+            const lbl = document.getElementById(`${scope}-photo-label`);
+            const prev = document.getElementById(`${scope}-photo-preview`);
+            if (img) img.src = res.dataUrl;
+            if (lbl) lbl.textContent = 'Photo attached';
+            if (prev) prev.classList.remove('hidden');
+          }
+        }).catch(() => {
+          showToast('Could not open camera');
+        });
+        return;
+      }
+      document.getElementById('camera-file-input').click();
+    }
+
+    function handlePhotoFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const scope = state.photoTarget;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (scope === 'notesfs') {
+          state.notesFsPhoto = reader.result;
+          document.getElementById('notes-fs-photo-img').src = reader.result;
+          document.getElementById('notes-fs-photo-label').textContent = file.name;
+          document.getElementById('notes-fs-photo-preview').classList.remove('hidden');
+        } else {
+          state.composers[scope].photo = reader.result;
+          document.getElementById(`${scope}-photo-img`).src = reader.result;
+          document.getElementById(`${scope}-photo-label`).textContent = file.name;
+          document.getElementById(`${scope}-photo-preview`).classList.remove('hidden');
+        }
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    function attachDemoPhoto(scope) {
+      const dataUrl = makeDemoSvg(db.settings.customAccent || '#4d7c6f');
+      if (scope === 'notesfs') {
+        state.notesFsPhoto = dataUrl;
+        document.getElementById('notes-fs-photo-img').src = dataUrl;
+        document.getElementById('notes-fs-photo-label').textContent = 'whiteboard_snap.svg';
+        document.getElementById('notes-fs-photo-preview').classList.remove('hidden');
+      } else {
+        state.composers[scope].photo = dataUrl;
+        document.getElementById(`${scope}-photo-img`).src = dataUrl;
+        document.getElementById(`${scope}-photo-label`).textContent = 'whiteboard_snap.svg';
+        document.getElementById(`${scope}-photo-preview`).classList.remove('hidden');
+      }
+    }
+
+    function clearPhoto(scope) {
+      if (scope === 'notesfs') {
+        state.notesFsPhoto = null;
+        document.getElementById('notes-fs-photo-preview').classList.add('hidden');
+      } else {
+        state.composers[scope].photo = null;
+        document.getElementById(`${scope}-photo-preview`).classList.add('hidden');
+      }
+    }
+
+    function saveComposerEntry(scope) {
+      const c = state.composers[scope];
+      const rawText = document.getElementById(`${scope}-input`).value.trim();
+      if (!rawText && !c.photo) { showToast('Write, dictate, or snap a photo first'); return; }
+
+      const parsed = parseEntry(rawText || 'Captured photo', c);
+      let finalText = (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected)
+        ? parsed.cleanText
+        : (rawText || 'Captured photo');
+      if (rawText) {
+        const dismissed = Array.isArray(c.dismissedAutoTags) ? c.dismissedAutoTags : [];
+        const autoTags = matchAutoTagRules(rawText, parsed.type).filter(t => !dismissed.includes(t));
+        const lowerFinal = finalText.toLowerCase();
+        const toAppend = autoTags.filter(t => {
+          const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          return !new RegExp(`(?:^|\\s)${esc}(?:\\b|$)`, 'i').test(lowerFinal);
+        });
+        if (toAppend.length) finalText = `${finalText} ${toAppend.join(' ')}`;
+      }
+
+      const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
+      const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
+
+      if (scope === 'overlay' && state.overlayEditId) {
+        const item = db.entries.find(e => e.id === state.overlayEditId);
+        if (item) {
+          item.type = parsed.type;
+          item.text = finalText;
+          item.timestamp = parsed.timestamp;
+          item.hasTime = entryHasTime;
+          item.isFuture = parsed.isFuture;
+          item.isDated = entryIsDated;
+          item.notify = parsed.isFuture ? !!item.notify : false;
+          item.repeat = parsed.repeat;
+          item.repeatDays = parsed.repeatDays;
+          item.repeatMonthDays = parsed.repeatMonthDays;
+          item.repeatInterval = parsed.repeatInterval;
+          item.repeatByDay = parsed.repeatByDay;
+          item.repeatCount = parsed.repeatCount;
+          item.repeatUntil = parsed.repeatUntil;
+          item.repeatExcludeDays = parsed.repeatExcludeDays || [];
+          item.durationMinutes = parsed.durationMinutes || null;
+          item.reminderTimes = parsed.reminderTimes;
+          item.photo = c.photo;
+        }
+        state.overlayEditId = null;
+        saveDB();
+        if (item) syncEntryToNativeCalendar(item);
+        closeOverlay();
+        renderAll();
+        showToast('Updated');
+        return;
+      }
+
+      const entry = {
+        id: nextEntryId('id'),
+        type: parsed.type,
+        text: finalText,
+        timestamp: parsed.timestamp,
+        hasTime: entryHasTime,
+        isFuture: parsed.isFuture,
+        isDated: entryIsDated,
+        notify: parsed.isFuture && !!db.settings.defaultNotify,
+        repeat: parsed.repeat,
+        repeatDays: parsed.repeatDays,
+        repeatMonthDays: parsed.repeatMonthDays,
+        repeatInterval: parsed.repeatInterval,
+        repeatByDay: parsed.repeatByDay,
+        repeatCount: parsed.repeatCount,
+        repeatUntil: parsed.repeatUntil,
+        repeatExcludeDays: parsed.repeatExcludeDays || [],
+        durationMinutes: parsed.durationMinutes || null,
+        reminderTimes: parsed.reminderTimes,
+        archived: false,
+        photo: c.photo
+      };
+
+      state.lastAddedId = entry.id;
+      db.entries.unshift(entry);
+      triggerHaptic('medium');
+      saveDB();
+      syncEntryToNativeCalendar(entry);
+
+      if (scope === 'overlay') closeOverlay();
+      else closeInlineComposer();
+
+      renderAll();
+      if (entry.isFuture) {
+        scrollToFuture();
+        showToast(entry.repeat !== 'none' ? `Scheduled ${repeatSummary(entry)}` : `Scheduled for ${formatDate(entry.timestamp)}`);
+      } else {
+        showToast(`Saved to ${MODE_LABELS[entry.type]}`);
+      }
+    }
+

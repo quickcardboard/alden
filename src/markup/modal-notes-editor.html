@@ -1,0 +1,46 @@
+  <!-- FULL-SCREEN NOTES EDITOR (Opens full screen minus system keyboard; hiding keyboard shows full note) -->
+  <div id="notes-fullscreen-modal" class="fixed inset-0 z-50 flex flex-col bg-[var(--background)] text-[var(--foreground)] theme-smooth">
+    <!-- Top Bar -->
+    <div id="notes-fs-topbar" class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--card)]">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-notes);"></span>
+        <span class="font-semibold text-sm">Note</span>
+        <span id="notes-fs-date" class="font-mono text-xs text-[var(--muted-foreground)] truncate"></span>
+      </div>
+      <div class="flex items-center gap-1.5 text-xs">
+        <button type="button" id="notes-fs-kbd-btn" onclick="toggleNotesFsKeyboard()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] font-medium">Hide Keyboard</button>
+        <button type="button" onclick="closeFullscreenNoteEditor()" class="tap-feel px-2.5 py-1 ql-pill-radius border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
+        <button type="button" onclick="saveFullscreenNote()" class="tap-feel px-3.5 py-1 ql-pill-radius font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+      </div>
+    </div>
+
+    <!-- Note Body -->
+    <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <textarea id="notes-fs-textarea" onkeydown="handleComposerKeydown(event, 'notesfs')" placeholder="Write your note... (- or 1. for auto-lists, URLs auto-link)" class="w-full h-full flex-1 bg-transparent resize-none focus:outline-none text-sm leading-relaxed p-4 max-w-3xl mx-auto"></textarea>
+
+      <div id="notes-fs-photo-preview" class="hidden shrink-0 max-w-3xl w-full mx-auto px-4 pb-2">
+        <div class="flex items-center justify-between gap-2 p-2 ql-pill-radius bg-[var(--card)] border border-[var(--card-border)] text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <img id="notes-fs-photo-img" src="" alt="Attached" class="w-9 h-9 rounded-md object-cover border border-[var(--card-border)] shrink-0" />
+            <span id="notes-fs-photo-label" class="truncate text-[var(--muted-foreground)]">Photo attached</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0"><button type="button" onclick="openPhotoMarkup('scope', 'notesfs')" class="font-medium hover:underline" style="color: var(--ql-accent);">Markup</button><button type="button" onclick="clearPhoto('notesfs')" class="text-[var(--error)] hover:underline">Remove</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Formatting Bar pinned above keyboard -->
+    <div id="notes-fs-formatbar" class="shrink-0 flex items-center justify-between gap-1.5 px-3 py-2.5 border-t border-[var(--card-border)] bg-[var(--card)] text-sm overflow-x-auto no-scrollbar">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="wrapSelection('notesfs', '**', '**')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-bold ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">B</button>
+        <button type="button" onclick="wrapSelection('notesfs', '*', '*')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm italic font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">I</button>
+        <button type="button" onclick="insertBullet('notesfs')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">• List</button>
+        <button type="button" onclick="insertOrderedBullet('notesfs')" class="tap-feel min-w-[38px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] whitespace-nowrap">1. List</button>
+      </div>
+      <button type="button" onclick="openPhotoPicker('notesfs')" class="tap-feel shrink-0 min-w-[42px] h-10 px-2.5 text-sm font-medium ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] whitespace-nowrap">Photo</button>
+    </div>
+
+    <!-- Simulated / Visual-Viewport System Keyboard Area (collapses to 0 when keyboard is hidden) -->
+    <div id="notes-fs-kbd-spacer" class="is-shown shrink-0 flex items-center justify-center border-t border-[var(--card-border)] select-none"></div>
+  </div>
+

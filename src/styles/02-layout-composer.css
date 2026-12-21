@@ -1,0 +1,196 @@
+    /* Editorial underline tabs */
+    .underline-track { position: relative; }
+    .underline-bar {
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      height: 2px;
+      border-radius: 99px;
+      background: var(--ql-accent);
+      transition: transform 0.32s var(--spring), width 0.32s var(--spring), background-color 0.3s ease;
+      pointer-events: none;
+    }
+
+    #widget-list-viewport {
+      transition: max-height 0.34s var(--ease-out), opacity 0.24s ease;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 10px, #000 calc(100% - 12px), transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 10px, #000 calc(100% - 12px), transparent 100%);
+    }
+
+    /* Inline App +New Composer */
+    #app-inline-composer {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      margin-top: 0 !important;
+      margin-bottom: 0 !important;
+      padding-top: 0;
+      padding-bottom: 0;
+      border-width: 0;
+      transition: max-height 0.34s var(--ease-out), opacity 0.22s ease, padding 0.28s ease, margin 0.28s ease;
+    }
+    #app-inline-composer.is-open {
+      max-height: 540px;
+      opacity: 1;
+      margin-top: 8px !important;
+      margin-bottom: 4px !important;
+      padding-top: 12px;
+      padding-bottom: 12px;
+      border-width: 1px;
+      overflow: visible;
+    }
+
+    /* Overlay choreography */
+    #capture-overlay {
+      opacity: 0;
+      pointer-events: none;
+      background: color-mix(in srgb, var(--background) 56%, transparent);
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+      transition: opacity 0.22s var(--ease-out), backdrop-filter 0.26s var(--ease-out), -webkit-backdrop-filter 0.26s var(--ease-out);
+    }
+    #capture-overlay.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    #overlay-sheet {
+      transform: translateY(20px) scale(0.96);
+      opacity: 0;
+      transition: transform 0.34s var(--spring), opacity 0.2s ease;
+    }
+    #capture-overlay.is-open #overlay-sheet {
+      transform: translateY(0) scale(1);
+      opacity: 1;
+    }
+
+    /* Shared frosted, accent-harmonized popover surface */
+    .ql-popover {
+      background: color-mix(in srgb, var(--card) 93%, var(--ql-accent) 7%);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--ql-accent-border);
+      box-shadow: 0 14px 36px -8px color-mix(in srgb, var(--ql-accent) 22%, rgba(0, 0, 0, 0.22));
+    }
+
+    /* Idea C 2D Calendar, Time Drum & Repeat Popovers (Fixed-position so they NEVER clip!) */
+    #floating-cal-2d, #floating-time-pop, #floating-repeat-pop, #settings-time-drum-pop {
+      position: fixed;
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px) scale(0.92);
+      transition: transform 0.26s var(--spring), opacity 0.16s ease;
+    }
+    #floating-cal-2d.is-open, #floating-time-pop.is-open, #floating-repeat-pop.is-open, #settings-time-drum-pop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+    #goto-year-drum-pop {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(6px) scale(0.92);
+      transition: transform 0.24s var(--spring), opacity 0.16s ease;
+    }
+    #goto-year-drum-pop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+    .cal-rail-chip.is-pending {
+      box-shadow: inset 0 0 0 1.5px var(--ql-accent);
+      background: var(--ql-accent-soft);
+      color: var(--ql-accent);
+    }
+    #notes-fullscreen-modal {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(18px) scale(0.985);
+      transition: opacity 0.2s ease, transform 0.28s var(--spring);
+    }
+    #notes-fullscreen-modal.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+    #notes-fs-kbd-spacer {
+      height: 0px;
+      transition: height 0.26s var(--ease-out);
+      background: color-mix(in srgb, var(--secondary) 92%, var(--background));
+    }
+    #notes-fs-kbd-spacer.is-shown {
+      height: 210px;
+    }
+    .feed-scroll.is-editing-pad,
+    #todo-scroll-container.is-editing-pad {
+      padding-bottom: 260px;
+    }
+    .overdue-row {
+      background: var(--ql-overdue-soft);
+      border-radius: var(--ql-pill-radius);
+    }
+
+    /* Live inline parsed-token underline (+ strikethrough when Title Stripping is ON) */
+    .ql-hl-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: var(--ql-pill-radius);
+      overflow: hidden;
+    }
+    .ql-hl-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      color: transparent;
+      border: 1px solid transparent;
+      padding: 0.625rem;
+      font-size: 0.875rem;
+      line-height: 1.375rem;
+      font-family: inherit;
+      letter-spacing: normal;
+      box-sizing: border-box;
+      z-index: 0;
+    }
+    .ql-hl-textarea {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      background: transparent !important;
+      padding: 0.625rem;
+      font-size: 0.875rem;
+      line-height: 1.375rem;
+      font-family: inherit;
+      letter-spacing: normal;
+      box-sizing: border-box;
+      caret-color: var(--ql-accent);
+    }
+    .ql-parsed-tok {
+      background-color: color-mix(in srgb, var(--ql-accent) 11%, transparent);
+      color: transparent;
+      border-bottom: 2px solid var(--ql-accent);
+      border-radius: 2px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    .ql-parsed-tok.is-stripped {
+      background-color: color-mix(in srgb, var(--ql-accent) 8%, transparent);
+      background-image: linear-gradient(
+        transparent 46%,
+        color-mix(in srgb, var(--ql-accent) 75%, var(--muted-foreground)) 46%,
+        color-mix(in srgb, var(--ql-accent) 75%, var(--muted-foreground)) 55%,
+        transparent 55%
+      );
+      border-bottom: 2px solid var(--ql-accent);
+    }
+

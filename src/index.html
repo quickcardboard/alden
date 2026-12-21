@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alden — Minimal Personal Organizer</title>
+  <script src="./tailwindcss.min.js"></script>
+  <style>
+<!-- @styles -->
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0 text-sm">
+  <div id="ql-root" data-feel="soft" class="py-2 space-y-3 min-w-0 max-w-5xl mx-auto theme-smooth">
+
+    <!-- MINIMAL TOP BAR -->
+    <div id="ql-top-bar" class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+      <div class="flex items-center gap-2">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--ql-accent)"/><path d="M9.5 23.5L16 7.5L22.5 23.5" stroke="#f7f5f0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="8.5" x2="16" y2="23.5" stroke="#f7f5f0" stroke-width="1.2" opacity="0.9"/><line x1="12.2" y1="16.5" x2="19.8" y2="16.5" stroke="#f7f5f0" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="16.5" r="2.6" fill="#c6834c"/></svg>
+        <span class="font-semibold text-sm tracking-tight">Alden</span>
+      </div>
+
+      <div id="playground-controls" class="flex items-center gap-1.5 text-xs">
+        <button type="button" id="preview-android-btn" onclick="toggleAndroidPreviewMode()" title="Match exact Android app shell for DevTools Inspect" class="tap-feel px-2 py-1 rounded-lg border border-[var(--card-border)] bg-[var(--card)] font-medium transition hover:border-[var(--ql-accent-border)]" style="color: var(--ql-accent);">Android</button>
+        <div class="inline-flex md:hidden rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-0.5">
+          <button id="mobile-view-home" onclick="setMobilePane('home')" class="px-2.5 py-1 rounded-md font-medium transition">Widget</button>
+          <button id="mobile-view-app" onclick="setMobilePane('app')" class="px-2.5 py-1 rounded-md font-medium transition">App</button>
+        </div>
+
+        <div class="inline-flex items-center rounded-lg border border-[var(--card-border)] bg-[var(--card)] p-0.5" title="Resize widget (or drag bottom handle)">
+          <button onclick="setWidgetSize(1)" data-wsize="1" class="wsize-btn px-1.5 py-0.5 rounded font-mono transition">4×1</button>
+          <button onclick="setWidgetSize(2)" data-wsize="2" class="wsize-btn px-1.5 py-0.5 rounded font-mono transition">4×2</button>
+          <button onclick="setWidgetSize(3)" data-wsize="3" class="wsize-btn px-1.5 py-0.5 rounded font-mono transition">4×3</button>
+          <button onclick="setWidgetSize(4)" data-wsize="4" class="wsize-btn px-1.5 py-0.5 rounded font-mono transition">4×4</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" id="exit-android-preview-btn" onclick="toggleAndroidPreviewMode()" title="Exit Android preview" class="hidden fixed bottom-[18px] left-[72px] z-[75] items-center gap-1 px-2 py-1 ql-pill-radius text-[11px] font-medium shadow-md border border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Exit preview</button>
+
+    <!-- MAIN TWO-COLUMN PLAYGROUND -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
+
+<!-- @include markup/widget-preview.html -->
+<!-- @include markup/app.html -->
+    </div>
+  </div>
+
+<!-- @include markup/popover-calendar.html -->
+<!-- @include markup/popover-time.html -->
+<!-- @include markup/popover-settings-time.html -->
+<!-- @include markup/popover-repeat.html -->
+<!-- @include markup/modal-goto-date.html -->
+<!-- @include markup/modal-lightbox.html -->
+<!-- @include markup/modal-notes-editor.html -->
+<!-- @include markup/lock-screen.html -->
+<!-- @include markup/modal-photo-markup.html -->
+<!-- @include markup/modal-autotag.html -->
+<!-- @include markup/toast.html -->
+
+  <script>
+<!-- @scripts -->
+  </script>
+</body>
+</html>

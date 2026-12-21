@@ -1,0 +1,96 @@
+    * { box-sizing: border-box; }
+
+    :root {
+      --alden-safe-top: env(safe-area-inset-top, 0px);
+      --alden-safe-bottom: env(safe-area-inset-bottom, 0px);
+      --alden-kb-bottom: 0px;
+      --ql-accent: #4d7c6f;
+      --ql-accent-fg: #ffffff;
+      --ql-accent-soft: color-mix(in srgb, var(--ql-accent) 12%, transparent);
+      --ql-accent-border: color-mix(in srgb, var(--ql-accent) 34%, transparent);
+      --ql-col-log: #4d7c6f;
+      --ql-col-notes: #6e72a8;
+      --ql-col-todo: #c6834c;
+      --ql-col-done: #3d9970;
+      --ql-col-log-soft: color-mix(in srgb, var(--ql-col-log) 14%, transparent);
+      --ql-col-notes-soft: color-mix(in srgb, var(--ql-col-notes) 14%, transparent);
+      --ql-col-todo-soft: color-mix(in srgb, var(--ql-col-todo) 14%, transparent);
+      --ql-col-done-soft: color-mix(in srgb, var(--ql-col-done) 14%, transparent);
+      --ql-overdue: #c26157;
+      --ql-overdue-soft: color-mix(in srgb, var(--ql-overdue) 10%, transparent);
+      --ql-overdue-border: color-mix(in srgb, var(--ql-overdue) 26%, transparent);
+      --ql-future-bg: color-mix(in srgb, var(--warning) 8%, var(--background));
+      --ql-future-rail: color-mix(in srgb, var(--warning) 55%, transparent);
+      --ql-future-dot: var(--warning);
+      --ql-wall-a: color-mix(in srgb, var(--ql-accent) 22%, transparent);
+      --ql-wall-b: color-mix(in srgb, var(--ql-accent) 9%, transparent);
+      --ql-radius: 20px;
+      --ql-pill-radius: 12px;
+      --spring: cubic-bezier(0.22, 1.28, 0.36, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    :root[data-color-mode="dark"], #ql-root[data-color-mode="dark"] {
+      --background: #141618;
+      --card: #1c1f23;
+      --secondary: #25292f;
+      --foreground: #edf0f3;
+      --muted-foreground: #9ba3ad;
+      --border: #333a42;
+      --card-border: #2a3038;
+      --placeholder: #6e7782;
+      --warning: #e0a458;
+      --error: #e06c64;
+      --ql-overdue: #dc7a70;
+      --ql-future-bg: color-mix(in srgb, var(--warning) 10%, var(--background));
+    }
+    :root[data-color-mode="light"], #ql-root[data-color-mode="light"] {
+      --background: #f6f6f3;
+      --card: #ffffff;
+      --secondary: #ecece8;
+      --foreground: #18181b;
+      --muted-foreground: #666870;
+      --border: #d8d8d2;
+      --card-border: #e5e5e0;
+      --placeholder: #94969e;
+      --warning: #c8873c;
+      --error: #c44f47;
+    }
+
+    :root[data-feel="sharp"], #ql-root[data-feel="sharp"] {
+      --ql-radius: 3px;
+      --ql-pill-radius: 2px;
+    }
+
+    .theme-smooth {
+      transition: background-color 0.3s ease, border-color 0.3s ease, color 0.25s ease, box-shadow 0.3s ease;
+    }
+
+    .ql-wallpaper {
+      background:
+        radial-gradient(circle at 18% 14%, var(--ql-wall-a) 0%, transparent 56%),
+        radial-gradient(circle at 86% 84%, var(--ql-wall-b) 0%, transparent 56%),
+        linear-gradient(165deg, color-mix(in srgb, var(--sidebar) 94%, var(--ql-accent) 6%), var(--background));
+      transition: background 0.45s ease;
+    }
+
+    .ql-glass {
+      background: color-mix(in srgb, var(--card) 84%, transparent);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    .ql-card-radius { border-radius: var(--ql-radius); }
+    .ql-pill-radius { border-radius: var(--ql-pill-radius); }
+
+    .tap-feel {
+      transition: transform 0.14s var(--ease-out), background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, color 0.2s ease;
+    }
+    .tap-feel:active { transform: scale(0.95); }
+
+    @keyframes pill-morph {
+      0% { transform: scale(0.92); opacity: 0.65; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .morph-pop { animation: pill-morph 0.24s var(--spring); }
+

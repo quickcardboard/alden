@@ -3,7 +3,7 @@ const path = require('path');
 const vm = require('vm');
 const assert = require('assert');
 
-const htmlPath = process.argv[2] || path.join(__dirname, '..', 'index.html');
+const htmlPath = process.argv[2] || path.join(__dirname, '..', 'www', 'index.html');
 const html = fs.readFileSync(htmlPath, 'utf8');
 const matches = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
 const inline = matches.filter(m => !/src=/i.test(m[0].slice(0, m[0].indexOf('>')))).map(m => m[1]);
@@ -145,7 +145,7 @@ const ctx = vm.createContext({
   unescape,
 });
 
-vm.runInContext(code, ctx, { filename: 'check_v12.js' });
+vm.runInContext(code, ctx, { filename: 'www/index.html' });
 const run = expr => vm.runInContext(expr, ctx);
 
 let passed = 0;
