@@ -73,7 +73,7 @@
 
           <div class="ql-hl-wrap bg-[var(--card)]">
             <div id="rowedit-hl-backdrop" class="ql-hl-backdrop" aria-hidden="true"></div>
-            <textarea id="rowedit-input" rows="3" onscroll="syncComposerScroll('rowedit')" oninput="autoGrowTextarea(this); updateComposerLive('rowedit')" onkeydown="handleRowEditKeydown(event, '${e.id}')" class="ql-hl-textarea ql-pill-radius border resize-none focus:outline-none theme-smooth" style="border-color: var(--ql-accent); min-height: 72px;">${escapeHTML(e.text)}</textarea>
+            <textarea id="rowedit-input" rows="3" onscroll="syncComposerScroll('rowedit')" oninput="autoGrowTextarea(this); updateComposerLive('rowedit')" onkeydown="handleRowEditKeydown(event, '${jsArg(e.id)}')" class="ql-hl-textarea ql-pill-radius border resize-none focus:outline-none theme-smooth" style="border-color: var(--ql-accent); min-height: 72px;">${escapeHTML(e.text)}</textarea>
           </div>
           <div id="rowedit-autotag-bar" class="hidden flex flex-wrap items-center gap-1 text-[11px]"></div>
 
@@ -96,7 +96,7 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" onclick="cancelInlineEdit()" class="tap-feel h-8 inline-flex items-center px-3 shrink-0 ql-pill-radius border border-[var(--card-border)] bg-[var(--card)] text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">Cancel</button>
-              <button type="button" onclick="saveInlineEdit('${e.id}')" class="tap-feel h-8 inline-flex items-center px-3.5 shrink-0 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
+              <button type="button" onclick="saveInlineEdit('${jsArg(e.id)}')" class="tap-feel h-8 inline-flex items-center px-3.5 shrink-0 ql-pill-radius text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Save</button>
             </div>
           </div>
         </div>

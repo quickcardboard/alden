@@ -88,7 +88,7 @@
         const dtMid = new Date(y, m, day); dtMid.setHours(0, 0, 0, 0);
         const isToday = dtMid.getTime() === todayMid.getTime();
         const isSelected = selMid !== null && dtMid.getTime() === selMid;
-        gridHtml += `<div data-cal-iso="${dt.toISOString()}" onclick="clickCalDay('${dt.toISOString()}')" class="cal-cell h-6 flex items-center justify-center cursor-pointer ${isSelected ? 'is-selected' : (isToday ? 'is-today' : '')}">${day}</div>`;
+        gridHtml += `<div data-cal-iso="${dt.toISOString()}" onclick="clickCalDay('${jsArg(dt.toISOString())}')" class="cal-cell h-6 flex items-center justify-center cursor-pointer ${isSelected ? 'is-selected' : (isToday ? 'is-today' : '')}">${day}</div>`;
       }
       const trailingCount = 42 - (firstDay + daysInMonth);
       for (let n = 1; n <= trailingCount; n++) {

@@ -140,11 +140,10 @@
       }
       el.innerHTML = cals.map(c => {
         const checked = selected.size === 0 ? true : selected.has(String(c.id));
-        const safeId = escapeHTML(String(c.id));
         return `
           <label class="flex items-center justify-between gap-2 px-2 py-1 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] cursor-pointer select-none">
             <span class="flex items-center gap-2 min-w-0">
-              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectedCalendar('${safeId}')" style="accent-color: var(--ql-accent);" />
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectedCalendar('${jsArg(c.id)}')" style="accent-color: var(--ql-accent);" />
               <span class="w-2 h-2 rounded-full shrink-0" style="background: ${escapeHTML(c.color || '#4d7c6f')};"></span>
               <span class="truncate">${escapeHTML(c.name || 'Calendar')}</span>
             </span>

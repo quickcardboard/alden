@@ -195,7 +195,7 @@
           const calSet = getGCalFilterTagSet();
           autoBar.innerHTML = matched.map(tag => {
             const onCal = calSet.has(tag);
-            return `<button type="button" onclick="dismissComposerAutoTag('${scope}', '${tag}')" title="Tap to skip ${tag} for this entry" class="tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);"><span>${escapeHTML(tag)}${onCal ? ' · Cal' : ''}</span><span class="opacity-70">×</span></button>`;
+            return `<button type="button" onclick="dismissComposerAutoTag('${jsArg(scope)}', '${jsArg(tag)}')" title="Tap to skip ${tag} for this entry" class="tap-feel inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-mono text-[11px] font-medium" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);"><span>${escapeHTML(tag)}${onCal ? ' · Cal' : ''}</span><span class="opacity-70">×</span></button>`;
           }).join('');
           autoBar.classList.remove('hidden');
         } else {

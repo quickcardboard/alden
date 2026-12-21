@@ -409,7 +409,7 @@
       }
       if (!allActive.length) {
         aHtml += dateFilter
-          ? `<div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]"><div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div><button type="button" onclick="openInlineForDate('${dateFilter}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button></div>`
+          ? `<div class="py-5 text-center space-y-2 text-xs text-[var(--muted-foreground)]"><div>No to-dos on <strong>${escapeHTML(formatDateKeyLabel(dateFilter))}</strong>.</div><button type="button" onclick="openInlineForDate('${jsArg(dateFilter)}')" class="tap-feel px-3 py-1 ql-pill-radius font-medium" style="background: var(--ql-accent); color: var(--ql-accent-fg);">+ Add to-do for ${escapeHTML(formatDateKeyLabel(dateFilter))}</button></div>`
           : `<div class="py-4 text-center text-xs text-[var(--muted-foreground)]">No active to-dos — tap + New to add one.</div>`;
       }
       aHtml += `<div class="h-[80vh] pointer-events-none" aria-hidden="true"></div>`;
@@ -422,7 +422,7 @@
             <span class="w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 text-[9px] font-bold" style="background: var(--ql-col-done-soft); color: var(--ql-col-done);">✓</span>
             <span class="line-through truncate">${escapeHTML(t.text)}</span>
           </div>
-          <button onclick="restoreTodo('${t.id}')" class="hover:underline shrink-0" style="color: var(--ql-accent);">Restore</button>
+          <button onclick="restoreTodo('${jsArg(t.id)}')" class="hover:underline shrink-0" style="color: var(--ql-accent);">Restore</button>
         </div>
       `).join('') : `<div class="py-2 px-1 text-xs text-[var(--muted-foreground)]">No archived to-dos yet.</div>`;
 

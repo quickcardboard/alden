@@ -321,7 +321,7 @@
 
     function renderSwatches() {
       document.getElementById('theme-swatches').innerHTML = THEMES.map(t => `
-        <button onclick="applyTheme('${t.id}')" title="${t.name}" class="swatch-btn w-4 h-4 rounded-full ${db.settings.themeId === t.id ? 'is-active' : ''}" style="background:${t.accent};"></button>
+        <button onclick="applyTheme('${jsArg(t.id)}')" title="${t.name}" class="swatch-btn w-4 h-4 rounded-full ${db.settings.themeId === t.id ? 'is-active' : ''}" style="background:${t.accent};"></button>
       `).join('');
     }
 

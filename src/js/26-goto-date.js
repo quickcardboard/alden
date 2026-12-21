@@ -303,7 +303,7 @@
           }
 
           cells += `
-            <button type="button" onclick="pickGotoDate('${key}')" class="${cls}" title="${MONTH_FULL[m]} ${day}, ${year}">
+            <button type="button" onclick="pickGotoDate('${jsArg(key)}')" class="${cls}" title="${MONTH_FULL[m]} ${day}, ${year}">
               <span class="font-mono text-[11px] font-semibold leading-none mb-1 ${isToday ? '' : 'text-[var(--foreground)]'}" style="${isToday ? 'color: var(--ql-accent);' : ''}">${day}</span>
               <div class="flex flex-wrap gap-0.5 mt-auto">${badges}</div>
             </button>
@@ -413,7 +413,7 @@
       const idPrefix = opts.idPrefix || 'day-anchor-';
       const isEmpty = !!opts.isEmpty;
       const plusSvg = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
-      const addBtn = `<button type="button" onclick="openInlineForDate('${dayKey}')" title="Add entry for ${escapeHTML(label)}" aria-label="Add entry for ${escapeHTML(label)}" class="date-add-btn tap-feel shrink-0">${plusSvg}</button>`;
+      const addBtn = `<button type="button" onclick="openInlineForDate('${jsArg(dayKey)}')" title="Add entry for ${escapeHTML(label)}" aria-label="Add entry for ${escapeHTML(label)}" class="date-add-btn tap-feel shrink-0">${plusSvg}</button>`;
       if (isToday) {
         const todayId = opts.idPrefix === 'todo-day-anchor-' ? 'todo-today-anchor' : 'today-anchor';
         return `

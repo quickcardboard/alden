@@ -3,6 +3,20 @@
       return String(str).replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
     }
 
+    // For a value placed inside a quoted JS string in an inline handler:
+    //   onclick="openThing('${jsArg(value)}')"
+    // Escapes for the JS string first, then for the HTML attribute around it.
+    function jsArg(value) {
+      const js = String(value)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/\n/g, '\\n')
+        .replace(/\r/g, '\\r')
+        .replace(/\u2028/g, '\\u2028')
+        .replace(/\u2029/g, '\\u2029');
+      return escapeHTML(js);
+    }
+
     function renderTextWithHashtags(raw, richNotes = false) {
       let s = escapeHTML(raw);
       if (richNotes) {
@@ -17,7 +31,7 @@
     function renderBellToggle(entry) {
       const on = entry.notify !== false;
       return `
-        <button onclick="event.stopPropagation(); toggleFutureNotify('${entry.id}')" title="${on ? 'Notification ON' : 'Notification muted'}" class="tap-feel p-1 rounded-md transition" style="${on ? 'color: var(--ql-future-dot); background: var(--card);' : 'color: var(--muted-foreground); opacity: 0.45;'}">
+        <button onclick="event.stopPropagation(); toggleFutureNotify('${jsArg(entry.id)}')" title="${on ? 'Notification ON' : 'Notification muted'}" class="tap-feel p-1 rounded-md transition" style="${on ? 'color: var(--ql-future-dot); background: var(--card);' : 'color: var(--muted-foreground); opacity: 0.45;'}">
           ${on
             ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`
             : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`}
@@ -29,14 +43,14 @@
       const synced = isGCalSynced(entry);
       if (synced) {
         return `
-          <button onclick="event.stopPropagation(); openInGoogleCalendar('${entry.id}')" title="Synced to Google Calendar · Tap to open & edit details" class="tap-feel inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-medium transition" style="color: var(--ql-accent); background: var(--ql-accent-soft); border: 1px solid var(--ql-accent-border);">
+          <button onclick="event.stopPropagation(); openInGoogleCalendar('${jsArg(entry.id)}')" title="Synced to Google Calendar · Tap to open & edit details" class="tap-feel inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-medium transition" style="color: var(--ql-accent); background: var(--ql-accent-soft); border: 1px solid var(--ql-accent-border);">
             <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>GCal</span>
           </button>
         `;
       }
       return `
-        <button onclick="event.stopPropagation(); openInGoogleCalendar('${entry.id}')" title="Open in Google Calendar (invite guests / edit details)" class="tap-feel p-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] transition">
+        <button onclick="event.stopPropagation(); openInGoogleCalendar('${jsArg(entry.id)}')" title="Open in Google Calendar (invite guests / edit details)" class="tap-feel p-1 rounded-md text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--card)] transition">
           <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
         </button>
       `;
@@ -49,7 +63,7 @@
           : 'border-color: var(--ql-col-todo);';
         const title = isFuture ? 'Complete upcoming to-do (moves to Today)' : 'Check off & archive';
         return `
-          <button type="button" onclick="event.stopPropagation(); completeEntryAnimated('${entry.id}')" title="${title}" aria-label="${title}" class="w-7 h-7 -my-1 -mx-1.5 inline-flex items-center justify-center shrink-0 rounded-full hover:scale-110 transition-transform">
+          <button type="button" onclick="event.stopPropagation(); completeEntryAnimated('${jsArg(entry.id)}')" title="${title}" aria-label="${title}" class="w-7 h-7 -my-1 -mx-1.5 inline-flex items-center justify-center shrink-0 rounded-full hover:scale-110 transition-transform">
             <span class="check-box relative w-3.5 h-3.5 rounded-full border-2 bg-[var(--card)] flex items-center justify-center shrink-0" style="${borderStyle}">
               <span class="check-ring absolute inset-0 rounded-full border-2 pointer-events-none opacity-0" style="border-color: var(--ql-col-done);"></span>
               <svg class="check-svg w-2 h-2" style="color: var(--ql-accent-fg);" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5L6.5 11.5L12.5 4.5"/></svg>
@@ -104,16 +118,16 @@
           ? formatShortMonthDay(e.timestamp)
           : ((e.isDated === false || overdue) ? '' : (hasEntryTime ? formatShortTime(e.timestamp) : formatShortMonthDay(e.timestamp)));
         return `
-          <div ${canComplete ? `data-todo-id="${e.id}"` : ''} class="todo-row relative grid grid-cols-[minmax(3.8rem,auto)_16px_1fr] gap-x-2.5 items-center py-1.5 text-xs ${overdue ? 'overdue-row px-1' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+          <div ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} class="todo-row relative grid grid-cols-[minmax(3.8rem,auto)_16px_1fr] gap-x-2.5 items-center py-1.5 text-xs ${overdue ? 'overdue-row px-1' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
             <span class="font-mono ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} text-right leading-5 whitespace-nowrap" style="${overdue ? 'color: var(--ql-overdue);' : (isFuture ? 'color: var(--ql-col-todo);' : '')}">${stamp}</span>
             <div class="relative h-full flex items-center justify-center">
               ${connectTop ? `<span class="absolute top-[-6px] bottom-1/2 left-1/2 -translate-x-1/2" style="${railTopStyle}"></span>` : ''}
               ${connectBottom ? `<span class="absolute top-1/2 bottom-[-6px] left-1/2 -translate-x-1/2" style="${railBotStyle}"></span>` : ''}
               <div class="relative z-10 flex items-center justify-center">${renderNodeIcon(e, isFuture)}</div>
             </div>
-            <div ondblclick="event.stopPropagation(); openOverlayForEdit('${e.id}')" title="Double-tap to edit in overlay" class="flex items-center gap-1 min-w-0 cursor-pointer">
+            <div ondblclick="event.stopPropagation(); openOverlayForEdit('${jsArg(e.id)}')" title="Double-tap to edit in overlay" class="flex items-center gap-1 min-w-0 cursor-pointer">
               <span class="truncate leading-5 ${e.type === 'notes' ? 'italic opacity-90' : ''}">${escapeHTML(firstLine)}</span>
-              ${e.photo ? `<button onclick="event.stopPropagation(); openPhotoLightbox('${e.id}')" class="tap-feel shrink-0 p-0.5 rounded hover:bg-[var(--ql-accent-soft)] transition" style="color: var(--ql-accent);" title="View photo">${PHOTO_ICON_SVG}</button>` : ''}
+              ${e.photo ? `<button onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" class="tap-feel shrink-0 p-0.5 rounded hover:bg-[var(--ql-accent-soft)] transition" style="color: var(--ql-accent);" title="View photo">${PHOTO_ICON_SVG}</button>` : ''}
             </div>
           </div>
         `;
@@ -131,7 +145,7 @@
 
       const firstLine = (e.text || '').split('\n')[0];
       const photoPill = e.photo
-        ? `<button onclick="event.stopPropagation(); openPhotoLightbox('${e.id}')" class="tap-feel shrink-0 inline-flex items-center justify-center w-6 h-5 ql-pill-radius transition" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);" title="View attached photo">${PHOTO_ICON_SVG}</button>`
+        ? `<button onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" class="tap-feel shrink-0 inline-flex items-center justify-center w-6 h-5 ql-pill-radius transition" style="background: var(--ql-accent-soft); color: var(--ql-accent); border: 1px solid var(--ql-accent-border);" title="View attached photo">${PHOTO_ICON_SVG}</button>`
         : '';
 
       const schedBits = [];
@@ -150,15 +164,15 @@
         ? ''
         : (overdue ? formatShortMonthDay(e.timestamp) : (hasEntryTime ? formatShortTime(e.timestamp) : ''));
       const repeatPeekBtn = schedBits.length
-        ? `<button type="button" data-repeat-peek="${e.id}" onclick="event.stopPropagation(); peekRepeatSchedule('${e.id}')" title="${escapeHTML(schedBits.join(' · '))}" aria-label="Repeat schedule" class="tap-feel w-5 h-5 inline-flex items-center justify-center rounded text-xs font-medium hover:bg-[var(--ql-accent-soft)] transition" style="color: ${isFuture ? 'var(--ql-col-todo)' : 'var(--ql-accent)'};">↻</button>`
+        ? `<button type="button" data-repeat-peek="${escapeHTML(e.id)}" onclick="event.stopPropagation(); peekRepeatSchedule('${jsArg(e.id)}')" title="${escapeHTML(schedBits.join(' · '))}" aria-label="Repeat schedule" class="tap-feel w-5 h-5 inline-flex items-center justify-center rounded text-xs font-medium hover:bg-[var(--ql-accent-soft)] transition" style="color: ${isFuture ? 'var(--ql-col-todo)' : 'var(--ql-accent)'};">↻</button>`
         : '';
 
       return `
-        <div data-swipe-id="${e.id}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${e.id}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${e.id}')"` : ''} class="todo-row group grid grid-cols-[minmax(3.1rem,auto)_16px_1fr] gap-x-2 pl-0 pr-1 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
+        <div data-swipe-id="${escapeHTML(e.id)}" data-swipe-todo="${canComplete ? '1' : '0'}" ${canComplete ? `data-todo-id="${escapeHTML(e.id)}"` : ''} ${isNote ? `onclick="toggleNoteExpand('${jsArg(e.id)}')"` : ''} class="todo-row group grid grid-cols-[minmax(3.1rem,auto)_16px_1fr] gap-x-2 pl-0 pr-1 py-2 ${overdue ? 'overdue-row my-0.5' : ''} ${isNote ? 'cursor-pointer' : ''} ${state.lastAddedId === e.id ? 'entry-new' : ''}">
           <!-- Column 1: Timestamp (Clickable in accent color ONLY when synced to Google Calendar) -->
           <div class="text-right">
             ${leftStampText ? (hasGCal
-              ? `<button onclick="event.stopPropagation(); openInGoogleCalendar('${e.id}')" title="Open in Google Calendar" class="h-5 leading-5 font-mono text-xs hover:underline font-medium cursor-pointer block w-full text-right whitespace-nowrap" style="color: var(--ql-accent);">${leftStampText}</button>`
+              ? `<button onclick="event.stopPropagation(); openInGoogleCalendar('${jsArg(e.id)}')" title="Open in Google Calendar" class="h-5 leading-5 font-mono text-xs hover:underline font-medium cursor-pointer block w-full text-right whitespace-nowrap" style="color: var(--ql-accent);">${leftStampText}</button>`
               : `<span class="h-5 leading-5 font-mono text-xs ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} block w-full text-right whitespace-nowrap" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${leftStampText}</span>`)
               : `<span class="h-5 leading-5 font-mono text-[10px] text-[var(--muted-foreground)] opacity-55 block w-full text-right">—</span>`}
           </div>
@@ -174,14 +188,14 @@
           <div class="min-w-0">
             <div class="flex items-center justify-between gap-2 min-h-[20px]">
               ${isNote && !isExpanded
-                ? `<div ondblclick="event.stopPropagation(); startInlineEdit('${e.id}')" class="flex items-center gap-1.5 min-w-0 flex-1 leading-5">
+                ? `<div ondblclick="event.stopPropagation(); startInlineEdit('${jsArg(e.id)}')" class="flex items-center gap-1.5 min-w-0 flex-1 leading-5">
                      <span class="truncate text-sm">${renderTextWithHashtags(firstLine, false)}</span>
                      ${photoPill}
                      <span class="shrink-0 text-xs text-[var(--muted-foreground)] opacity-60">▾</span>
                    </div>`
                 : isNote && isExpanded
-                  ? `<div ondblclick="event.stopPropagation(); startInlineEdit('${e.id}')" class="note-rich text-sm leading-5 whitespace-pre-wrap break-words flex-1">${renderTextWithHashtags(e.text, true)}</div>`
-                  : `<div onclick="event.stopPropagation(); toggleRowExpand('${e.id}')" ondblclick="event.stopPropagation(); startInlineEdit('${e.id}')" title="Tap to expand · Double-tap to edit" class="flex items-center gap-1.5 min-w-0 flex-1 leading-5 cursor-pointer">
+                  ? `<div ondblclick="event.stopPropagation(); startInlineEdit('${jsArg(e.id)}')" class="note-rich text-sm leading-5 whitespace-pre-wrap break-words flex-1">${renderTextWithHashtags(e.text, true)}</div>`
+                  : `<div onclick="event.stopPropagation(); toggleRowExpand('${jsArg(e.id)}')" ondblclick="event.stopPropagation(); startInlineEdit('${jsArg(e.id)}')" title="Tap to expand · Double-tap to edit" class="flex items-center gap-1.5 min-w-0 flex-1 leading-5 cursor-pointer">
                        <span class="${isRowExpanded ? 'whitespace-pre-wrap break-words' : 'truncate'} text-sm">${renderTextWithHashtags(e.text, isRowExpanded)}</span>
                        ${photoPill}
                      </div>`
@@ -189,7 +203,7 @@
               <div class="flex items-center gap-0.5 shrink-0 h-5">
                 ${repeatPeekBtn}
                 ${isFuture ? renderBellToggle(e) : ''}
-                <button onclick="event.stopPropagation(); deleteEntry('${e.id}')" title="Delete" class="hidden sm:inline-flex opacity-0 group-hover:opacity-100 text-[var(--muted-foreground)] hover:text-[var(--error)] transition p-0.5">
+                <button onclick="event.stopPropagation(); deleteEntry('${jsArg(e.id)}')" title="Delete" class="hidden sm:inline-flex opacity-0 group-hover:opacity-100 text-[var(--muted-foreground)] hover:text-[var(--error)] transition p-0.5">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6L6 18M6 6l12 12"/></svg>
                 </button>
               </div>
@@ -198,12 +212,12 @@
             ${(isNote && isExpanded) ? `
               <div class="flex flex-wrap items-center gap-1.5 mt-0.5 text-xs text-[var(--muted-foreground)]">
                 <span>${formatDate(e.timestamp)}</span>
-                <button type="button" onclick="event.stopPropagation(); startInlineEdit('${e.id}')" class="hover:underline" style="color: var(--ql-accent);">Edit full screen</button>
+                <button type="button" onclick="event.stopPropagation(); startInlineEdit('${jsArg(e.id)}')" class="hover:underline" style="color: var(--ql-accent);">Edit full screen</button>
                 <span class="ml-auto opacity-60">Tap to collapse ▴</span>
               </div>
             ` : ''}
 
-            ${isNote && isExpanded && e.photo ? `<img src="${e.photo}" onclick="event.stopPropagation(); openPhotoLightbox('${e.id}')" alt="Attachment" class="mt-2 max-h-28 rounded-md border border-[var(--card-border)] object-cover cursor-zoom-in" />` : ''}
+            ${isNote && isExpanded && e.photo ? `<img src="${e.photo}" onclick="event.stopPropagation(); openPhotoLightbox('${jsArg(e.id)}')" alt="Attachment" class="mt-2 max-h-28 rounded-md border border-[var(--card-border)] object-cover cursor-zoom-in" />` : ''}
 
           </div>
         </div>

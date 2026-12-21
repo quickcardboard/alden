@@ -81,7 +81,7 @@
         return `
           <div class="flex items-start justify-between gap-2 p-2.5 ql-card-radius border border-[var(--card-border)] bg-[var(--card)] ${on ? '' : 'opacity-60'}">
             <label class="flex items-start gap-2.5 flex-1 min-w-0 cursor-pointer select-none">
-              <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleAutoTagRule('${r.id}')" class="mt-0.5 shrink-0" style="accent-color: var(--ql-accent);" />
+              <input type="checkbox" ${on ? 'checked' : ''} onchange="toggleAutoTagRule('${jsArg(r.id)}')" class="mt-0.5 shrink-0" style="accent-color: var(--ql-accent);" />
               <div class="min-w-0 space-y-0.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="hashtag-chip font-mono text-[11px] font-medium">${escapeHTML(tag)}</span>
@@ -91,7 +91,7 @@
                 <div class="text-[11px] text-[var(--muted-foreground)] break-words">${escapeHTML(r.keywords || '')}</div>
               </div>
             </label>
-            <button type="button" onclick="deleteAutoTagRule('${r.id}')" title="Delete rule" aria-label="Delete rule" class="tap-feel shrink-0 p-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">
+            <button type="button" onclick="deleteAutoTagRule('${jsArg(r.id)}')" title="Delete rule" aria-label="Delete rule" class="tap-feel shrink-0 p-1 text-[var(--muted-foreground)] hover:text-[var(--error)]">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
             </button>
           </div>
