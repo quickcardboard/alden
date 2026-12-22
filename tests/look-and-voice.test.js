@@ -65,10 +65,25 @@ test('dictation: app and widget both use the panel that waits, not the dialog th
   }
 });
 
-test('dictation: every coloured part of the panel follows the theme', () => {
-  const java = read(MAIN + 'java/com/alden/app/DictationActivity.java');
-  for (const id of ['done', 'pulse', 'mic']) assert.ok(read(MAIN + 'res/layout/dictation.xml').includes(`dictation_${id}"`), id);
-  assert.match(java, /dictation_mic\)\)\.setImageTintList\(ColorStateList\.valueOf\(accent\)\)/);
+test('listening bubble: grows from the pressed button, in the app and the widget', () => {
+  const a = app();
+  const point = JSON.parse(a.run(`(() => {
+    const el = document.getElementById('inline-mic-btn');
+    el.getBoundingClientRect = () => ({ left: 100, top: 200, width: 46, height: 46 });
+    return JSON.stringify(voiceStartPoint('inline')); })()`));
+  assert.deepStrictEqual(point, { x: 123, y: 223, size: 46 });
+  const dir = MAIN + 'java/com/alden/app/';
+  for (const k of ['x', 'y', 'size']) assert.ok(read(dir + 'AldenWidgetPlugin.java').includes(`getDouble("${k}")`), k);
+  assert.ok(read(dir + 'QuickCaptureActivity.java').includes('getSourceBounds()'));
+});
+
+test('listening bubble: draws the same Alden as the cards', () => {
+  const norm = d => d.replace(/[\s,]+/g, ' ').replace(/([A-Z]) /g, '$1').trim();
+  const java = read(MAIN + 'java/com/alden/app/ListeningBubble.java').split('"').filter((_, i) => i % 2).map(norm);
+  const js = app().run('ALDENS.cat.sit + ALDENS.puppy.sit');
+  const shapes = [...js.matchAll(/ d="([^"]+)"/g)].map(m => norm(m[1]));
+  assert.ok(java.includes(shapes[0]), 'cat');
+  assert.ok(shapes.filter(d => java.includes(d)).length >= 3, 'cat, puppy ear and fold');
 });
 
 test('dictation: the panel is told the light/dark setting', () => {

@@ -294,6 +294,15 @@ public class AldenWidgetPlugin extends Plugin {
     @PluginMethod
     public void startNativeDictation(PluginCall call) {
         Intent intent = new Intent(getContext(), DictationActivity.class);
+        Double x = call.getDouble("x"), y = call.getDouble("y"), size = call.getDouble("size");
+        if (x != null && y != null && size != null) { // centre and width, in CSS pixels of the page
+            int[] at = new int[2];
+            getBridge().getWebView().getLocationOnScreen(at);
+            float dp = getContext().getResources().getDisplayMetrics().density;
+            intent.putExtra(DictationActivity.EXTRA_FROM, new android.graphics.Rect(
+                    at[0] + (int) ((x - size / 2) * dp), at[1] + (int) ((y - size / 2) * dp),
+                    at[0] + (int) ((x + size / 2) * dp), at[1] + (int) ((y + size / 2) * dp)));
+        }
         try {
             startActivityForResult(call, intent, "handleDictationResult");
         } catch (Exception e) {

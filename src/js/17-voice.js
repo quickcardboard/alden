@@ -81,6 +81,16 @@
 
     const voiceField = target => document.getElementById(target === 'notesfs' ? 'notes-fs-textarea' : `${target}-input`);
 
+    // The listening bubble grows out of the button that was pressed.
+    let voiceButton = null;
+    function voiceStartPoint(target) {
+      const btn = voiceButton || document.getElementById(`${target}-mic-btn`);
+      voiceButton = null;
+      const r = btn && btn.getBoundingClientRect ? btn.getBoundingClientRect() : null;
+      if (!r || !r.width) return {};
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, size: Math.min(r.width, r.height) };
+    }
+
     function startVoiceCapture(target) {
       state.isRecording = true; state.recordingTarget = target;
       const field = target === 'widget' ? null : voiceField(target);
@@ -99,7 +109,7 @@
 
       const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
       if (plugin && typeof plugin.startNativeDictation === 'function') {
-        plugin.startNativeDictation().then(res => {
+        plugin.startNativeDictation(voiceStartPoint(target)).then(res => {
           if (res && res.text && res.text.trim()) {
             const field = target === 'widget' ? null : voiceField(target);
             if (field) state.voiceBefore = field.value;

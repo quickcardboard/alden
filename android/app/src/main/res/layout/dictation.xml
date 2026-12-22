@@ -1,97 +1,124 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The listening bubble. The words sit above it and grow upwards. Nothing
+     clips, so the bubble can fly in from the button and ripple. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/dictation_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
-    android:padding="12dp">
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:fitsSystemWindows="true">
 
     <LinearLayout
-        android:id="@+id/dictation_card"
+        android:id="@+id/dictation_content"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="@drawable/dictation_card"
-        android:clickable="true"
+        android:layout_height="match_parent"
         android:clipChildren="false"
         android:clipToPadding="false"
+        android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingStart="18dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="18dp"
+        android:paddingBottom="@dimen/bubble_bottom"
+        android:visibility="invisible">
 
         <FrameLayout
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_gravity="center_horizontal"
-            android:layout_marginTop="8dp"
-            android:layout_marginBottom="20dp"
-            android:clipChildren="false">
-
-            <View
-                android:id="@+id/dictation_pulse"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:alpha="0.22"
-                android:background="@drawable/dictation_pulse" />
-
-            <ImageView
-                android:id="@+id/dictation_mic"
-                android:layout_width="26dp"
-                android:layout_height="26dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_alden_widget_mic" />
-        </FrameLayout>
-
-        <ScrollView
-            android:id="@+id/dictation_scroll"
             android:layout_width="match_parent"
-            android:layout_height="110dp">
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:translationZ="2dp">
 
-            <TextView
-                android:id="@+id/dictation_text"
+            <LinearLayout
+                android:id="@+id/dictation_words"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:accessibilityLiveRegion="polite"
+                android:layout_gravity="bottom|center_horizontal"
                 android:gravity="center_horizontal"
-                android:text="@string/dictation_listening"
-                android:textColor="@color/widget_fg"
-                android:textSize="19sp" />
-        </ScrollView>
+                android:orientation="vertical"
+                android:paddingBottom="22dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center_horizontal"
-            android:text="@string/dictation_hint"
-            android:textColor="@color/widget_muted"
-            android:textSize="13sp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="@drawable/dictation_card"
+                    android:orientation="vertical"
+                    android:paddingStart="20dp"
+                    android:paddingTop="17dp"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="17dp">
+
+                    <ScrollView
+                        android:id="@+id/dictation_scroll"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1">
+
+                        <TextView
+                            android:id="@+id/dictation_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:accessibilityLiveRegion="polite"
+                            android:gravity="center_horizontal"
+                            android:text="@string/dictation_listening"
+                            android:textColor="@color/widget_fg"
+                            android:textSize="19sp" />
+                    </ScrollView>
+
+                    <TextView
+                        android:id="@+id/dictation_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_horizontal"
+                        android:text="@string/dictation_hint"
+                        android:textColor="@color/widget_muted"
+                        android:textSize="13sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="11dp"
+                    android:layout_marginTop="-1dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/dictation_tail" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <com.alden.app.ListeningBubble
+            android:id="@+id/dictation_bubble"
+            android:layout_width="@dimen/bubble_size"
+            android:layout_height="@dimen/bubble_size"
+            android:importantForAccessibility="no" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:id="@+id/dictation_buttons"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/bubble_gap"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/dictation_cancel"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_weight="1"
-                android:background="?android:attr/selectableItemBackground"
+                android:layout_width="112dp"
+                android:layout_height="50dp"
+                android:background="@drawable/dictation_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
                 android:text="@string/dictation_cancel"
-                android:textColor="@color/widget_muted"
-                android:textSize="16sp" />
+                android:textColor="@color/widget_fg"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/dictation_done"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
+                android:layout_width="112dp"
+                android:layout_height="50dp"
+                android:layout_marginStart="20dp"
                 android:background="@drawable/dictation_button"
                 android:clickable="true"
                 android:focusable="true"

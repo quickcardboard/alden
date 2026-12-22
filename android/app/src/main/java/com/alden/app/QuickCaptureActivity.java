@@ -224,6 +224,8 @@ public class QuickCaptureActivity extends BridgeActivity {
         if (launchedSpeechDirectly || speechLauncher == null) return;
         pendingVoiceMode = (mode != null && !mode.isEmpty()) ? mode : "auto";
         Intent speechIntent = new Intent(this, DictationActivity.class);
+        // The launcher says where the tapped widget button is.
+        speechIntent.putExtra(DictationActivity.EXTRA_FROM, getIntent().getSourceBounds());
         try {
             launchedSpeechDirectly = true;
             speechLauncher.launch(speechIntent);

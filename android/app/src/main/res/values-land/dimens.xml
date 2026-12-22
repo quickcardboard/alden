@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The listening bubble on a phone on its side: smaller, so the words fit. -->
+<resources>
+    <dimen name="bubble_size">116dp</dimen>
+    <dimen name="bubble_gap">20dp</dimen>
+    <dimen name="bubble_bottom">12dp</dimen>
+</resources>

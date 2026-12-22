@@ -184,7 +184,11 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         intent.putExtra("alden_action", action);
         intent.putExtra("alden_mode", mode);
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        if ("voice".equals(action)) {
+            // Mutable so the launcher can add where the button is (getSourceBounds);
+            // the target is one of our own, unexported activities.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             flags |= PendingIntent.FLAG_IMMUTABLE;
         }
         return PendingIntent.getActivity(context, requestCode, intent, flags);
@@ -279,7 +283,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         mgr.updateAppWidget(appWidgetId, views);
     }
 
-    private static int colorOr(String hex, String fallback) {
+    static int colorOr(String hex, String fallback) {
         try {
             return android.graphics.Color.parseColor(hex);
         } catch (Exception e) {

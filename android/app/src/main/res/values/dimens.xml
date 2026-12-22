@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The listening bubble. -->
+<resources>
+    <dimen name="bubble_size">184dp</dimen>
+    <dimen name="bubble_gap">48dp</dimen>
+    <dimen name="bubble_bottom">28dp</dimen>
+</resources>

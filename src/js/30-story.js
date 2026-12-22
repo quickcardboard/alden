@@ -193,9 +193,11 @@
       fabHeld = false;
       clearTimeout(fabTimer);
       if (e && e.button > 0) return;
-      fabTimer = setTimeout(() => { fabHeld = true; triggerHaptic('medium'); quickVoice(); }, 420);
+      const btn = document.getElementById('app-new-btn');
+      btn?.classList.add('is-pressed');
+      fabTimer = setTimeout(() => { fabHeld = true; btn?.classList.remove('is-pressed'); triggerHaptic('medium'); voiceButton = btn; quickVoice(); voiceButton = null; }, 420);
     }
-    function fabUp() { clearTimeout(fabTimer); }
+    function fabUp() { clearTimeout(fabTimer); document.getElementById('app-new-btn')?.classList.remove('is-pressed'); }
     function fabClick() {
       fabUp();
       if (fabHeld) { fabHeld = false; return; } // the finger lifting after a hold

@@ -254,7 +254,7 @@ Add any new sheet of that kind to the list.
 | `QuickCaptureActivity` | transparent overlay launched by the widget; its own WebView. Back → `alden-overlay-back` |
 | `WidgetActionActivity` | invisible trampoline (`Theme.NoDisplay`) for widget taps: tap = show in full, double-tap = edit in the overlay, tap the circle = complete / undo |
 | `AldenWidgetProvider` / `AldenWidgetService` | the home-screen widget (RemoteViews list) |
-| `DictationActivity` | the listening panel: speech to text that waits through pauses |
+| `DictationActivity`, `ListeningBubble` | the listening bubble: speech to text that waits through pauses |
 | `AldenWidgetPlugin` | JS ↔ native: widget data, pending launches/toggles, keyboard, biometrics, notifications, dictation, camera |
 | `AldenCalendarPlugin` | device calendar read/write |
 | `AldenStoragePlugin` | folder backup/restore via the Storage Access Framework |
@@ -393,7 +393,10 @@ These exist because past changes repeatedly fixed one thing and broke another.
   `ic_widget_cat`/`ic_widget_puppy`; `AldenWidgetProvider` colours them.
 * Dictation is `DictationActivity`, not Google's dialog, which ends at the first
   short pause. It restarts the speech engine after each phrase until 5 seconds of
-  silence (`SILENCE_MS`) or Done. Its colour and light/dark come from the
+  silence (`SILENCE_MS`) or Done. It looks like a bubble
+  that grows out of the pressed button (`voiceStartPoint`; in the widget, the
+  launcher's source bounds) and shrinks back: `ListeningBubble` draws it, with
+  the shapes of `29-story-draw.js` (a test compares them). Its colour and light/dark come from the
   settings, through `syncWidgetData`. Without microphone permission it falls back to
   Google's dialog.
 * Fonts (Settings > Appearance): the phone's own, Nunito, Literata. To add one:

@@ -7,6 +7,9 @@
     .ql-story-dot { position: absolute; right: -1px; top: -1px; width: 15px; height: 15px; border-radius: 99px; background: #ff7a59; border: 2.5px solid var(--background); }
     #app-new-btn { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
     .ql-fab.is-listening { animation: ql-mic-pulse 1.2s ease-out infinite; }
+    #app-new-btn.is-pressed { transform: scale(1.18); transition: transform .4s ease-in; } /* about to become the bubble */
+    body.is-native-app .ql-fab.is-listening { opacity: 0; animation: none; }
+    @media (prefers-reduced-motion: reduce) { #app-new-btn.is-pressed { transform: none; } }
 
     #story-modal { opacity: 0; pointer-events: none; visibility: hidden; transform: translateY(14px) scale(.985); transition: opacity .2s ease, transform .28s var(--spring), visibility 0s .28s; overflow-y: auto; overscroll-behavior: contain; }
     #story-modal.is-open { opacity: 1; pointer-events: auto; visibility: visible; transform: none; transition-delay: 0s; }

@@ -7,7 +7,7 @@
     <string name="widget_label">Alden Quick Capture</string>
     <string name="widget_description">Quick capture &amp; timeline widget for Alden</string>
     <string name="dictation_listening">Listening…</string>
-    <string name="dictation_hint">Pause to think. It ends after 5 quiet seconds.</string>
+    <string name="dictation_hint">Still listening. Take your time.</string>
     <string name="dictation_cancel">Cancel</string>
     <string name="dictation_done">Done</string>
     <string name="dictation_unavailable">Voice dictation is not available on this device</string>

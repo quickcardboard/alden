@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -19,8 +20,9 @@ import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.WindowManager;
-import android.widget.ImageView;
+import android.view.animation.OvershootInterpolator;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -43,6 +45,9 @@ public class DictationActivity extends Activity implements RecognitionListener {
     static final long SILENCE_MS = 5000;        // quiet time after the last word
     private static final long NOTHING_MS = 12000; // nobody said anything at all
     private static final long LAST_WORDS_MS = 1500; // how long Done waits for the engine
+    private static final long RING_AFTER_MS = 700;   // a pause: Alden tilts their head
+    private static final long HINT_AFTER_MS = 1800;  // "Still listening"
+    static final String EXTRA_FROM = "from";         // Rect on screen of the pressed button
     private static final int REQ_MIC = 1;
     private static final int REQ_SYSTEM = 2;
 
@@ -57,10 +62,12 @@ public class DictationActivity extends Activity implements RecognitionListener {
     private boolean finishing = false;
     private boolean closed = false;
     private boolean usingSystemDialog = false;
+    private boolean leaving = false;
 
     private TextView textView;
     private ScrollView scroll;
-    private View pulse;
+    private View hint;
+    private ListeningBubble bubble;
 
     static Intent systemIntent(Context ctx) {
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
@@ -95,22 +102,28 @@ public class DictationActivity extends Activity implements RecognitionListener {
         setContentView(R.layout.dictation);
         textView = findViewById(R.id.dictation_text);
         scroll = findViewById(R.id.dictation_scroll);
-        pulse = findViewById(R.id.dictation_pulse);
+        hint = findViewById(R.id.dictation_hint);
+        bubble = findViewById(R.id.dictation_bubble);
         SharedPreferences prefs = getSharedPreferences(AldenWidgetProvider.PREFS_NAME, MODE_PRIVATE);
+        int buttonColor = Color.parseColor("#4D7C6F");
         try {
             int accent = Color.parseColor(prefs.getString(AldenWidgetProvider.KEY_ACCENT, "#4D7C6F"));
             TextView done = findViewById(R.id.dictation_done);
             done.setBackgroundTintList(ColorStateList.valueOf(accent));
             double light = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255;
             if (light > 0.64) done.setTextColor(Color.parseColor("#111827")); // as getContrastFg in the app
-            pulse.setBackgroundTintList(ColorStateList.valueOf(accent));
-            ((ImageView) findViewById(R.id.dictation_mic)).setImageTintList(ColorStateList.valueOf(accent));
+            buttonColor = accent;
         } catch (IllegalArgumentException ignored) {
             // keep the colours from the layout
         }
+        bubble.setCharacter("puppy".equals(prefs.getString(AldenWidgetProvider.KEY_CHARACTER, "cat")));
+        bubble.setColors(
+                AldenWidgetProvider.colorOr(prefs.getString(AldenWidgetProvider.KEY_LOGO_BG, ""), "#8FD8BB"),
+                AldenWidgetProvider.colorOr(prefs.getString(AldenWidgetProvider.KEY_LOGO_GROUND, ""), "#5FBD99"),
+                buttonColor);
         findViewById(R.id.dictation_done).setOnClickListener(v -> finishListening());
         findViewById(R.id.dictation_cancel).setOnClickListener(v -> close(""));
-        findViewById(R.id.dictation_root).setOnTouchListener((v, e) -> { // outside the card
+        findViewById(R.id.dictation_root).setOnTouchListener((v, e) -> { // outside the bubble
             if (e.getAction() == MotionEvent.ACTION_UP) finishListening();
             return true;
         });
@@ -135,8 +148,54 @@ public class DictationActivity extends Activity implements RecognitionListener {
 
     private void begin() {
         lastWordAt = SystemClock.elapsedRealtime();
+        popUp();
         listen();
-        handler.postDelayed(this::watchSilence, 250);
+        handler.postDelayed(this::watchSilence, 40);
+    }
+
+    /** The bubble grows out of the button that was pressed, then the rest appears. */
+    private void popUp() {
+        final View content = findViewById(R.id.dictation_content);
+        content.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                content.getViewTreeObserver().removeOnPreDrawListener(this);
+                content.setVisibility(View.VISIBLE);
+                Rect from = startButton();
+                bubble.popFrom(from.exactCenterX(), from.exactCenterY(), from.width());
+                float dp = getResources().getDisplayMetrics().density;
+                View words = findViewById(R.id.dictation_words);
+                words.setPivotX(words.getWidth() / 2f);
+                words.setPivotY(words.getHeight());
+                words.setScaleX(0.7f);
+                words.setScaleY(0.7f);
+                words.setTranslationY(30 * dp);
+                words.setAlpha(0f);
+                words.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f)
+                        .setInterpolator(new OvershootInterpolator(1.2f)).setStartDelay(200).setDuration(340).start();
+                View buttons = findViewById(R.id.dictation_buttons);
+                buttons.setTranslationY(26 * dp);
+                buttons.setAlpha(0f);
+                buttons.animate().alpha(1f).translationY(0f).setStartDelay(260).setDuration(240).start();
+                handler.postDelayed(() -> { if (!finishing && !closed) bubble.setEyes(ListeningBubble.EYES_ROUND); }, 900);
+                return true;
+            }
+        });
+    }
+
+    /** Where the pressed button is on screen; bottom centre when unknown. */
+    private Rect startButton() {
+        Rect from = getIntent().getParcelableExtra(EXTRA_FROM);
+        View root = findViewById(R.id.dictation_root);
+        float dp = getResources().getDisplayMetrics().density;
+        int[] at = new int[2];
+        root.getLocationOnScreen(at);
+        if (from != null && from.width() > 8 * dp && from.width() < 120 * dp
+                && Rect.intersects(from, new Rect(at[0], at[1], at[0] + root.getWidth(), at[1] + root.getHeight()))) {
+            return from;
+        }
+        int half = Math.round(28 * dp), x = at[0] + root.getWidth() / 2, y = at[1] + root.getHeight() - Math.round(52 * dp);
+        return new Rect(x - half, y - half, x + half, y + half);
     }
 
     private void listen() {
@@ -158,13 +217,18 @@ public class DictationActivity extends Activity implements RecognitionListener {
     private void watchSilence() {
         if (closed || finishing) return;
         long quiet = SystemClock.elapsedRealtime() - lastWordAt;
+        long limit = spoken().isEmpty() ? NOTHING_MS : SILENCE_MS;
         // An engine without live text only tells us that someone is speaking.
         boolean midPhrase = speaking && !sawPartial;
-        if (!midPhrase && quiet > (spoken().isEmpty() ? NOTHING_MS : SILENCE_MS)) {
+        if (!midPhrase && quiet > limit) {
             finishListening();
             return;
         }
-        handler.postDelayed(this::watchSilence, 250);
+        // The ring shows how much of the silence is left.
+        boolean pause = !midPhrase && quiet > RING_AFTER_MS && !spoken().isEmpty();
+        bubble.setQuiet(pause ? (quiet - RING_AFTER_MS) / (float) (limit - RING_AFTER_MS) : -1f);
+        hint.setVisibility(pause && quiet > HINT_AFTER_MS ? View.VISIBLE : View.GONE);
+        handler.postDelayed(this::watchSilence, 40);
     }
 
     private String spoken() {
@@ -223,6 +287,31 @@ public class DictationActivity extends Activity implements RecognitionListener {
             setResult(RESULT_OK, new Intent().putStringArrayListExtra(
                     RecognizerIntent.EXTRA_RESULTS, new ArrayList<>(Collections.singletonList(clean))));
         }
+        View content = findViewById(R.id.dictation_content);
+        if (content.getVisibility() != View.VISIBLE || leaving) {
+            leave();
+            return;
+        }
+        long smile = clean.isEmpty() ? 0 : 320; // Alden is happy, then back into the button
+        if (smile > 0) {
+            textView.setText(clean);
+            bubble.setEyes(ListeningBubble.EYES_HAPPY);
+        }
+        hint.setVisibility(View.GONE);
+        bubble.setQuiet(-1f);
+        handler.postDelayed(() -> {
+            for (int id : new int[] { R.id.dictation_words, R.id.dictation_buttons }) {
+                findViewById(id).animate().alpha(0f).setStartDelay(0).setDuration(130).start();
+            }
+            Rect to = startButton();
+            bubble.shrinkTo(to.exactCenterX(), to.exactCenterY(), to.width(), this::leave);
+        }, smile);
+        handler.postDelayed(this::leave, smile + 600); // whatever the animation does
+    }
+
+    private void leave() {
+        handler.removeCallbacksAndMessages(null);
+        if (isFinishing()) return;
         finish();
         overridePendingTransition(0, 0);
     }
@@ -242,7 +331,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
         if (closed || usingSystemDialog) return;
         usingSystemDialog = true;
         stopEngine();
-        findViewById(R.id.dictation_card).setVisibility(View.INVISIBLE);
+        findViewById(R.id.dictation_content).setVisibility(View.INVISIBLE);
         try {
             startActivityForResult(systemIntent(this), REQ_SYSTEM);
         } catch (RuntimeException e) { // no speech app at all
@@ -269,7 +358,9 @@ public class DictationActivity extends Activity implements RecognitionListener {
     protected void onStop() {
         super.onStop();
         // Left the app: never keep the microphone open behind it.
-        if (!usingSystemDialog && engine != null) close(spoken());
+        leaving = true;
+        if (closed) leave();
+        else if (!usingSystemDialog && engine != null) close(spoken());
     }
 
     @Override
@@ -343,8 +434,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
 
     @Override
     public void onRmsChanged(float db) {
-        float s = 1f + Math.max(0f, Math.min(10f, db)) * 0.06f;
-        pulse.animate().scaleX(s).scaleY(s).setDuration(90).start();
+        bubble.setVoice(db / 10f);
     }
 
     @Override public void onReadyForSpeech(Bundle params) { }
