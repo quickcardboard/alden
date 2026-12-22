@@ -166,7 +166,7 @@
       item.hiddenFromTodoArchive = false;
       if (item.doneFrom && item.doneFrom.timestamp) {
         item.timestamp = item.doneFrom.timestamp;
-        item.isFuture = new Date(item.timestamp).getTime() > Date.now() + 5 * 60 * 1000;
+        item.isFuture = new Date(item.timestamp).getTime() > Date.now();
         if (item.doneFrom.repeatCount) item.repeatCount = item.doneFrom.repeatCount;
       }
       if (item.completedLogId) db.entries = db.entries.filter(e => e.id !== item.completedLogId);
@@ -198,7 +198,7 @@
               showToast('Completed final recurring to-do!', undoFn);
             } else {
               item.timestamp = nextTs;
-              item.isFuture = new Date(nextTs).getTime() > Date.now() + 5 * 60 * 1000;
+              item.isFuture = new Date(nextTs).getTime() > Date.now();
               showToast(`Logged · ${item.repeatCount} left`, undoFn);
             }
           } else if (!nextTs) {
@@ -206,7 +206,7 @@
             showToast('Completed final event in date range!', undoFn);
           } else {
             item.timestamp = nextTs;
-            item.isFuture = new Date(nextTs).getTime() > Date.now() + 5 * 60 * 1000;
+            item.isFuture = new Date(nextTs).getTime() > Date.now();
             showToast(`Logged & next set for ${formatDate(item.timestamp)}`, undoFn);
           }
         } else {

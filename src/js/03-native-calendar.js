@@ -202,7 +202,7 @@
               existing.text = text;
               existing.timestamp = iso;
               existing.hasTime = !ev.allDay;
-              existing.isFuture = startMs > Date.now() + 5 * 60 * 1000;
+              existing.isFuture = startMs > Date.now();
               existing.durationMinutes = durMin;
               existing.gcalInstanceKey = instKey;
               existing.gcalCalendarId = String(ev.calendarId || '');
@@ -216,7 +216,7 @@
               timestamp: iso,
               hasTime: !ev.allDay,
               isDated: true,
-              isFuture: startMs > Date.now() + 5 * 60 * 1000,
+              isFuture: startMs > Date.now(),
               notify: !!ev.hasAlarm || !!db.settings.defaultNotify,
               repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
               repeatCount: null, repeatUntil: null, repeatExcludeDays: [],

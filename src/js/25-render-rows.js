@@ -204,7 +204,7 @@
       const hasGCal = isGCalSynced(e);
       const leftStampText = e.isDated === false
         ? ''
-        : (overdue ? formatShortMonthDay(e.timestamp) : (hasEntryTime ? formatShortTime(e.timestamp) : ''));
+        : (overdue ? overdueStamp(e) : (hasEntryTime ? formatShortTime(e.timestamp) : ''));
       const repeatPeekBtn = schedBits.length
         ? `<button type="button" data-repeat-peek="${escapeHTML(e.id)}" onclick="event.stopPropagation(); peekRepeatSchedule('${jsArg(e.id)}')" title="${escapeHTML(schedBits.join(' · '))}" aria-label="Repeat schedule" class="tap-feel w-5 h-5 inline-flex items-center justify-center rounded text-xs font-medium hover:bg-[var(--ql-accent-soft)] transition" style="color: ${isFuture ? 'var(--ql-col-todo)' : 'var(--ql-accent)'};">${repStr || !e.remindBefore ? '↻' : '⏰\uFE0E'}</button>`
         : '';

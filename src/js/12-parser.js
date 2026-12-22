@@ -485,7 +485,6 @@
       let durationMinutes = composer.durationMinutes || null;
       let reminderTimes = [...(composer.reminderTimes || [])];
       let remindBefore = composer.remindBefore || null;
-      let soonOnPurpose = false; // "in 3 minutes": upcoming, although less than 5 minutes away
       let isPastExplicit = false;
       const isPastTense = detectPastTense(words)
         || new RegExp(`\\b(?:${PROSE_DAY}|yesterday)\\s+(?:was|were|went|felt|flew)\\b`, 'i').test(words); // "Friday was fun"
@@ -1035,7 +1034,6 @@
             const n = parseInt(fromNow[1], 10) || 1, unit = fromNow[2];
             if (unit === 'minute' || unit === 'hour') {
               targetDate = new Date(now.getTime() + n * (unit === 'hour' ? 3600000 : 60000));
-              soonOnPurpose = true;
               setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
             } else {
               if (unit === 'month') targetDate.setMonth(targetDate.getMonth() + n);
@@ -1058,7 +1056,7 @@
             const n = parseInt(inTimeUnits[1], 10);
             if (inTimeUnits[2] === 'hour') targetDate.setHours(targetDate.getHours() + n);
             else targetDate.setMinutes(targetDate.getMinutes() + n);
-            dateDetected = true; soonOnPurpose = n > 0;
+            dateDetected = true;
             setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
             stripMatch(new RegExp(escapeRegex(inTimeUnits[0]), 'i'));
           } else if (weekFromDay) {
@@ -1435,7 +1433,7 @@
         }
 
         // A plan with a time but no day: the next time the clock says so.
-        const ahead = now.getTime() + 60 * 1000;
+        const ahead = Math.floor(now.getTime() / 60000) * 60000 - 1; // this very minute still counts as today
         if (partSetsDate) {
           if (targetDate.getTime() <= ahead) targetDate.setDate(targetDate.getDate() + 1);
         } else if (hasTime && !dateWasExplicitBeforeTime && !isPastTense && repeat === 'none' && !composer.manualDateISO
@@ -1540,7 +1538,7 @@
 
       const isFuture = isPastExplicit && repeat === 'none'
         ? false
-        : (targetDate.getTime() > now.getTime() + (soonOnPurpose ? 0 : 5 * 60 * 1000) || repeat !== 'none');
+        : (targetDate.getTime() > now.getTime() + (composer.mode === 'log' ? 5 * 60 * 1000 : 0) || repeat !== 'none');
 
       let type = composer.mode;
       if (type === 'auto') type = classifyEntryType(words, { dateDetected, hasTime, isFuture });

@@ -38,7 +38,7 @@
                 item.completedAt = nowStr;
               } else {
                 item.timestamp = nextTs;
-                item.isFuture = new Date(nextTs).getTime() > Date.now() + 5 * 60 * 1000;
+                item.isFuture = new Date(nextTs).getTime() > Date.now();
               }
               if (typeof syncEntryToNativeCalendar === 'function') syncEntryToNativeCalendar(item);
             } else {
@@ -102,11 +102,11 @@
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         const mapWidgetItem = e => {
           const isFut = !!e.isFuture;
-          const isOverdue = !isFut && !e.archived && e.type === 'todo' && e.isDated !== false && toLocalDateKey(e.timestamp) < todayKey;
+          const isOverdue = isOverdueTodo(e);
           // Upcoming rows sit under a dated separator, so they show their time.
           const timeTxt = isFut
             ? (e.hasTime === false ? '' : formatShortTime(e.timestamp))
-            : isOverdue ? formatShortMonthDay(e.timestamp)
+            : isOverdue ? overdueStamp(e)
             : (e.type === 'todo' && e.isDated === false ? '' : (e.hasTime === false && e.isDated !== false ? formatShortMonthDay(e.timestamp) : formatShortTime(e.timestamp)));
           const color = e.type === 'todo' && e.archived ? pal.done : (e.type === 'notes' ? pal.notes : (e.type === 'todo' ? pal.todo : pal.log));
           return {

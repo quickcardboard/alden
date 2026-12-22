@@ -316,7 +316,7 @@
       const dt = new Date(val);
       item.timestamp = dt.toISOString();
       item.hasTime = true;
-      const nowFuture = dt.getTime() > Date.now() + 5 * 60 * 1000;
+      const nowFuture = dt.getTime() > Date.now();
       if (nowFuture && item.type === 'log') {
         item.type = 'todo';
         item.isFuture = true;

@@ -3,6 +3,7 @@
     }
     updateClock();
     setInterval(updateClock, 30000);
+    setInterval(settleDueTodosNow, 10000);
 
     // Boot
     if (isNativeApp()) {

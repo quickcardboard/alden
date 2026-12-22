@@ -20,7 +20,32 @@
 
     function isOverdueTodo(entry) {
       if (!entry || entry.type !== 'todo' || entry.archived || entry.isFuture || entry.isDated === false) return false;
+      if (entry.hasTime !== false && new Date(entry.timestamp).getTime() < Date.now()) return true;
       return toLocalDateKey(entry.timestamp) < toLocalDateKey(new Date());
+    }
+    // The label of an overdue row: its time if that was today, else its day.
+    function overdueStamp(entry) {
+      return toLocalDateKey(entry.timestamp) === toLocalDateKey(new Date()) ? formatShortTime(entry.timestamp) : formatShortMonthDay(entry.timestamp);
+    }
+
+    // An upcoming to-do whose time has come is no longer upcoming (all-day ones
+    // when the day is over). Returns whether anything changed.
+    function settleDueTodos(entries, now = Date.now()) {
+      const today = toLocalDateKey(new Date(now));
+      let changed = false;
+      entries.forEach(e => {
+        if (!e || !e.isFuture || e.archived) return;
+        if (isNaN(new Date(e.timestamp))) return;
+        const due = e.hasTime === false ? toLocalDateKey(e.timestamp) < today : new Date(e.timestamp).getTime() <= now;
+        if (due) { e.isFuture = false; changed = true; }
+      });
+      return changed;
+    }
+    // While the app is open; loadDB covers every start and return.
+    function settleDueTodosNow() {
+      if (state.isOverlayOnly || document.hidden || !settleDueTodos(db.entries)) return;
+      saveDB();
+      if (!state.editingEntryId) renderAll(); // leave an open editor alone
     }
 
     function saveSettings() {
