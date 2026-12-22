@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part of the widget button: sky. The colour comes from the theme (AldenWidgetProvider). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M22,0H50A22,22 0 0,1 72,22V50A22,22 0 0,1 50,72H22A22,22 0 0,1 0,50V22A22,22 0 0,1 22,0Z" />
+</vector>

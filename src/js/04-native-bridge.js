@@ -149,6 +149,7 @@
           entries: JSON.stringify(merged.slice(0, 48)),
           futureCount: futureTodos.length,
           accent: String(accentHex),
+          ...aldenLogoData(accentHex),
           fontScale: String((db.settings && db.settings.fontScale) || 'md')
         });
       } catch (e) {}

@@ -21,6 +21,9 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_MODE = "widget_mode";
     public static final String KEY_FUTURE_COUNT = "future_count";
     public static final String KEY_ACCENT = "widget_accent";
+    public static final String KEY_CHARACTER = "widget_character";
+    public static final String KEY_LOGO_BG = "widget_logo_bg";
+    public static final String KEY_LOGO_GROUND = "widget_logo_ground";
     public static final String KEY_FONT_SCALE = "widget_font_scale";
     public static final String KEY_PENDING_TOGGLES = "pending_toggles";
     /** Comma-separated ids of rows shown in full (toggled by a tap on the row). */
@@ -202,6 +205,10 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setTextColor(R.id.widget_mode_pill, accentColor);
         views.setTextViewTextSize(R.id.widget_mode_pill, TypedValue.COMPLEX_UNIT_SP, pillTextSp(fontScale));
         views.setInt(R.id.widget_mic_btn, "setColorFilter", accentColor);
+        views.setInt(R.id.widget_logo_bg, "setColorFilter", colorOr(prefs.getString(KEY_LOGO_BG, ""), "#8FD8BB"));
+        views.setInt(R.id.widget_logo_ground, "setColorFilter", colorOr(prefs.getString(KEY_LOGO_GROUND, ""), "#5FBD99"));
+        views.setImageViewResource(R.id.widget_logo_figure, "puppy".equals(prefs.getString(KEY_CHARACTER, "cat"))
+                ? R.drawable.ic_widget_puppy : R.drawable.ic_widget_cat);
         views.setTextViewText(R.id.widget_input_trigger, modePlaceholder(mode));
         views.setTextViewTextSize(R.id.widget_input_trigger, TypedValue.COMPLEX_UNIT_SP, triggerTextSp(fontScale));
 
@@ -269,6 +276,14 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         }
 
         mgr.updateAppWidget(appWidgetId, views);
+    }
+
+    private static int colorOr(String hex, String fallback) {
+        try {
+            return android.graphics.Color.parseColor(hex);
+        } catch (Exception e) {
+            return android.graphics.Color.parseColor(fallback);
+        }
     }
 
     static boolean isDivider(org.json.JSONObject obj) {

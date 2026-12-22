@@ -83,6 +83,7 @@
       document.getElementById('custom-color-input').value = hex;
       document.getElementById('feel-toggle-btn').textContent = feel === 'sharp' ? 'Corners: Sharp' : 'Corners: Soft';
       renderSwatches();
+      renderWidgetLogo();
       saveDB();
     }
 

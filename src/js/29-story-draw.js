@@ -79,6 +79,40 @@
     const alBox = (x, y, w, h) => `<path d="M${x} ${y}h${w}v${h}h-${w}z" fill="${AL_EYE}" stroke="${AL_INK}" stroke-width="4.5" stroke-linejoin="round"/>${alLine(`M${x} ${y}l-12 10M${x + w} ${y}l12 10`, 4.5)}`;
     const alSun = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${AL_INK}" stroke-width="4"/>`;
 
+    // --- The widget's button: the chosen character on a light tone of the theme ---
+    // Alden is dark, so the accent itself would hide the cat.
+    function aldenTones(hex) {
+      const c = /^#[0-9a-f]{6}$/i.test(hex) ? hex : '#4d7c6f';
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+      const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, l = (max + min) / 2;
+      const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+      const h = !d ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      const tone = (S, L) => '#' + [0, 8, 4].map(n => {
+        const k = (n + h * 2) % 12;
+        return Math.round(255 * (L - S * Math.min(L, 1 - L) * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+      }).join('');
+      const sat = s < .08 ? s : Math.min(.8, Math.max(.48, s)); // greys stay grey
+      // Blues and purples look darker than greens: lighten until Alden stands out.
+      const bright = t => [1, 3, 5].reduce((sum, i, n) => sum + [.2126, .7152, .0722][n] * (parseInt(t.slice(i, i + 2), 16) / 255) ** 2.2, 0);
+      let L = .72;
+      while (L < .9 && bright(tone(sat, L)) < .42) L += .02;
+      return { bg: tone(sat, L), ground: tone(sat * .85, L - .16) };
+    }
+
+    function aldenLogoData(hex) {
+      const t = aldenTones(hex);
+      return { character: aldenKind(), logoBg: t.bg, logoGround: t.ground };
+    }
+
+    // The desktop preview's copy of ic_widget_cat / ic_widget_puppy.
+    function renderWidgetLogo() {
+      const btn = document.getElementById('widget-open-app-btn');
+      if (!btn) return;
+      const t = aldenTones(db.settings.customAccent), k = aldenKind() === 'puppy' ? .6 : .72;
+      btn.innerHTML = `<svg class="w-full h-full" viewBox="18 18 72 72" aria-hidden="true"><path d="M0 0H108V108H0Z" fill="${t.bg}"/><path d="M0 76H108V108H0Z" fill="${t.ground}"/>`
+        + `<clipPath id="al-wl"><path d="M0 0H108V77H0Z"/></clipPath><g clip-path="url(#al-wl)">${alAt(54, 76 + 38 * k, k, alSit('round', { tail: false }))}</g>${alLine('M0 76H108')}${alLine(`M${54 - 15 * k} 76v3.5M${54 + 15 * k} 76v3.5`, 9)}</svg>`;
+    }
+
     // --- Text that wraps, inside an SVG ---
     let _alMeasure = null;
     function alWidth(text, size, weight) {

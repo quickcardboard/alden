@@ -184,6 +184,7 @@
       const wrap = document.getElementById('alden-character-controls');
       if (wrap) setSegActive(wrap.querySelectorAll('[data-alden]'), b => b.dataset.alden === aldenKind());
       renderAldenButton();
+      renderWidgetLogo();
     }
 
     // --- The + button: tap to write, hold to speak ---

@@ -81,6 +81,9 @@ public class AldenWidgetPlugin extends Plugin {
                 .putInt(AldenWidgetProvider.KEY_FUTURE_COUNT, Math.max(0, futureCount))
                 .putString(AldenWidgetProvider.KEY_ACCENT, accent)
                 .putString(AldenWidgetProvider.KEY_FONT_SCALE, fontScale)
+                .putString(AldenWidgetProvider.KEY_CHARACTER, call.getString("character", "cat"))
+                .putString(AldenWidgetProvider.KEY_LOGO_BG, call.getString("logoBg", ""))
+                .putString(AldenWidgetProvider.KEY_LOGO_GROUND, call.getString("logoGround", ""))
                 .apply();
         AldenWidgetProvider.refreshAllWidgets(ctx);
         call.resolve();
@@ -289,12 +292,7 @@ public class AldenWidgetPlugin extends Plugin {
 
     @PluginMethod
     public void startNativeDictation(PluginCall call) {
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, java.util.Locale.getDefault());
-        intent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getContext().getPackageName());
-        intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your entry...");
-        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        Intent intent = new Intent(getContext(), DictationActivity.class);
         try {
             startActivityForResult(call, intent, "handleDictationResult");
         } catch (Exception e) {

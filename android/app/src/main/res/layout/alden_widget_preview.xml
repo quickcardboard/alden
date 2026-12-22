@@ -25,8 +25,21 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:importantForAccessibility="no"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_alden_logo" />
+                android:src="@drawable/alden_widget_logo_bg"
+                android:tint="#8FD8BB" />
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_ground"
+                android:tint="#5FBD99" />
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_widget_cat" />
         </FrameLayout>
 
         <TextView
