@@ -26,7 +26,6 @@ import org.json.JSONObject;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Locale;
 
 public class QuickCaptureActivity extends BridgeActivity {
 
@@ -224,12 +223,7 @@ public class QuickCaptureActivity extends BridgeActivity {
     private void launchDirectSpeech(String mode) {
         if (launchedSpeechDirectly || speechLauncher == null) return;
         pendingVoiceMode = (mode != null && !mode.isEmpty()) ? mode : "auto";
-        Intent speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
-        speechIntent.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-        speechIntent.putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your entry...");
-        speechIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        Intent speechIntent = new Intent(this, DictationActivity.class);
         try {
             launchedSpeechDirectly = true;
             speechLauncher.launch(speechIntent);

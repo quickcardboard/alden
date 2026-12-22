@@ -254,6 +254,7 @@ Add any new sheet of that kind to the list.
 | `QuickCaptureActivity` | transparent overlay launched by the widget; its own WebView. Back → `alden-overlay-back` |
 | `WidgetActionActivity` | invisible trampoline (`Theme.NoDisplay`) for widget taps: tap = show in full, double-tap = edit in the overlay, tap the circle = complete / undo |
 | `AldenWidgetProvider` / `AldenWidgetService` | the home-screen widget (RemoteViews list) |
+| `DictationActivity` | the listening panel: speech to text that waits through pauses |
 | `AldenWidgetPlugin` | JS ↔ native: widget data, pending launches/toggles, keyboard, biometrics, notifications, dictation, camera |
 | `AldenCalendarPlugin` | device calendar read/write |
 | `AldenStoragePlugin` | folder backup/restore via the Storage Access Framework |
@@ -386,8 +387,20 @@ These exist because past changes repeatedly fixed one thing and broke another.
   `fact...()` function, one `STORY_CARDS` entry and a test in
   `tests/story.test.js`. Everything stays on the phone; sharing goes through
   `AldenWidgetPlugin.shareImage`, with names hidden by default.
-* The logo is the cat looking over the timeline, on fixed mint (it does not
-  follow the accent, nor the puppy setting). Source: `design/alden-logo.svg`.
+* The widget's button is the one place the logo follows the settings: the chosen
+  character on a light tone of the accent (`aldenTones`; Alden is dark, so never
+  the accent itself). `alden_widget.xml` stacks sky, ground and
+  `ic_widget_cat`/`ic_widget_puppy`; `AldenWidgetProvider` colours them.
+* Dictation is `DictationActivity`, not Google's dialog, which ends at the first
+  short pause. It restarts the speech engine after each phrase until 5 seconds of
+  silence (`SILENCE_MS`) or Done. Without microphone permission it falls back to
+  Google's dialog.
+* Fonts (Settings > Appearance): the phone's own, Nunito, Literata. To add one:
+  the woff2 and its licence in `src/assets/`, `@font-face` and `data-font` rules
+  in `01-base-theme.css`, the name in `APP_FONTS`, a button in `app.html`.
+  Times stay monospaced; the widget uses the phone's font.
+* The logo is the cat looking over the timeline, on fixed mint (except
+  in the widget, above). Source: `design/alden-logo.svg`.
   Copies to keep in step: `<symbol id="alden-logo">` in `src/index.html`, the
   `ic_alden_*` drawables (foreground, logo, mono, notification), the
   `mipmap-*` PNGs and `src/assets/alden-icon.png`.
