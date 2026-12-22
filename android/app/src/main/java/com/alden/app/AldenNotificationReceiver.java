@@ -45,7 +45,7 @@ public class AldenNotificationReceiver extends BroadcastReceiver {
         PendingIntent contentPi = PendingIntent.getActivity(context, notifId, openIntent, piFlags);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_alden_notification)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setAutoCancel(true)

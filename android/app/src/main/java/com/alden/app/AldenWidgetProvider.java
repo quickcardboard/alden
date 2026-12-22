@@ -201,7 +201,6 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_mode_pill, modeLabel(mode));
         views.setTextColor(R.id.widget_mode_pill, accentColor);
         views.setTextViewTextSize(R.id.widget_mode_pill, TypedValue.COMPLEX_UNIT_SP, pillTextSp(fontScale));
-        views.setInt(R.id.widget_logo_bg, "setColorFilter", accentColor);
         views.setInt(R.id.widget_mic_btn, "setColorFilter", accentColor);
         views.setTextViewText(R.id.widget_input_trigger, modePlaceholder(mode));
         views.setTextViewTextSize(R.id.widget_input_trigger, TypedValue.COMPLEX_UNIT_SP, triggerTextSp(fontScale));

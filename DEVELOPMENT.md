@@ -386,6 +386,13 @@ These exist because past changes repeatedly fixed one thing and broke another.
   `fact...()` function, one `STORY_CARDS` entry and a test in
   `tests/story.test.js`. Everything stays on the phone; sharing goes through
   `AldenWidgetPlugin.shareImage`, with names hidden by default.
+* The logo is the cat looking over the timeline, on fixed mint (it does not
+  follow the accent, nor the puppy setting). Source: `design/alden-logo.svg`.
+  Copies to keep in step: `<symbol id="alden-logo">` in `src/index.html`, the
+  `ic_alden_*` drawables (foreground, logo, mono, notification), the
+  `mipmap-*` PNGs and `src/assets/alden-icon.png`.
+* "Add widget" shows `alden_widget_preview.xml` (Android 12+) or the PNG of the
+  same name (older). Change them together with `alden_widget.xml`.
 * Alden is drawn from the front only, with eyes only: no side view, mouth, nose
   or pink. Card colours are fixed (a card is a picture, the same in light and
   dark), the one exception to "colour comes from the theme". Names of moving
