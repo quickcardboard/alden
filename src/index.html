@@ -7,7 +7,7 @@
   <script>
     // On Android the same page is both the app and the widget overlay. Stay
     // invisible until boot knows which one it is (see revealAfterBoot in
-    // 28-boot.js), so the full app never flashes up behind the overlay.
+    // 31-boot.js), so the full app never flashes up behind the overlay.
     if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
       document.documentElement.classList.add('alden-booting');
     }
@@ -53,6 +53,7 @@
 
 <!-- @include markup/when-sheet.html -->
 <!-- @include markup/modal-goto-date.html -->
+<!-- @include markup/modal-story.html -->
 <!-- @include markup/modal-lightbox.html -->
 <!-- @include markup/modal-notes-editor.html -->
 <!-- @include markup/lock-screen.html -->

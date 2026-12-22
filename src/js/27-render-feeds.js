@@ -577,7 +577,7 @@
     // Tapping outside an open composer saves it (if there is anything to save)
     // and closes it; that tap does nothing else. Parts that belong to the
     // editing (the When sheet, menus, dialogs, toasts) don't count as outside.
-    const EDITOR_KEEP = '#when-sheet, [id$="-mode-menu"], [id$="-mode-pill"], #photo-lightbox, #photo-markup-modal, #notes-fullscreen-modal, #ql-toast-host, .ql-toast, #app-mic-btn, [id$="-voice-pill"], #capture-overlay, #autotag-rules-modal, #goto-date-modal';
+    const EDITOR_KEEP = '#when-sheet, [id$="-mode-menu"], [id$="-mode-pill"], #photo-lightbox, #photo-markup-modal, #notes-fullscreen-modal, #ql-toast-host, .ql-toast, #story-modal, [id$="-voice-pill"], #capture-overlay, #autotag-rules-modal, #goto-date-modal';
     document.addEventListener('click', (e) => {
       const t = e.target;
       if (!t || !t.closest || !e.isTrusted) return;
@@ -587,6 +587,7 @@
         whenGhostClick = false;
         if (!t.closest('#when-sheet')) { e.stopPropagation(); e.preventDefault(); return; }
       }
+      if (fabHeld && t.closest('#app-new-btn')) return; // lifting the finger after holding + to speak
       if (!t.isConnected || t.closest(EDITOR_KEEP)) return;
       let left = false;
       if (state.editingEntryId && !t.closest('[data-rowedit-box]')) left = (leaveEditor('rowedit'), true);
@@ -599,6 +600,7 @@
       if (e.key === 'Escape') {
         if (document.getElementById('notes-fullscreen-modal').classList.contains('is-open')) { closeFullscreenNoteEditor(); return; }
         if (state.editingEntryId) { cancelInlineEdit(); return; }
+        if (isStoryOpen()) { storyBack(); return; }
         closeYearDrumPop();
         closeAllFloatingPopovers();
         closeGotoDateModal();

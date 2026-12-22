@@ -205,6 +205,7 @@
         if (typeof closeAutoTagRulesModal === 'function') closeAutoTagRulesModal();
         return;
       }
+      if (isStoryOpen()) { storyBack(); return; }
       const gotoModal = document.getElementById('goto-date-modal');
       if (gotoModal && gotoModal.classList.contains('is-open')) {
         if (typeof closeGotoDateModal === 'function') closeGotoDateModal();
@@ -308,6 +309,7 @@
         openOverlay(capMode);
         return;
       }
+      closeStory();
       if (action === 'app') {
         setAppTab('timeline');
         renderAll();

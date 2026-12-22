@@ -85,8 +85,8 @@
 
       const newBtn = document.getElementById('app-new-btn');
       if (newBtn) newBtn.classList.toggle('is-hidden', isSettings);
-      const micBtn = document.getElementById('app-mic-btn');
-      if (micBtn) micBtn.classList.toggle('is-hidden', isSettings);
+      const storyBtn = document.getElementById('app-story-btn');
+      if (storyBtn) storyBtn.classList.toggle('is-hidden', isSettings);
       if (changed && state.editingEntryId) leaveEditor('rowedit');
       if (isSettings) closeInlineComposer();
       moveAppUnderline();

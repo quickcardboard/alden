@@ -188,6 +188,7 @@
           fontScale: 'md',
           colorMode: 'system',
           hapticsEnabled: true,
+          aldenCharacter: 'cat',
           biometricLock: false,
           timeFormat: '12h',
           weekStart: 0,

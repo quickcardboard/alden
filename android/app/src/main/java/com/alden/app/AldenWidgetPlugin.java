@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -36,6 +37,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 
@@ -319,6 +321,30 @@ public class AldenWidgetPlugin extends Plugin {
         ret.put("text", "");
         ret.put("cancelled", true);
         call.resolve(ret);
+    }
+
+    // Opens Android's share sheet with one PNG (base64), kept in the app's cache.
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        try {
+            byte[] png = Base64.decode(call.getString("data", ""), Base64.DEFAULT);
+            if (png.length == 0) { call.reject("empty"); return; }
+            Context ctx = getContext();
+            File dir = new File(ctx.getCacheDir(), "shared");
+            if (!dir.isDirectory() && !dir.mkdirs()) { call.reject("no cache"); return; }
+            File file = new File(dir, "alden-card.png");
+            try (FileOutputStream out = new FileOutputStream(file)) { out.write(png); }
+            Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("image/png");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.setClipData(ClipData.newRawUri("", uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(Intent.createChooser(send, null));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("share failed", e);
+        }
     }
 
     public static Intent buildPhotoChooserIntent(Context ctx, File outFile) {

@@ -29,6 +29,7 @@
           consumeNativeWidgetToggles();
           pullNativeCalendarEvents();
           renderAll();
+          refreshStory();
           if (autoBackupPending()) scheduleAutoBackup();
         }
         if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
@@ -46,6 +47,8 @@
       if (isNativeApp()) setMobilePane('app');
       else renderPaneVisibility();
       renderAll();
+      refreshStory();
+      syncAldenCharacterUI();
       idbHydratePhotos();
       if (isNativeApp()) {
         syncNativeWidget();
@@ -53,6 +56,7 @@
         loadDeviceCalendars();
         pullNativeCalendarEvents();
         if (autoBackupPending()) scheduleAutoBackup(5000);
+        showHoldToSpeakTip();
       }
       setTimeout(moveAppUnderline, 60);
     }

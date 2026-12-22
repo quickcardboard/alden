@@ -111,15 +111,19 @@
     }
 
     function clearAllLocalData() {
-      const prevEntries = db.entries.slice();
+      const prevEntries = db.entries.slice(), prevStory = db.settings.story;
       if (!prevEntries.length) { showToast('No entries to clear'); return; }
       db.entries = [];
+      delete db.settings.story; // Alden's cards quote and count the entries
       saveDB();
+      renderAldenButton();
       dismissNotification();
       renderAll();
       showToast('All entries cleared', () => {
         db.entries = prevEntries;
+        if (prevStory) db.settings.story = prevStory;
         saveDB();
+        renderAldenButton();
         renderAll();
       });
     }

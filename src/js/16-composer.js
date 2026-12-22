@@ -126,7 +126,7 @@
       const btn = document.getElementById('app-new-btn');
       if (!btn) return;
       btn.classList.toggle('is-active', open);
-      btn.setAttribute('aria-label', open ? 'Close and save' : 'New entry');
+      btn.setAttribute('aria-label', open ? 'Close and save' : 'New entry. Hold to speak.');
     }
 
     function setComposerMode(scope, mode) {

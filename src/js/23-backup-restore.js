@@ -447,6 +447,7 @@
         const def = defaultData().settings;
         db.settings = Object.assign(def, db.settings, incomingSettings);
         db.settings.gcal = Object.assign(defaultData().settings.gcal, before.settings.gcal || {}, incomingSettings.gcal || {});
+        db.settings.story = mergeStories(before.settings.story, incomingSettings.story);
       }
       db.entries = merged;
       saveDB();
@@ -454,6 +455,7 @@
         applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
         applyFontScale(db.settings.fontScale || 'md');
         renderAll();
+        syncAldenCharacterUI();
       };
       reapply();
       showToast(`Restored: ${added} added, ${updated} updated`, () => {

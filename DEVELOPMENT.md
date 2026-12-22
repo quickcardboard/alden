@@ -66,7 +66,7 @@ Consequences you must respect:
   But top-level statements run in order, and a top-level `let`/`const` can't be
   read before its file has run. That's why `let db = loadDB();` sits at the end
   of `02-storage.js`, after the storage variables it uses. Boot code
-  (`28-boot.js`) must stay in the last file.
+  (`31-boot.js`) must stay in the last file.
 * **Names are global.** Two files declaring the same function name means the
   later one silently wins. Search before adding a function name
   (`grep -rn "function myName" src/js`).
@@ -143,10 +143,10 @@ backup that lacks a photo never removes the one on the phone.
 **Two WebViews share this storage on Android:** the main app
 (`MainActivity`) and the widget overlay (`QuickCaptureActivity`) each run a
 full copy of the page. Whenever a page becomes visible again it must re-read
-`db` from storage (`28-boot.js`, `visibilitychange`) before writing, or it
+`db` from storage (`31-boot.js`, `visibilitychange`) before writing, or it
 will overwrite what the other copy saved.
 
-### Boot (`28-boot.js`)
+### Boot (`31-boot.js`)
 
 On Android the page starts hidden (`html.alden-booting`, set by a script in
 `<head>`) so the overlay never flashes the full app. Boot first applies widget
@@ -239,7 +239,10 @@ Add any new sheet of that kind to the list.
 | 25-render-rows | row rendering, `escapeHTML`, `jsArg`, hashtags |
 | 26-goto-date | full-screen calendar, year drum |
 | 27-render-feeds | `renderRailFeed`, `renderTodos`, `renderAll` |
-| 28-boot | startup; must stay last |
+| 28-story-facts | Alden's cards: finds what to say, when a card is due, `db.settings.story` |
+| 29-story-draw | draws the cards and Alden (cat / puppy) as SVG |
+| 30-story | the Alden button, the card screen, sharing, hold + to speak |
+| 31-boot | startup; must stay last |
 
 ---
 
@@ -371,10 +374,22 @@ These exist because past changes repeatedly fixed one thing and broke another.
   "outside"; add new editor popups there). `revealEntry(id)` then scrolls to
   the entry and flashes it.
 * Bottom bar: Settings, the + (`.ql-fab`, turns into x while an editor is
-  open) and a mic (`quickVoice()`: opens the composer, or the note editor in
-  Notes, and starts dictation). Today is left of the search bar in both lists
+  open; holding it runs `quickVoice()`: opens the composer, or the note editor
+  in Notes, and starts dictation) and Alden's cards (`openStory()`). Today is left of the search bar in both lists
   (`app-today-btn`, `todo-today-btn`). The calendar is top right: a day summary;
   tapping a day goes there.
+* Alden's cards (`28`-`30-story*.js`). `checkStory()` runs when the app opens
+  or comes back: at most one card per calendar week, on a day that varies, at
+  least four days apart, and only when a fact is worth it. A card stores its
+  facts when it is made (`card.data`), so later edits don't change it; a card
+  quoting an entry disappears with that entry. New kind of card = one
+  `fact...()` function, one `STORY_CARDS` entry and a test in
+  `tests/story.test.js`. Everything stays on the phone; sharing goes through
+  `AldenWidgetPlugin.shareImage`, with names hidden by default.
+* Alden is drawn from the front only, with eyes only: no side view, mouth, nose
+  or pink. Card colours are fixed (a card is a picture, the same in light and
+  dark), the one exception to "colour comes from the theme". Names of moving
+  parts start with `al-`; they only move inside `.al`.
 * Search bar: when the whole query is a date, `searchDateKeys()` offers to jump
   there (Enter takes the first). Any other word makes it a normal search.
 * Parsed words: tapping an underlined word turns its parsing off, tapping again

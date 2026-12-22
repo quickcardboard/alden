@@ -11,7 +11,7 @@
     function triggerWidgetVoice() { state.isRecording ? stopVoiceCapture() : startVoiceCapture('widget'); }
     function triggerComposerVoice(scope) { state.isRecording ? stopVoiceCapture() : startVoiceCapture(scope); }
 
-    // The mic in the bottom bar: speak an entry from anywhere. Opens the
+    // Holding the + button: speak an entry from anywhere. Opens the
     // composer (or, in Notes, the note editor) and starts listening. If an
     // editor is already open, it dictates into that one.
     function quickVoice() {
@@ -85,7 +85,7 @@
       state.isRecording = true; state.recordingTarget = target;
       const field = target === 'widget' ? null : voiceField(target);
       state.voiceBefore = field ? field.value : '';
-      document.getElementById('app-mic-btn')?.classList.toggle('is-listening', target !== 'widget');
+      document.getElementById('app-new-btn')?.classList.toggle('is-listening', target !== 'widget');
       if (target === 'widget') {
         document.getElementById('widget-voice-pill')?.classList.remove('hidden');
         const tr = document.getElementById('widget-voice-transcript');
@@ -225,7 +225,7 @@
       clearInterval(state.simTimer); state.simTimer = null;
       if (state.recognition) { try { state.recognition.abort(); } catch (e) {} state.recognition = null; }
       document.getElementById('widget-voice-pill')?.classList.add('hidden');
-      document.getElementById('app-mic-btn')?.classList.remove('is-listening');
+      document.getElementById('app-new-btn')?.classList.remove('is-listening');
       state.voiceBefore = '';
       ['overlay', 'inline', 'rowedit', 'notesfs'].forEach(s => {
         const lbl = document.getElementById(`${s}-mic-label`);
