@@ -186,6 +186,7 @@
           gesturesEnabled: true,
           autoRollMissedTodos: true,
           fontScale: 'md',
+          fontFamily: 'default',
           colorMode: 'system',
           hapticsEnabled: true,
           aldenCharacter: 'cat',

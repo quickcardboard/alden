@@ -109,6 +109,24 @@
       saveDB();
     }
 
+    // 'default' is the phone's own font. The files are in src/assets; the CSS
+    // is in 01-base-theme.css (html[data-font]).
+    const APP_FONTS = ['default', 'nunito', 'literata'];
+    function applyFontFamily(font) {
+      const key = APP_FONTS.includes(font) ? font : 'default';
+      document.documentElement.setAttribute('data-font', key);
+      const wrap = document.getElementById('font-family-controls');
+      if (wrap) setSegActive(wrap.querySelectorAll('[data-font-choice]'), btn => btn.dataset.fontChoice === key);
+      try { document.fonts.ready.then(moveAppUnderline); } catch (e) {}
+    }
+
+    function setFontFamily(font) {
+      db.settings.fontFamily = APP_FONTS.includes(font) ? font : 'default';
+      applyFontFamily(db.settings.fontFamily);
+      triggerHaptic('light');
+      saveDB();
+    }
+
     function applyColorMode(mode) {
       const m = (mode === 'dark' || mode === 'light') ? mode : 'system';
       const prefersDark = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')

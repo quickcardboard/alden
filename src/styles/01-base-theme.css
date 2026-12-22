@@ -1,3 +1,10 @@
+    /* App fonts (Settings, Appearance). A file loads only once it is used. */
+    @font-face { font-family: Nunito; src: url('Nunito.woff2') format('woff2'); font-weight: 200 1000; font-display: swap; }
+    @font-face { font-family: Literata; src: url('Literata.woff2') format('woff2'); font-weight: 200 900; font-display: swap; }
+    html[data-font="nunito"], [data-font-choice="nunito"] { font-family: Nunito, ui-sans-serif, system-ui, sans-serif; }
+    html[data-font="literata"], [data-font-choice="literata"] { font-family: Literata, ui-serif, Georgia, serif; }
+    #font-family-controls [data-font-choice="default"] { font-family: ui-sans-serif, system-ui, sans-serif; }
+
     * { box-sizing: border-box; }
 
     :root {

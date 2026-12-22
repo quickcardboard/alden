@@ -454,6 +454,7 @@
       const reapply = () => {
         applyTheme(db.settings.themeId, db.settings.themeId === 'custom' ? db.settings.customAccent : null);
         applyFontScale(db.settings.fontScale || 'md');
+        applyFontFamily(db.settings.fontFamily);
         renderAll();
         syncAldenCharacterUI();
       };

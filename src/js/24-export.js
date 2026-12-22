@@ -49,6 +49,7 @@
       if (g('setting-biometric-lock')) g('setting-biometric-lock').checked = !!db.settings.biometricLock;
       if (g('lock-now-btn')) g('lock-now-btn').classList.toggle('hidden', !db.settings.biometricLock);
       applyFontScale(db.settings.fontScale || 'md');
+      applyFontFamily(db.settings.fontFamily);
       applyColorMode(db.settings.colorMode || 'system');
       syncDateTimeControlsUI();
       const bk = g('backup-status-text');

@@ -208,6 +208,14 @@
                     <button type="button" data-fscale="xl" onclick="setFontScale('xl')" class="text-xs">XL</button>
                   </div>
                 </div>
+                <div class="space-y-1.5">
+                  <span class="text-[var(--muted-foreground)] font-medium block">Font</span>
+                  <div id="font-family-controls" class="ql-seg grid grid-cols-3 w-full">
+                    <button type="button" data-font-choice="default" onclick="setFontFamily('default')" class="text-xs">Default</button>
+                    <button type="button" data-font-choice="nunito" onclick="setFontFamily('nunito')" class="text-xs">Nunito</button>
+                    <button type="button" data-font-choice="literata" onclick="setFontFamily('literata')" class="text-xs">Literata</button>
+                  </div>
+                </div>
                 <div id="font-size-preview" class="px-2.5 py-2 ql-pill-radius bg-[var(--background)] border border-[var(--card-border)] flex items-center gap-2 overflow-hidden">
                   <span class="font-mono text-xs text-[var(--muted-foreground)] shrink-0">9:30 AM</span>
                   <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: var(--ql-col-log);"></span>
