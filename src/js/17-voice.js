@@ -209,7 +209,7 @@
           repeat: parsed.repeat, repeatDays: parsed.repeatDays, repeatMonthDays: parsed.repeatMonthDays,
           repeatInterval: parsed.repeatInterval, repeatByDay: parsed.repeatByDay, repeatCount: parsed.repeatCount,
           repeatUntil: parsed.repeatUntil,
-          reminderTimes: parsed.reminderTimes, archived: false, photo: null
+          reminderTimes: parsed.reminderTimes, remindBefore: parsed.remindBefore, archived: false, photo: null
         };
         state.lastAddedId = entry.id;
         db.entries.unshift(entry);

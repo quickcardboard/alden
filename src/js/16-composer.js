@@ -31,6 +31,7 @@
       cs.manualDateISO = item.isDated !== false ? item.timestamp : null;
       cs.manualHasTime = item.isDated !== false && item.hasTime !== false;
       cs.reminderTimes = [...(item.reminderTimes || [])];
+      cs.remindBefore = item.remindBefore || null;
       cs.repeat = item.repeat || 'none';
       cs.repeatDays = [...(item.repeatDays || [])];
       cs.repeatMonthDays = [...(item.repeatMonthDays || [])];
@@ -280,6 +281,7 @@
           const durStr = parsed.durationMinutes ? ` (${formatDuration(parsed.durationMinutes)})` : '';
           dTxt.textContent = `${formatDate(parsed.timestamp)}${durStr}`;
         }
+        if (parsed.remindBefore) dTxt.textContent += ` · alert ${formatLead(parsed.remindBefore)} before`;
         dBtn.classList.add('is-set');
         dBtn.classList.toggle('is-future', !!parsed.isFuture);
         dDot.classList.toggle('hidden', !parsed.isFuture);
@@ -421,6 +423,7 @@
           item.repeatExcludeDays = parsed.repeatExcludeDays || [];
           item.durationMinutes = parsed.durationMinutes || null;
           item.reminderTimes = parsed.reminderTimes;
+          item.remindBefore = parsed.remindBefore;
           item.photo = c.photo;
           item.dismissedParse = [...(c.dismissedParse || [])];
         }
@@ -452,6 +455,7 @@
         repeatExcludeDays: parsed.repeatExcludeDays || [],
         durationMinutes: parsed.durationMinutes || null,
         reminderTimes: parsed.reminderTimes,
+        remindBefore: parsed.remindBefore,
         archived: false,
         photo: c.photo,
         dismissedParse: [...(c.dismissedParse || [])]

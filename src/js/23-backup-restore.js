@@ -385,6 +385,7 @@
         repeatExcludeDays: arr(raw.repeatExcludeDays),
         durationMinutes: raw.durationMinutes || null,
         reminderTimes: arr(raw.reminderTimes),
+        remindBefore: Number(raw.remindBefore) > 0 ? Number(raw.remindBefore) : null,
         archived: !!raw.archived,
         completedAt: raw.completedAt || null,
         // Links that let a completed to-do be put back (see undoCompletion).

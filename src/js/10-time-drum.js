@@ -408,6 +408,7 @@
       c.manualDateISO = null;
       c.manualHasTime = false;
       c.reminderTimes = [];
+      c.remindBefore = null;
       const cur = whenCurrent(state.when.scope);
       state.when.cal = false;
       state.when.calY = cur.day.getFullYear();

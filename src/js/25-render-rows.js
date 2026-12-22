@@ -138,7 +138,8 @@
         const extra = e.reminderTimes.filter(t => t !== mainHHMM);
         if (extra.length) bits.push(extra.map(formatHHMM).join(', '));
       }
-      if (bits.length) showToast(`↻ ${bits.join(' · ')}`);
+      if (e.remindBefore) bits.push(`alert ${formatLead(e.remindBefore)} before`);
+      if (bits.length) showToast(`${repStr ? '↻ ' : ''}${bits.join(' · ')}`);
     }
 
     // Which list is being drawn. An entry can be in both the timeline and To-Do;
@@ -198,13 +199,14 @@
         const extraTimes = e.reminderTimes.filter(t => t !== mainHHMM);
         if (extraTimes.length) schedBits.push(extraTimes.map(formatHHMM).join(', '));
       }
+      if (e.remindBefore && isFuture) schedBits.push(`alert ${formatLead(e.remindBefore)} before`);
 
       const hasGCal = isGCalSynced(e);
       const leftStampText = e.isDated === false
         ? ''
         : (overdue ? formatShortMonthDay(e.timestamp) : (hasEntryTime ? formatShortTime(e.timestamp) : ''));
       const repeatPeekBtn = schedBits.length
-        ? `<button type="button" data-repeat-peek="${escapeHTML(e.id)}" onclick="event.stopPropagation(); peekRepeatSchedule('${jsArg(e.id)}')" title="${escapeHTML(schedBits.join(' · '))}" aria-label="Repeat schedule" class="tap-feel w-5 h-5 inline-flex items-center justify-center rounded text-xs font-medium hover:bg-[var(--ql-accent-soft)] transition" style="color: ${isFuture ? 'var(--ql-col-todo)' : 'var(--ql-accent)'};">↻</button>`
+        ? `<button type="button" data-repeat-peek="${escapeHTML(e.id)}" onclick="event.stopPropagation(); peekRepeatSchedule('${jsArg(e.id)}')" title="${escapeHTML(schedBits.join(' · '))}" aria-label="Repeat schedule" class="tap-feel w-5 h-5 inline-flex items-center justify-center rounded text-xs font-medium hover:bg-[var(--ql-accent-soft)] transition" style="color: ${isFuture ? 'var(--ql-col-todo)' : 'var(--ql-accent)'};">${repStr || !e.remindBefore ? '↻' : '⏰\uFE0E'}</button>`
         : '';
 
       return `

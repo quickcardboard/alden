@@ -94,6 +94,12 @@
       return `${m}m`;
     }
 
+    // How early an alert comes: "30 minutes", "1 day".
+    function formatLead(mins) {
+      const [n, unit] = mins % 1440 === 0 ? [mins / 1440, 'day'] : mins % 60 === 0 ? [mins / 60, 'hour'] : [mins, 'minute'];
+      return `${n} ${unit}${n === 1 ? '' : 's'}`;
+    }
+
     function repeatSummary(entry) {
       const freq = entry.repeat;
       if (!freq || freq === 'none') return '';
@@ -147,6 +153,7 @@
         repeatExcludeDays: [],
         durationMinutes: null,
         reminderTimes: [],
+        remindBefore: null, // minutes
         isDated: true,
         archived: false,
         photo: null
@@ -263,6 +270,7 @@
         manualDateISO: null,
         manualHasTime: false,
         reminderTimes: [],
+        remindBefore: null, // minutes
         repeatSet: false,
         repeat: 'none',
         repeatDays: [],

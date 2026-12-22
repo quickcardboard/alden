@@ -1,8 +1,6 @@
 package com.alden.app;
 
 import android.app.Activity;
-import android.app.AlarmManager;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Context;
@@ -23,14 +21,18 @@ import android.view.inputmethod.InputMethodManager;
 import android.webkit.WebView;
 
 import androidx.activity.result.ActivityResult;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -39,9 +41,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 
-@CapacitorPlugin(name = "AldenWidget")
+@CapacitorPlugin(name = "AldenWidget", permissions = {
+        @Permission(alias = "notifications", strings = { "android.permission.POST_NOTIFICATIONS" })
+})
 public class AldenWidgetPlugin extends Plugin {
 
     private static volatile String pendingAction = "";
@@ -49,9 +54,6 @@ public class AldenWidgetPlugin extends Plugin {
     private static volatile String pendingEntryId = "";
     private static volatile String pendingTranscript = "";
     private static volatile boolean pendingOverlayOnly = false;
-
-    private static final String NOTIF_PREFS = "alden_notif_prefs";
-    private static final String KEY_SCHEDULED_CODES = "scheduled_codes";
 
     private String pendingPhotoPath = null;
 
@@ -231,64 +233,54 @@ public class AldenWidgetPlugin extends Plugin {
 
     @PluginMethod
     public void scheduleNotifications(PluginCall call) {
-        Context ctx = getContext();
-        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
-        if (am == null) {
-            call.resolve();
+        try {
+            Reminders.store(getContext(), new JSONArray(call.getString("items", "[]")), new JSONArray(call.getString("live", "[]")));
+        } catch (Exception e) {
+            call.reject("Reminders were not scheduled: " + e.getMessage());
             return;
         }
-        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            piFlags |= PendingIntent.FLAG_IMMUTABLE;
-        }
-        SharedPreferences prefs = ctx.getSharedPreferences(NOTIF_PREFS, Context.MODE_PRIVATE);
-        try {
-            // Cancel previously scheduled alarms
-            JSONArray oldCodes = new JSONArray(prefs.getString(KEY_SCHEDULED_CODES, "[]"));
-            for (int i = 0; i < oldCodes.length(); i++) {
-                int code = oldCodes.optInt(i, -1);
-                if (code < 0) continue;
-                Intent cancelIntent = new Intent(ctx, AldenNotificationReceiver.class);
-                PendingIntent cancelPi = PendingIntent.getBroadcast(ctx, code, cancelIntent, piFlags);
-                am.cancel(cancelPi);
-            }
+        JSObject ret = new JSObject();
+        ret.put("permission", notificationPermission());
+        call.resolve(ret);
+    }
 
-            String raw = call.getString("items", "[]");
-            JSONArray items = new JSONArray(raw);
-            JSONArray newCodes = new JSONArray();
-            long nowMs = System.currentTimeMillis();
-            int scheduled = 0;
+    /** "granted", "prompt" (Android will still ask), or "denied" (only the phone's settings can allow it). */
+    private String notificationPermission() {
+        if (NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) return "granted";
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return "denied";
+        PermissionState s = getPermissionState("notifications");
+        return s == PermissionState.PROMPT || s == PermissionState.PROMPT_WITH_RATIONALE ? "prompt" : "denied";
+    }
 
-            for (int i = 0; i < items.length() && scheduled < 50; i++) {
-                JSONObject obj = items.optJSONObject(i);
-                if (obj == null) continue;
-                long triggerMs = obj.optLong("triggerMs", 0L);
-                if (triggerMs <= nowMs + 5000L) continue;
-                String idStr = obj.optString("id", String.valueOf(i));
-                int code = Math.abs(idStr.hashCode() % 1000000) + 2000;
-                Intent ni = new Intent(ctx, AldenNotificationReceiver.class);
-                ni.putExtra(AldenNotificationReceiver.EXTRA_ID, code);
-                ni.putExtra(AldenNotificationReceiver.EXTRA_TITLE, obj.optString("title", "Alden Reminder"));
-                ni.putExtra(AldenNotificationReceiver.EXTRA_BODY, obj.optString("body", ""));
-                PendingIntent pi = PendingIntent.getBroadcast(ctx, code, ni, piFlags);
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerMs, pi);
-                    } else {
-                        am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi);
-                    }
-                    newCodes.put(code);
-                    scheduled++;
-                } catch (SecurityException ignored) {
-                }
-            }
-            prefs.edit().putString(KEY_SCHEDULED_CODES, newCodes.toString()).apply();
-            JSObject ret = new JSObject();
-            ret.put("scheduled", scheduled);
-            call.resolve(ret);
-        } catch (Exception e) {
-            call.resolve();
+    @PluginMethod
+    public void requestNotificationPermission(PluginCall call) {
+        if ("prompt".equals(notificationPermission())) {
+            requestPermissionForAlias("notifications", call, "notificationPermissionCallback");
+        } else {
+            notificationPermissionCallback(call);
         }
+    }
+
+    @PermissionCallback
+    private void notificationPermissionCallback(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("granted", "granted".equals(notificationPermission()));
+        call.resolve(ret);
+    }
+
+    private static WeakReference<AldenWidgetPlugin> appPage = new WeakReference<>(null);
+
+    @Override
+    public void load() {
+        if (getActivity() instanceof MainActivity) appPage = new WeakReference<>(this);
+    }
+
+    /** Tells an open app that Done was pressed on a reminder. A closed one finds out when it opens. */
+    static void reminderDone() {
+        AldenWidgetPlugin p = appPage.get();
+        if (p == null || p.getBridge() == null) return;
+        WebView wv = p.getBridge().getWebView();
+        if (wv != null) wv.post(() -> wv.evaluateJavascript("window.dispatchEvent(new Event('alden-reminder-done'));", null));
     }
 
     @PluginMethod

@@ -166,6 +166,7 @@
       cs.manualDateISO = item.isDated !== false ? item.timestamp : null;
       cs.manualHasTime = item.isDated !== false && item.hasTime !== false;
       cs.reminderTimes = [...(item.reminderTimes || [])];
+      cs.remindBefore = item.remindBefore || null;
       cs.repeat = item.repeat || 'none';
       cs.repeatDays = [...(item.repeatDays || [])];
       cs.repeatMonthDays = [...(item.repeatMonthDays || [])];
@@ -275,6 +276,7 @@
       item.repeatExcludeDays = parsed.repeatExcludeDays || [];
       item.durationMinutes = parsed.durationMinutes || null;
       item.reminderTimes = parsed.reminderTimes;
+      item.remindBefore = parsed.remindBefore;
       item.photo = c.photo;
 
       item.dismissedParse = [...(c.dismissedParse || [])];

@@ -24,7 +24,10 @@
                 if (item.doneFrom && item.doneFrom.timestamp === tap.ts) { undoCompletion(item); changed = true; }
                 return;
               }
-              if (tap.ts && tap.ts !== item.timestamp) return; // that occurrence was already completed
+              if (tap.ts && tap.ts !== item.timestamp) {
+                if (!(new Date(tap.ts) > new Date(item.timestamp))) return; // that occurrence was already completed
+                item.timestamp = tap.ts; // done from a later day's reminder: the missed ones are behind it
+              }
               const nextTs = typeof advanceRecurringDate === 'function' ? advanceRecurringDate(item) : null;
               noteCompletion(item, nowStr);
               const counted = !!item.repeatCount;
@@ -315,6 +318,12 @@
       if (action === 'app') {
         setAppTab('timeline');
         renderAll();
+        return;
+      }
+      if (action === 'show') { // a reminder was tapped
+        setAppTab(detail.entryId === MORNING_REMINDER_ID ? 'todos' : 'timeline');
+        renderAll();
+        revealEntry(detail.entryId);
         return;
       }
       if (action === 'edit' && detail.entryId) {

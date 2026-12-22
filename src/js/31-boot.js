@@ -68,6 +68,8 @@
       window.addEventListener('alden-widget-launch', e => handleWidgetLaunchAction(e.detail));
       window.addEventListener('alden-overlay-back', handleNativeOverlayBack);
       window.addEventListener('alden-app-back', handleNativeAppBack);
+      // Done was pressed on a reminder while the app was open.
+      window.addEventListener('alden-reminder-done', () => { if (!state.isOverlayOnly) consumeNativeWidgetToggles(); });
       // Show the page only once we know whether this is the app or the widget
       // overlay. The timeout is a safety net if the native call never answers.
       const revealAfterBoot = () => document.documentElement.classList.remove('alden-booting');

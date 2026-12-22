@@ -1992,7 +1992,7 @@ test('v17.9: native Android audit fixes (RRULE DURATION, SAF restore write flag,
   const plugin = fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenWidgetPlugin.java'), 'utf8');
   assert.ok(plugin.includes('public void minimizeApp('), 'missing minimizeApp');
   assert.ok(plugin.includes('public void authenticateBiometric(') && plugin.includes('BiometricPrompt'), 'missing native BiometricPrompt');
-  assert.ok(plugin.includes('public void scheduleNotifications(') && plugin.includes('AlarmManager'), 'missing AlarmManager scheduling');
+  assert.ok(plugin.includes('public void scheduleNotifications(') && fs.readFileSync(path.join(root, 'android/app/src/main/java/com/alden/app/Reminders.java'), 'utf8').includes('AlarmManager'), 'missing AlarmManager scheduling');
 
   assert.ok(fs.existsSync(path.join(root, 'android/app/src/main/java/com/alden/app/AldenNotificationReceiver.java')), 'missing AldenNotificationReceiver');
   const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');

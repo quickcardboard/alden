@@ -28,7 +28,7 @@ public class WidgetActionActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE);
 
         if ("toggle_todo".equals(action)) {
-            handleToggleTodo(prefs, entryId);
+            handleToggleTodo(this, prefs, entryId, null);
             return;
         }
 
@@ -92,7 +92,12 @@ public class WidgetActionActivity extends Activity {
         overridePendingTransition(0, 0);
     }
 
-    private void handleToggleTodo(SharedPreferences prefs, String entryId) {
+    /** Done on a reminder. ts is the occurrence it was for; the row may not be in the widget. */
+    static void markDone(Context ctx, String entryId, String ts) {
+        handleToggleTodo(ctx, ctx.getSharedPreferences(AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE), entryId, ts);
+    }
+
+    private static void handleToggleTodo(Context ctx, SharedPreferences prefs, String entryId, String doneTs) {
         try {
             String rawEntries = prefs.getString(AldenWidgetProvider.KEY_ENTRIES, "[]");
             JSONArray arr = new JSONArray(rawEntries);
@@ -106,7 +111,8 @@ public class WidgetActionActivity extends Activity {
                 JSONObject obj = arr.optJSONObject(i);
                 if (obj == null) continue;
                 if (entryId.equals(obj.optString("id", "")) && "todo".equals(obj.optString("type", ""))) {
-                    boolean nextArchived = !obj.optBoolean("archived", false);
+                    boolean nextArchived = doneTs != null || !obj.optBoolean("archived", false);
+                    if (doneTs != null && obj.optBoolean("archived", false)) return; // already ticked here
                     obj.put("archived", nextArchived);
                     // Record the desired end state, not "toggle", so applying the
                     // same tap twice can't undo it (see consumeNativeWidgetToggles).
@@ -131,6 +137,11 @@ public class WidgetActionActivity extends Activity {
                     updated.put(obj);
                 }
             }
+
+            if (doneTs != null) {
+                tap = new JSONObject().put("id", entryId).put("done", true).put("ts", doneTs);
+            }
+            if (tap != null && tap.optBoolean("done", false)) Reminders.cancelShown(ctx, entryId);
 
             // Clean up any empty (duplicate or trailing) dividers
             JSONArray cleaned = new JSONArray();
@@ -182,9 +193,9 @@ public class WidgetActionActivity extends Activity {
             ed.putString(AldenWidgetProvider.KEY_PENDING_TOGGLES, toggles.toString());
             ed.apply();
 
-            AldenWidgetProvider.refreshAllWidgets(this);
+            AldenWidgetProvider.refreshAllWidgets(ctx);
             if (tap != null && tap.optBoolean("done", false)) {
-                AldenWidgetProvider.scheduleDonePurge(getApplicationContext());
+                AldenWidgetProvider.scheduleDonePurge(ctx.getApplicationContext());
             }
         } catch (Exception ignored) {
         }

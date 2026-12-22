@@ -176,31 +176,93 @@
       });
     }
 
+    // Every alert to come, soonest first. A repeating to-do lists its next
+    // occurrences too, so it keeps reminding on days Alden isn't opened.
+    const REMINDER_LIMIT = 200, REPEATS_AHEAD = 30;
+    function upcomingReminders(nowMs = Date.now()) {
+      const items = [];
+      db.entries.forEach(e => {
+        if (!e || e.archived || !e.notify) return;
+        const repeats = !!(e.repeat && e.repeat !== 'none');
+        if (!e.isFuture && !repeats) return;
+        const body = (e.text || 'Alden Reminder').split('\n')[0].slice(0, 200);
+        const lead = (e.remindBefore || 0) * 60000;
+        const occ = { ...e };
+        let left = repeats ? (e.repeatCount || Infinity) : 1, listed = 0;
+        for (let guard = 0; left > 0 && listed < REPEATS_AHEAD && guard < 1500; guard++, left--) {
+          const base = new Date(occ.timestamp);
+          if (isNaN(base)) return;
+          const main = minutesToHHMM(base.getHours() * 60 + base.getMinutes());
+          const extra = Array.isArray(e.reminderTimes) && e.reminderTimes.includes(main) ? e.reminderTimes : [];
+          const times = e.hasTime === false ? ['09:00'] : [...new Set([main, ...extra])];
+          let any = false;
+          times.forEach(t => {
+            const [h, m] = t.split(':').map(Number);
+            const at = t === main && e.hasTime !== false ? base.getTime() : new Date(base.getFullYear(), base.getMonth(), base.getDate(), h, m).getTime();
+            const triggerMs = at - lead;
+            if (triggerMs <= nowMs) return;
+            any = true;
+            items.push({
+              id: String(e.id || ''),
+              title: !lead ? (e.type === 'todo' ? 'To-Do Reminder' : 'Alden Reminder')
+                : `Coming up ${e.hasTime === false || lead >= 86400000 ? formatDate(occ.timestamp) + (e.hasTime === false ? '' : ' · ') : ''}${e.hasTime === false ? '' : formatTime(new Date(at).toISOString())}`,
+              body,
+              triggerMs,
+              ts: occ.timestamp, // which occurrence, for Done
+              done: e.type === 'todo'
+            });
+          });
+          if (any) listed++;
+          if (!repeats) break;
+          const next = advanceRecurringDate(occ);
+          if (!next || new Date(next) <= base) break;
+          occ.timestamp = next;
+        }
+      });
+      // "Morning reminder for non-dated to-dos"
+      if (db.settings.morningTodoReminder) {
+        const open = db.entries.filter(e => e.type === 'todo' && !e.archived && e.isDated === false);
+        const [h, m] = (db.settings.morningTodoTime || '08:00').split(':').map(Number);
+        const now = new Date(nowMs);
+        for (let day = 0; open.length && day <= 14; day++) {
+          const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, h, m);
+          if (at.getTime() <= nowMs) continue;
+          items.push({
+            id: MORNING_REMINDER_ID,
+            title: open.length === 1 ? '1 to-do without a date' : `${open.length} to-dos without a date`,
+            body: open.slice(0, 5).map(e => (e.text || '').split('\n')[0].slice(0, 60)).join(' · '),
+            triggerMs: at.getTime(), ts: '', done: false
+          });
+        }
+      }
+      return items.sort((a, b) => a.triggerMs - b.triggerMs).slice(0, REMINDER_LIMIT);
+    }
+    const MORNING_REMINDER_ID = 'alden-morning';
+
     function syncNativeNotifications() {
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
         if (!plugin || typeof plugin.scheduleNotifications !== 'function' || !db || !Array.isArray(db.entries)) return;
-        const nowMs = Date.now();
-        const horizonMs = nowMs + 30 * 86400000;
-        const items = [];
-        db.entries.forEach(e => {
-          if (!e || e.archived || !e.isFuture || !e.notify) return;
-          const base = new Date(e.timestamp);
-          if (isNaN(base)) return;
-          const triggerMs = e.hasTime === false
-            ? new Date(base.getFullYear(), base.getMonth(), base.getDate(), 9, 0, 0).getTime()
-            : base.getTime();
-          if (triggerMs <= nowMs + 5000 || triggerMs > horizonMs) return;
-          const title = (e.text || 'Alden Reminder').split('\n')[0].slice(0, 80);
-          items.push({
-            id: String(e.id || ''),
-            title: e.type === 'todo' ? 'To-Do Reminder' : 'Alden Reminder',
-            body: title,
-            triggerMs
-          });
-        });
-        plugin.scheduleNotifications({ items: JSON.stringify(items.slice(0, 50)) });
+        const items = upcomingReminders();
+        // What a snoozed or just-missed alert may still be about.
+        const live = db.entries.filter(e => e && !e.archived && e.notify)
+          .map(e => ({ id: String(e.id), ts: e.timestamp, repeats: !!(e.repeat && e.repeat !== 'none') }));
+        if (db.settings.morningTodoReminder) live.push({ id: MORNING_REMINDER_ID, ts: '', repeats: true });
+        Promise.resolve(plugin.scheduleNotifications({ items: JSON.stringify(items), live: JSON.stringify(live) }))
+          .then(res => { if (items.length && res) checkNotificationPermission(plugin, res.permission); })
+          .catch(() => {});
       } catch (e) {}
+    }
+
+    // Android 13+ shows no notification until the person allows it. Ask the
+    // first time there is something to remind about, once per run of the app.
+    let _askedNotifications = false;
+    function checkNotificationPermission(plugin, permission) {
+      if (_askedNotifications || state.isOverlayOnly || !permission || permission === 'granted') return;
+      _askedNotifications = true;
+      const explain = () => showToast('Reminders can’t show: notifications are off for Alden in the phone’s settings.', null, { duration: 7000 });
+      if (permission !== 'prompt' || typeof plugin.requestNotificationPermission !== 'function') { explain(); return; }
+      return plugin.requestNotificationPermission().then(r => { if (r && !r.granted) explain(); }).catch(() => {});
     }
 
     // Builds what goes into localStorage. Large photos become "idb:<id>"

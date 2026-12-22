@@ -103,6 +103,7 @@ db = {
 | `hiddenFromTodoArchive` | completed and archived off the Done section |
 | `dismissedParse` | words the user tapped to keep as plain text |
 | `repeat*`, `durationMinutes`, `reminderTimes`, `notify` | scheduling |
+| `remindBefore` | minutes the alert comes before the entry's time ("remind me 30 minutes before …"), or null |
 | `photo` | `null`, a `data:` URL, or `idb:<key>` (see storage) |
 | `gcal*`, `fromCalendar` | link to a device calendar event — must be preserved |
 
@@ -116,6 +117,19 @@ Every user action follows the same three steps:
 
 `state` (in `01-core.js`) holds UI-only state: open composers, the current
 tab, picker positions, etc. It is never saved.
+
+### The parser (`12-parser.js`)
+
+Over-parsing is worse than under-parsing: a missed date costs one tap, a wrong
+one silently rewrites the entry. So:
+
+- `proseRangesIn` runs first and hides words that only look like a schedule
+  ("sat with Mum", "paid 12.50", "the morning was rough", "Christmas presents")
+  with the same placeholder as words the user tapped to dismiss.
+- A new rule needs a clear cue (a bare "at 5" counts only at the end of a phrase,
+  and only in a plan or something done), and **two** tests in
+  `tests/over-parsing.test.js`: what it reads, and look-alikes it leaves alone.
+- Notes are never parsed.
 
 ### Storage (`02-storage.js`)
 
@@ -258,7 +272,8 @@ Add any new sheet of that kind to the list.
 | `AldenWidgetPlugin` | JS ↔ native: widget data, pending launches/toggles, keyboard, biometrics, notifications, dictation, camera |
 | `AldenCalendarPlugin` | device calendar read/write |
 | `AldenStoragePlugin` | folder backup/restore via the Storage Access Framework |
-| `AldenNotificationReceiver` | shows scheduled reminders |
+| `Reminders` | the reminder list on the phone: storing it, the alarm, showing, Done, Snooze |
+| `AldenNotificationReceiver` | wakes `Reminders`: alarm, notification buttons, phone restart, app update |
 
 The widget never reads `localStorage`. JS pushes a ready-to-draw list with
 `syncWidgetData` on every `saveDB()`. Widget actions that change data (checking
@@ -276,7 +291,25 @@ circle in that time takes the check-off out of the queue.
 means "already handled". Never give it a default action: that turned every
 widget edit into a blank composer.
 
-Native → JS events: `alden-widget-launch` (detail: `action`, `mode`,
+### Reminders
+
+`upcomingReminders()` (`02-storage.js`) lists every alert to come, repeats
+included (next 30 occurrences, so they keep coming while Alden is closed), and
+`saveDB` hands the list to `Reminders.store`. It is kept on the phone, and **one**
+alarm is set for the soonest item. When it goes off, or the phone restarts, or
+the app is updated, `Reminders.run` shows what is due (missed ones up to
+`LATE_MS` old) and sets the next alarm.
+
+- **Done** is queued like a widget check-off, with the occurrence's `ts`, and
+  applied by `consumeNativeWidgetToggles`. **Snooze** adds a `snoozed` item, kept
+  across syncs until the to-do is finished, muted or moved (`live` says which).
+- Alarms are exact (`USE_EXACT_ALARM`; `SCHEDULE_EXACT_ALARM` on Android 12). Google
+  Play only allows the first for calendar and alarm-clock apps, so check that
+  before ever publishing there. Without it they still come, minutes late.
+- Android 13+ shows nothing until the person allows notifications.
+  `checkNotificationPermission` asks the first time there is an alert to set.
+
+Native → JS events: `alden-reminder-done`, `alden-widget-launch` (detail: `action`, `mode`,
 `entryId`, `transcript`, `overlayOnly`), `alden-app-back`,
 `alden-overlay-back`.
 
