@@ -393,7 +393,8 @@ These exist because past changes repeatedly fixed one thing and broke another.
   `ic_widget_cat`/`ic_widget_puppy`; `AldenWidgetProvider` colours them.
 * Dictation is `DictationActivity`, not Google's dialog, which ends at the first
   short pause. It restarts the speech engine after each phrase until 5 seconds of
-  silence (`SILENCE_MS`) or Done. Without microphone permission it falls back to
+  silence (`SILENCE_MS`) or Done. Its colour and light/dark come from the
+  settings, through `syncWidgetData`. Without microphone permission it falls back to
   Google's dialog.
 * Fonts (Settings > Appearance): the phone's own, Nunito, Literata. To add one:
   the woff2 and its licence in `src/assets/`, `@font-face` and `data-font` rules

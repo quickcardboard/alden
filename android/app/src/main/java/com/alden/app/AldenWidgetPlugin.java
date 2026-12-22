@@ -81,6 +81,7 @@ public class AldenWidgetPlugin extends Plugin {
                 .putInt(AldenWidgetProvider.KEY_FUTURE_COUNT, Math.max(0, futureCount))
                 .putString(AldenWidgetProvider.KEY_ACCENT, accent)
                 .putString(AldenWidgetProvider.KEY_FONT_SCALE, fontScale)
+                .putString(AldenWidgetProvider.KEY_COLOR_MODE, call.getString("colorMode", "system"))
                 .putString(AldenWidgetProvider.KEY_CHARACTER, call.getString("character", "cat"))
                 .putString(AldenWidgetProvider.KEY_LOGO_BG, call.getString("logoBg", ""))
                 .putString(AldenWidgetProvider.KEY_LOGO_GROUND, call.getString("logoGround", ""))

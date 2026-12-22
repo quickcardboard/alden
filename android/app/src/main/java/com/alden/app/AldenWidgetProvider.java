@@ -21,6 +21,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_MODE = "widget_mode";
     public static final String KEY_FUTURE_COUNT = "future_count";
     public static final String KEY_ACCENT = "widget_accent";
+    public static final String KEY_COLOR_MODE = "color_mode"; // system | light | dark
     public static final String KEY_CHARACTER = "widget_character";
     public static final String KEY_LOGO_BG = "widget_logo_bg";
     public static final String KEY_LOGO_GROUND = "widget_logo_ground";

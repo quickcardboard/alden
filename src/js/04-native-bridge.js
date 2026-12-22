@@ -150,6 +150,7 @@
           futureCount: futureTodos.length,
           accent: String(accentHex),
           ...aldenLogoData(accentHex),
+          colorMode: ['light', 'dark'].includes(db.settings.colorMode) ? db.settings.colorMode : 'system',
           fontScale: String((db.settings && db.settings.fontScale) || 'md')
         });
       } catch (e) {}

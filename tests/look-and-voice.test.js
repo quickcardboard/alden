@@ -70,3 +70,13 @@ test('dictation: every coloured part of the panel follows the theme', () => {
   for (const id of ['done', 'pulse', 'mic']) assert.ok(read(MAIN + 'res/layout/dictation.xml').includes(`dictation_${id}"`), id);
   assert.match(java, /dictation_mic\)\)\.setImageTintList\(ColorStateList\.valueOf\(accent\)\)/);
 });
+
+test('dictation: the panel is told the light/dark setting', () => {
+  const sent = (settings) => { const a = app(settings); return a.run(`(() => {
+    let got = null; window.Capacitor.Plugins.AldenWidget = { syncWidgetData: p => { got = p; return Promise.resolve(); } };
+    syncNativeWidget(); return got.colorMode; })()`); };
+  assert.strictEqual(sent({ colorMode: 'dark' }), 'dark');
+  assert.strictEqual(sent({ colorMode: 'light' }), 'light');
+  assert.strictEqual(sent({}), 'system');
+  assert.ok(read(MAIN + 'java/com/alden/app/AldenWidgetPlugin.java').includes('getString("colorMode"'));
+});

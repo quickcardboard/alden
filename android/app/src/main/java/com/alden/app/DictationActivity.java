@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -72,6 +73,19 @@ public class DictationActivity extends Activity implements RecognitionListener {
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_MS);
         i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, SILENCE_MS);
         return i;
+    }
+
+    /** Light or dark as chosen in Alden's settings; "system" leaves the phone's. */
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        String mode = base.getSharedPreferences(AldenWidgetProvider.PREFS_NAME, MODE_PRIVATE)
+                .getString(AldenWidgetProvider.KEY_COLOR_MODE, "system");
+        if (!"dark".equals(mode) && !"light".equals(mode)) return;
+        Configuration only = new Configuration();
+        only.fontScale = 0; // 0 = leave the phone's text size alone
+        only.uiMode = "dark".equals(mode) ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO;
+        applyOverrideConfiguration(only);
     }
 
     @Override
