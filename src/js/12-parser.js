@@ -128,6 +128,11 @@
     const SPOKEN_ORD_RE = '(?:thirty[-\\s]first|twenty[-\\s](?:first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|thirtieth)';
     const NORM_MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
 
+    // What may follow a bare hour ("at 5"). Not "at 5 apartments", "at 5 Main St".
+    const AFTER_CLOCK = '\\s*(?:$|[.,!?;#]|(?:today|tonight|tomorrow|for|with|and|then|on|sharp|every|this|next|in\\s+the|to\\s+[a-z]|from|starting|until|before|after|because|so|but|mon|tue|wed|thu|fri|sat|sun)(?=[\\s.,!?]|$|[a-z]*day\\b))';
+    // Before it, these make it a level or a place: "looked at 5", "stuck at 7".
+    const NOT_CLOCK_BEFORE = /\b(?:look|looks|looked|looking|stare|stared|staring|stuck|stopped|stop|capped|rated|valued|priced|set|stays?|stayed|remains?|peaked|topped|aimed?|weight|temp|temperature|price|level|volume|score|speed|pace|was|is|are|were)\s+$/i;
+
     function normalizeTypos(str) {
       let out = str;
       for (const [re, rep] of TYPO_REPLACEMENTS) out = out.replace(re, rep);
@@ -164,6 +169,12 @@
         /\b(half\s+past|quarter\s+past|quarter\s+to|half)\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi,
         (_, pre, w) => `${pre} ${SPOKEN_NUM_MAP[w.toLowerCase()]}`
       );
+      // "at five pm", "five thirty pm", "at five" (end of a phrase only: "at one point" stays)
+      const HOUR_WORD = '(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)';
+      const MIN_WORD = "(?:\\s+(fifteen|twenty|thirty|forty[-\\s]five))?";
+      const spokenClock = (h, m) => SPOKEN_NUM_MAP[h.toLowerCase()] + (m ? ':' + SPOKEN_NUM_MAP[m.toLowerCase().replace(/\s+/, ' ')] : '');
+      out = out.replace(new RegExp(`\\b${HOUR_WORD}${MIN_WORD}\\s*(am|pm)\\b(?!\\s+i\\b)`, 'gi'), (_, h, m, ap) => `${spokenClock(h, m)}${ap}`);
+      out = out.replace(new RegExp(`\\bat\\s+(?!one\\s+with\\b)${HOUR_WORD}${MIN_WORD}(?=${AFTER_CLOCK})`, 'gi'), (_, h, m) => `at ${spokenClock(h, m)}`);
       // "first thing tomorrow" -> "tomorrow morning"; a bare "first thing" -> "morning"
       out = out.replace(
         /\bfirst\s+thing(?:\s+in\s+the\s+morning)?\s+(tomorrow|today|(?:on\s+)?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun))\b/gi,
@@ -357,17 +368,90 @@
       return out.sort((a, b) => a.start - b.start);
     }
 
+    // --- WORDS THAT ONLY LOOK LIKE A SCHEDULE ---
+    // "sat with Mum", "was sick for 3 days", "paid 12.50", "buy Christmas
+    // presents": ordinary writing the date rules would grab. Hidden the same way
+    // as dismissed words. When in doubt, leave the text alone: a missed date
+    // costs one tap, a wrong one changes the entry without being asked.
+    const PROSE_MASK = 0xFF;
+    const PROSE_DAY = '(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday|sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)';
+    const PROSE_TOD = '(?:morning|afternoon|evening|night|midnight)';
+    const PROSE_HOLIDAY = "(?:christmas\\s+eve|christmas|xmas|boxing\\s+day|new\\s+year'?s?|valentine'?s?|thanksgiving|halloween|canada\\s+day|independence\\s+day)";
+    const CLOCK_RE = /\b(?:\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m|p\.m)|\d{1,2}:\d{2}|at\s+\d{1,4}|\d{1,2}\s*o'?clock|noon|midday)\b/i;
+    const SAME_FORM_RE = /^(?:read|put|set|cut|quit|shut|let|hit|cost|spread)\b/i; // same word in both tenses
+    const HABIT_SUBJECT_RE = /^(?:i|we|he|she|they|it|you)\b/i;
+
+    function proseRangesIn(text) {
+      const out = [];
+      // Hides group 1 of every match (the whole match when there is no group).
+      const hide = (re) => {
+        for (const m of text.matchAll(re)) {
+          const word = m[1] === undefined ? m[0] : m[1];
+          const start = m.index + (m[1] === undefined ? 0 : m[0].lastIndexOf(word)), end = start + word.length;
+          if (word && !out.some(o => start < o.end && end > o.start)) out.push({ start, end, i: PROSE_MASK });
+        }
+      };
+      const future = FUTURE_INTENT_RE.test(text) || TODO_ANYWHERE_RE.test(text);
+      const past = !future && !SAME_FORM_RE.test(text)
+        && (detectPastTense(text) || /\b(?:was|were|been|had|felt|stayed|lasted|took)\b/i.test(text));
+      const clock = CLOCK_RE.test(text);
+      const repeats = /\b(?:every|each|daily|weekly|monthly|yearly|annually|weekdays?|weekends?)\b/i.test(text);
+
+      // Words that are also day names
+      hide(/(?:^|\b(?:i|we|he|she|they|and|just)\s+)(sat)\s+(?:with|on|in|down|at|by|next|through|around|for|outside|and|there|here|under|near)\b/gi);
+      hide(/\b(?:the|some|enough|more|full|hot)\s+(sun|wed)\b/gi);
+      // "Tuesday's meeting", "good night's sleep"
+      hide(new RegExp(`\\b((?:today|tomorrow|yesterday|${PROSE_DAY}|${PROSE_TOD})['’]s)(?=\\s)`, 'gi'));
+      // Part of the day as a noun: "the morning was rough", "night shift", "all night"
+      hide(new RegExp(`(?<!\\b(?:in|during|by|on|until)\\s)\\b(?:the|a|an|good|all|that|whole|entire|late|early)\\s+(${PROSE_TOD})\\b`, 'gi'));
+      hide(new RegExp(`(?<!\\b(?:this|tomorrow|yesterday|every|each|${PROSE_DAY})\\s)\\b(${PROSE_TOD})\\s+(?:shifts?|coffee|tea|snack|walk|run|routine|news|person|owl|out|sky|light|sweats?|terrors?|mist|traffic|was|is|were|went|felt|flew)\\b`, 'gi'));
+      hide(/\b(tonight)\s+(?:was|were|felt|went)\b/gi);
+      // How long or how often something was
+      if (past) {
+        // "for 30 minutes" stays readable: that is the entry's duration.
+        hide(/\bin\s+(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|half\s+an|a\s+few|a\s+couple\s+of)\s+(?:minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\b(?!\s+(?:ago|from))/gi);
+        hide(/\bfor\s+(?:the\s+(?:last|past)\s+)?(?:\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|half\s+an|a\s+few|a\s+couple\s+of)\s+(?:days?|weeks?|months?)\b/gi);
+      }
+      hide(/^\d+(?:\.\d+)?\s*(?:k|km|miles?|laps?)\b.*?\b(in\s+(?:\d+|an|half\s+an)\s+(?:minutes?|mins?|hours?))\b/gi);
+      if (!repeats) hide(/(?<!\b(?:for|after)\s)\b(\d+\s+times)\b/gi);
+      // Amounts and labels, not clock times
+      hide(/(?:[$£€]\s*|\b(?:paid|pay|spent|spend|costs?|worth|price|total|weight|weighed|weighs|scored|earned|tipped|owes?|owed|lent)\s+(?:about\s+|around\s+)?)(\d+(?:[.,]\d{2}|\d{2})?)(?![\d:])(?!\s*(?:am|pm)\b)/gi);
+      hide(/\b(\d+[.]\d{2}|\d{3,4})\s*(?:miles?|mi|km|k|kgs?|lbs?|pounds|dollars|bucks|euros|quid|percent|calories|cals?|steps|degrees|metres|meters|feet|ft|m|g|mg|ml|reps|pages|words|people|points|stars)\b/gi);
+      hide(/\b(?:room|flight|bus|train|route|unit|apt|apartment|suite|gate|number|model|page|channel|in|since|circa)\s+(\d{3,4})\b/gi);
+      hide(/\b(?:read|ate|drank|did|finished|about|only)\s+(half)\s+\d/gi);
+      // "I feel tired every morning" is about life, "vitamins every morning" is a plan.
+      if (HABIT_SUBJECT_RE.test(text) && !future && !clock) {
+        hide(new RegExp(`\\b((?:every|each)\\s+(?:single\\s+)?(?:day|weekend|week|month|year|${PROSE_TOD}))\\b`, 'gi'));
+      } else if (past) {
+        hide(new RegExp(`\\b((?:every|each)\\s+(?:single\\s+)?(?:day|${PROSE_TOD}))\\b`, 'gi'));
+      }
+      // "weekly report", "daily walk": describes the thing, unless a time makes it a plan.
+      // "Weekly review every Friday": the rest says when.
+      if (!clock || /\b(?:every|each)\b/i.test(text)) {
+        hide(new RegExp(`\\b(daily|weekly|bi-?weekly|monthly|quarterly|everyday)\\s+(?!(?:on|at|from|starting|beginning|until|till|for|except|excluding|in|by|around|before|after|and|with|every|to|the|end|stop|${PROSE_DAY}|${PROSE_TOD}|${NORM_MONTH_RE}|today|tomorrow|tonight|next|this)\\b)[a-z]`, 'gi'));
+      }
+      // Holidays count as a date only where a date would stand
+      hide(new RegExp(`\\b(?:happy|merry)\\s+(${PROSE_HOLIDAY})\\b`, 'gi'));
+      hide(new RegExp(`(?<!\\b(?:on|by|for|before|after|until|this|next|every)\\s)\\b(${PROSE_HOLIDAY})\\b(?=\\s+(?!(?:at|with|on|in|and|dinner|lunch|brunch|breakfast|party|service|mass|day|eve|morning|afternoon|evening|night|call|remind|\\d)\\b)[a-z])`, 'gi'));
+      // Titles: "watched Freaky Friday" (capitals matter)
+      hide(/\b(?:[Ww]atched|[Ww]atching|[Ll]istened to|[Ll]istening to|[Rr]eading)\s+((?:[A-Z][\w'’]*\s+)+(?:(?:Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day|Morning|Night|Evening|Afternoon)|(?:Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day\s+(?:Morning|Night|Evening|Afternoon))\b/g);
+      return out;
+    }
+
     function parseEntry(rawText, composer) {
       const dismissed = dismissedRangesIn(rawText, composer.dismissedParse);
-      if (!dismissed.length) return parseEntryText(rawText, composer);
+      const prose = composer.mode === 'notes' ? [] : proseRangesIn(rawText)
+        .filter(p => !dismissed.some(d => p.start < d.end && p.end > d.start));
+      const hidden = [...dismissed, ...prose].sort((a, b) => a.start - b.start);
+      if (!hidden.length) return parseEntryText(rawText, composer);
       let masked = rawText;
-      dismissed.forEach(r => {
+      hidden.forEach(r => {
         masked = masked.slice(0, r.start) + String.fromCharCode(PARSE_MASK_BASE + r.i).repeat(r.end - r.start) + masked.slice(r.end);
       });
-      const parsed = parseEntryText(masked, composer);
+      const parsed = parseEntryText(masked, { ...composer, unmasked: rawText.trim() });
       let k = 0;
       parsed.cleanText = parsed.cleanText.replace(/([\uE000-\uE0FF])\1*/g, () => {
-        const r = dismissed[k++];
+        const r = hidden[k++];
         return r ? rawText.slice(r.start, r.end) : '';
       });
       parsed.cleanText = parsed.cleanText.charAt(0).toUpperCase() + parsed.cleanText.slice(1);
@@ -375,8 +459,12 @@
       return parsed;
     }
 
+    const MEETING_RE = /^(?:meet(?:ing)?|lunch|dinner|brunch|breakfast|appointment|dentist|doctor|gym|class|practice|party|drinks|coffee|call|interview|flight|train|haircut|yoga|standup|wake\s+(?:me|up)|bedtime)\b/i;
+    const LEAD_RE = /\b(?:and\s+)?(?:remind|alert|notify)\s+me\s+(?:(\d+)\s+(minutes?|hours?|days?|weeks?)|(half\s+an\s+hour|an?\s+(?:minute|hour|day|week)))\s+(?:before(?:hand)?|early|ahead(?:\s+of)?|in\s+advance)(?:\s+(?:of\s+)?(?:the|my)\b)?(?!\s+(?:christmas|xmas|thanksgiving|halloween|new\s+year|valentine|boxing|canada|independence))/i;
+
     function parseEntryText(rawText, composer) {
       const text = rawText.trim();
+      const words = composer.unmasked || text; // for judging the sentence: hidden words included
       const normalized = normalizeTypos(text);
       let cleanText = normalized;
       const now = new Date();
@@ -396,8 +484,11 @@
       let repeatExcludeDays = fromComposer ? [...(composer.repeatExcludeDays || [])] : [];
       let durationMinutes = composer.durationMinutes || null;
       let reminderTimes = [...(composer.reminderTimes || [])];
+      let remindBefore = composer.remindBefore || null;
+      let soonOnPurpose = false; // "in 3 minutes": upcoming, although less than 5 minutes away
       let isPastExplicit = false;
-      const isPastTense = detectPastTense(text);
+      const isPastTense = detectPastTense(words)
+        || new RegExp(`\\b(?:${PROSE_DAY}|yesterday)\\s+(?:was|were|went|felt|flew)\\b`, 'i').test(words); // "Friday was fun"
 
       const matchedRanges = [];
       const recordMatches = (regex) => {
@@ -416,7 +507,10 @@
           if (!found && normalized !== text) {
             const normM = normalized.match(new RegExp(regex.source, regex.flags.replace('g', '')));
             if (normM && normM[0]) {
-              const escaped = normM[0].trim().replace(/\s+/g, '\\s+').replace(/tomorrow/i, 'tommor+ow|tomor+ow').replace(/every/i, 'eve?ry').replace(/christmas/i, 'ch(?:ir|ri)stmas');
+              const escaped = normM[0].trim().replace(/\s+/g, '\\s+').replace(/tomorrow/i, 'tommor+ow|tomor+ow').replace(/every/i, 'eve?ry').replace(/christmas/i, 'ch(?:ir|ri)stmas')
+                .replace(/:(15|20|30|45)/g, (_, m) => `(?::|\\s+)(?:${m}|${{ 15: 'fifteen', 20: 'twenty', 30: 'thirty', 45: 'forty[-\\s]five' }[m]})`)
+                .replace(/(^|[^\d:|])(\d{1,2})(?![\d|)])/g, (all, pre, n) => { const w = Object.keys(SPOKEN_NUM_MAP).find(k => SPOKEN_NUM_MAP[k] === n); return w ? `${pre}(?:${n}|${w})` : all; })
+                .replace(/([ap])m\b/i, '\\s*$1\\.?\\s*m\\.?');
               const rawRe = new RegExp(escaped, 'gi');
               let rm;
               while ((rm = rawRe.exec(text)) !== null) {
@@ -449,6 +543,16 @@
         const MONTH_RE = '(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|oct|nov|dec)';
         const HOL_RE = "(?:christmas\\s+eve|christmas|boxing\\s+day|new\\s+year'?s?|valentine'?s?|thanksgiving|halloween|canada\\s+day|independence\\s+day)";
         const DATE_TOK_RE = `(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|${MONTH_RE}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:,?\\s+\\d{4})?|${HOL_RE}|today|tomorrow|yesterday|(?:next\\s+|this\\s+)?${DAY_RE})`;
+
+        // 0. "Remind me 30 minutes before the dentist tomorrow at 3pm": how early to alert
+        const lead = composer.noLead ? null : lower.match(LEAD_RE);
+        if (lead) {
+          const n = lead[1] ? parseInt(lead[1], 10) : /^half/.test(lead[3]) ? 0.5 : 1;
+          const unit = (lead[2] || lead[3]).match(/minute|hour|day|week/)[0];
+          remindBefore = Math.round(n * { minute: 1, hour: 60, day: 1440, week: 10080 }[unit]);
+          stripMatch(new RegExp(escapeRegex(lead[0]), 'i'));
+          lower = lower.replace(lead[0], ' ');
+        }
 
         // 0A. Exclusions ("except Sunday", "except weekends", "excluding Sat and Sun", "except Mon, Wed, Fri")
         const exclGroup = lower.match(/\b(?:except|excluding|excl\.?|not\s+on)\s+(weekends?|weekdays?)\b/i);
@@ -737,7 +841,9 @@
         }
 
         // 1H. Single-day monthly, daily, weekdays, weekends, weekly
+        let partOfDay = null, partSetsDate = false; // "every night": when it happens, and whether it chose the day
         if (repeat === 'none') {
+          const everyPartOfDay = lower.match(/\b(?:every|each)\s+(morning|afternoon|evening|night)\b/);
           const nthOfEveryMonth = lower.match(/\b(?:on\s+the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+of\s+(?:every|each)\s+month\b/);
           const everyMonthOnNth = lower.match(/\b(?:every\s+month|each\s+month|monthly)(?:\s+on\s+(?:the\s+)?)?(\d{1,2})?(?:st|nd|rd|th)?\b/);
           if (nthOfEveryMonth) {
@@ -758,6 +864,12 @@
               dateDetected = true;
             }
             stripMatch(new RegExp(escapeRegex(everyMonthOnNth[0]), 'i'));
+          } else if (everyPartOfDay) {
+            repeat = 'daily';
+            partOfDay = everyPartOfDay[1];
+            if (!dateDetected) { targetDate.setHours(9, 0, 0, 0); dateDetected = true; partSetsDate = true; }
+            stripMatch(new RegExp(escapeRegex(everyPartOfDay[0]), 'i'));
+            lower = lower.replace(everyPartOfDay[0], ' ');
           } else if (/\b(?:every\s*day|everyday|daily)\b/.test(lower)) {
             repeat = 'daily';
             if (!dateDetected) { targetDate.setDate(targetDate.getDate() + 1); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
@@ -779,6 +891,19 @@
             repeat = 'weekly';
             if (!dateDetected) { targetDate.setDate(targetDate.getDate() + 7); targetDate.setHours(9, 0, 0, 0); dateDetected = true; }
             stripMatch(/\b(?:every\s*week|weekly)\b/i);
+          }
+        }
+
+        // "every 3 days starting Sunday"
+        if (repeat !== 'none' && !rangeDetected && !composer.manualDateISO) {
+          const st = lower.match(new RegExp(`\\b(?:starting|beginning|from)\\s+(?:on\\s+)?(${DATE_TOK_RE})\\b`));
+          const first = st && parseSingleDatePhrase(st[1], now, false);
+          if (first) {
+            const days = repeatDays.length ? repeatDays : repeat === 'weekdays' ? [1, 2, 3, 4, 5] : repeat === 'weekends' ? [0, 6] : [];
+            for (let g = 0; days.length && !days.includes(first.getDay()) && g < 7; g++) first.setDate(first.getDate() + 1);
+            targetDate = first; dateDetected = true; partSetsDate = false;
+            stripMatch(new RegExp(escapeRegex(st[0]), 'i'));
+            lower = lower.replace(st[0], ' ');
           }
         }
 
@@ -884,7 +1009,13 @@
             const holOnly = lower.match(new RegExp(`\\b(?:on\\s+)?(${HOL_RE})\\b`));
             if (holOnly) {
               const base = resolveHolidayDate(holOnly[1], now, isPastTense);
-              if (base) { targetDate = base; dateDetected = true; stripMatch(new RegExp(escapeRegex(holOnly[0]), 'i')); }
+              if (base) {
+                targetDate = base; dateDetected = true;
+                // "Christmas dinner" keeps its name; "call Mum on Christmas" does not need it.
+                const names = new RegExp(`${escapeRegex(holOnly[0])}(?=\\s+(?:dinner|lunch|brunch|breakfast|party|service|mass|day|eve|call)\\b)`, 'i');
+                if (names.test(lower)) recordMatches(names);
+                else stripMatch(new RegExp(escapeRegex(holOnly[0]), 'i'));
+              }
             }
           }
         }
@@ -893,13 +1024,27 @@
         if (!composer.manualDateISO && !dateDetected) {
           const inHalfHr = lower.match(/\bin\s+half\s+an\s+hour\b/);
           const inAnHr = lower.match(/\bin\s+an\s+hour\b/);
+          const fromNow = lower.match(/\b(\d+|an?)\s+(minute|hour|day|week|month)s?\s+from\s+now\b/);
           const inTimeUnits = lower.match(/\bin\s+(\d+)\s+(hour|minute)s?\b/);
           const inAUnit = lower.match(/\bin\s+a\s+(day|week|month)\b/);
           const endOfMonthName = lower.match(new RegExp(`\\b(?:by\\s+)?(?:the\\s+)?end\\s+of\\s+(${MONTH_RE})\\b`));
           const inDateUnits = lower.match(/\bin\s+(\d+)\s+(day|week|month)s?\b/);
           const weekFromDay = lower.match(new RegExp(`\\ba\\s+week\\s+from\\s+(today|tomorrow|${DAY_RE})\\b`));
 
-          if (inHalfHr) {
+          if (fromNow) {
+            const n = parseInt(fromNow[1], 10) || 1, unit = fromNow[2];
+            if (unit === 'minute' || unit === 'hour') {
+              targetDate = new Date(now.getTime() + n * (unit === 'hour' ? 3600000 : 60000));
+              soonOnPurpose = true;
+              setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
+            } else {
+              if (unit === 'month') targetDate.setMonth(targetDate.getMonth() + n);
+              else targetDate.setDate(targetDate.getDate() + n * (unit === 'week' ? 7 : 1));
+              targetDate.setHours(9, 0, 0, 0);
+            }
+            dateDetected = true;
+            stripMatch(new RegExp(escapeRegex(fromNow[0]), 'i'));
+          } else if (inHalfHr) {
             targetDate = new Date(now.getTime() + 30 * 60000);
             dateDetected = true;
             setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
@@ -913,7 +1058,7 @@
             const n = parseInt(inTimeUnits[1], 10);
             if (inTimeUnits[2] === 'hour') targetDate.setHours(targetDate.getHours() + n);
             else targetDate.setMinutes(targetDate.getMinutes() + n);
-            dateDetected = true;
+            dateDetected = true; soonOnPurpose = n > 0;
             setTimeFromHM(targetDate.getHours(), targetDate.getMinutes());
             stripMatch(new RegExp(escapeRegex(inTimeUnits[0]), 'i'));
           } else if (weekFromDay) {
@@ -1093,7 +1238,12 @@
         // 5. Times, Ranges (with colonless, dot, 24-hr & duration), Spoken Phrases & Time-of-Day Keywords
         const dateWasExplicitBeforeTime = dateDetected;
         if (!composer.reminderTimes.length && !composer.manualHasTime) {
-          const isEveningHint = /\b(?:tonight|evening|night)\b/.test(lower);
+          const isEveningHint = /\b(?:tonight|evening|night)\b/.test(lower) || partOfDay === 'evening' || partOfDay === 'night';
+          const isMorningHint = !isEveningHint && (/\bmorning\b/.test(lower) || partOfDay === 'morning');
+          // What the entry is about says which half of the day a bare hour means.
+          const isWaking = /\b(?:woke|wake|waking|got\s+up|get\s+up|alarm|breakfast|sunrise)\b/.test(lower) && !/\bnap\b/.test(lower);
+          const isBedtime = /\b(?:(?:went|go|going|got|get|getting)\s+to\s+(?:bed|sleep)|bedtime|slept\s+at|(?:fell|fall)\s+asleep|asleep\s+(?:at|by))\b/.test(lower);
+          const isEveningOut = /\b(?:dinner|supper|drinks|concert|movie|gig|party)\b/.test(lower);
 
           // Flexible parser for h:mm, h.mm, colonless hmm/hhmm (330, 0930, 1530), or bare h
           const parseFlexTime = (tok, ap = null, fallbackAp = null, allowBarePMGuess = false) => {
@@ -1114,7 +1264,11 @@
             if (useAp === 'pm' && h < 12) h += 12;
             else if (useAp === 'am' && h === 12) h = 0;
             else if (!useAp && h >= 1 && h <= 12 && allowBarePMGuess) {
-              if (isEveningHint && h < 12) h += 12;
+              if (isBedtime) h = h === 12 ? 0 : h >= 6 ? h + 12 : h;
+              else if (isEveningHint && h < 12) h += 12;
+              else if (isMorningHint && h < 12) { /* as said */ }
+              else if (isWaking && h < 12) { /* as said */ }
+              else if (isEveningOut && h >= 5 && h < 12) h += 12;
               else if (h >= 1 && h <= 6) h += 12;
             }
             return { h, m, total: h * 60 + m, explicitAp: !!ap, hasSep, isColonless };
@@ -1229,13 +1383,19 @@
                   const t = parseFlexTime(h24Bare[1] + h24Bare[2], null, null, false);
                   if (t) { setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true; stripMatch(new RegExp(escapeRegex(h24Bare[0]), 'i')); }
                 } else {
-                  const bareAt = (dateDetected || isEveningHint) ? lower.match(/\bat\s+(\d{1,2})\b/) : null;
+                  let bareAt = (dateDetected || isEveningHint) ? lower.match(/\bat\s+(\d{1,2})\b/) : null;
+                  if (!bareAt) {
+                    // No day given ("pick up kids at 5"): only for a plan or something done.
+                    const alone = lower.match(new RegExp(`\\bat\\s+(\\d{1,2})(?=${AFTER_CLOCK})`));
+                    if (alone && !NOT_CLOCK_BEFORE.test(lower.slice(0, alone.index))
+                      && (isPastTense || composer.mode === 'todo' || ACTION_VERBS.test(words) || TODO_ANYWHERE_RE.test(words) || MEETING_RE.test(words))) bareAt = alone;
+                  }
                   if (bareAt && parseInt(bareAt[1], 10) >= 1 && parseInt(bareAt[1], 10) <= 12) {
                     const t = parseFlexTime(bareAt[1], null, null, true);
                     if (t) {
                       setTimeFromHM(t.h, t.m); targetDate.setHours(t.h, t.m, 0, 0); dateDetected = true;
                       stripMatch(new RegExp(escapeRegex(bareAt[0]), 'i'));
-                      stripMatch(/\b(?:tonight|this\s+evening|evening|night)\b/i);
+                      stripMatch(isMorningHint ? /\b(?:in\s+the|this)\s+morning\b/i : /\b(?:tonight|this\s+evening|evening|night)\b/i);
                     }
                   } else {
                     const dh = (typeof db !== 'undefined' && db.settings && db.settings.dayHours) ? db.settings.dayHours : { morning: '09:00', afternoon: '15:00', evening: '18:00' };
@@ -1254,7 +1414,11 @@
                       [/\bevening\b/i, eh, em],
                       [/\bnight\b/i, 20, 0]
                     ];
-                    for (const [re, h, min] of todMap) {
+                    if (partOfDay) {
+                      const [h, min] = { morning: [mh, mm], afternoon: [ah, am], evening: [eh, em], night: [20, 0] }[partOfDay];
+                      setTimeFromHM(h, min);
+                      targetDate.setHours(h, min, 0, 0);
+                    } else for (const [re, h, min] of todMap) {
                       if (re.test(lower)) {
                         setTimeFromHM(h, min);
                         targetDate.setHours(h, min, 0, 0);
@@ -1267,6 +1431,24 @@
                 }
               }
             }
+          }
+        }
+
+        // A plan with a time but no day: the next time the clock says so.
+        const ahead = now.getTime() + 60 * 1000;
+        if (partSetsDate) {
+          if (targetDate.getTime() <= ahead) targetDate.setDate(targetDate.getDate() + 1);
+        } else if (hasTime && !dateWasExplicitBeforeTime && !isPastTense && repeat === 'none' && !composer.manualDateISO
+          && !composer.manualHasTime && !composer.reminderTimes.length && targetDate.getTime() <= ahead && targetDate.toDateString() === now.toDateString()
+          && composer.mode !== 'log' && (composer.mode === 'todo' || ACTION_VERBS.test(words) || ACTION_VERBS.test(cleanText.trim()) || TODO_ANYWHERE_RE.test(words))) {
+          if (/\btonight\b/.test(lower)) {
+            const soon = new Date(now.getTime() + 3600000); // "tonight", said late in the evening
+            soon.setMinutes(Math.round(soon.getMinutes() / 5) * 5, 0, 0);
+            if (soon.toDateString() === now.toDateString()) {
+              targetDate = soon; reminderTimes = []; setTimeFromHM(soon.getHours(), soon.getMinutes());
+            }
+          } else if (!/\bthis\s+(?:morning|afternoon|evening)\b/.test(lower)) {
+            targetDate.setDate(targetDate.getDate() + 1);
           }
         }
 
@@ -1303,6 +1485,9 @@
             }
           }
         }
+
+        // Nothing to be early for: read the sentence again without that rule.
+        if (lead && !dateDetected && !hasTime) return parseEntryText(rawText, { ...composer, noLead: true });
 
         if (composer.repeatSet) {
           repeat = composer.repeat || 'none';
@@ -1342,20 +1527,23 @@
         // Clean up leading STT/conversational openers, "Remind me to ", "Remember to ", dangling prepositions & stray punctuation
         cleanText = cleanText
           .replace(STT_OPENER_RE, '')
-          .replace(/^(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i, '')
+          .replace(/^\s*(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i, '')
           .replace(/\b(?:on|at|by|from|for|around|about|duration:?)\s+(?=#|$)/gi, ' ')
           .replace(/\s+/g, ' ')
           .replace(/^[\s,.\-]+|[\s,.\-]+$/g, '');
+        // The date was part of the sentence ("Yesterday was hard"): keep it all.
+        if ((/^(?:['’]s|was|is|were|are|had|has|felt|feels|flew|of|or|but)\b/i.test(cleanText) && !text.toLowerCase().startsWith(cleanText.slice(0, 3).toLowerCase()))
+          || /\b(?:the|an?|my|our|his|her|their|every|each|of|or|moved\s+to|pushed\s+to)$|\b(?:the|a|my)\s+(?:was|is|were|felt)\b/i.test(cleanText)) cleanText = text;
         if (cleanText) cleanText = cleanText.charAt(0).toUpperCase() + cleanText.slice(1);
         else cleanText = text;
       }
 
       const isFuture = isPastExplicit && repeat === 'none'
         ? false
-        : (targetDate.getTime() > (now.getTime() + 5 * 60 * 1000) || repeat !== 'none');
+        : (targetDate.getTime() > now.getTime() + (soonOnPurpose ? 0 : 5 * 60 * 1000) || repeat !== 'none');
 
       let type = composer.mode;
-      if (type === 'auto') type = classifyEntryType(text, { dateDetected, hasTime, isFuture });
+      if (type === 'auto') type = classifyEntryType(words, { dateDetected, hasTime, isFuture });
       // Auto decided this is a note: read it again as one (nothing is parsed).
       if (type === 'notes' && !isNote) return parseEntryText(rawText, { ...composer, mode: 'notes' });
 
@@ -1399,7 +1587,8 @@
         repeatUntil,
         repeatExcludeDays,
         durationMinutes,
-        reminderTimes
+        reminderTimes,
+        remindBefore: dateDetected || hasTime ? remindBefore : null
       };
     }
 
