@@ -11,4 +11,6 @@
     <string name="dictation_cancel">Cancel</string>
     <string name="dictation_done">Done</string>
     <string name="dictation_unavailable">Voice dictation is not available on this device</string>
+    <string name="reminder_done">Done</string>
+    <string name="reminder_snooze">Snooze 1 hour</string>
 </resources>

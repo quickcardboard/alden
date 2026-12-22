@@ -13,6 +13,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
+import android.view.View;
+import android.widget.RemoteViews;
 
 import androidx.core.app.NotificationCompat;
 
@@ -33,7 +35,8 @@ final class Reminders {
     static final String ACTION_DONE = "com.alden.app.REMINDER_DONE";
     static final String ACTION_SNOOZE = "com.alden.app.REMINDER_SNOOZE";
     static final String EXTRA_ITEM = "alden_reminder";
-    static final String CHANNEL_ID = "alden_reminders";
+    static final String CHANNEL_ID = "alden_reminders_popup";
+    private static final String OLD_CHANNEL_ID = "alden_reminders"; // up to 17.13: silent in the shade, and that can't be changed
 
     static final long SNOOZE_MS = 60 * 60 * 1000L;
     /** Missed while the phone was off: still shown if it is no older than this. */
@@ -41,6 +44,8 @@ final class Reminders {
 
     private static final String PREFS = "alden_notif_prefs";
     private static final String KEY_ITEMS = "reminders";
+    private static final String KEY_LAST_SHOWN = "last_shown";
+    private static final String TEST_ID = "alden-test";
     private static final String KEY_OLD_CODES = "scheduled_codes"; // up to 17.12: one alarm per item
     private static final String TAG_PREFIX = "reminder:";
 
@@ -75,6 +80,7 @@ final class Reminders {
 
     /** Still open, and (for a repeating one) this occurrence not yet done. ISO times compare as text. */
     private static boolean isLive(JSONArray live, String id, String ts) {
+        if (TEST_ID.equals(id)) return true;
         for (int i = 0; i < live.length(); i++) {
             JSONObject o = live.optJSONObject(i);
             if (o == null || !id.equals(o.optString("id"))) continue;
@@ -98,6 +104,8 @@ final class Reminders {
                 next = Math.min(next, at);
             } else if (now - at <= LATE_MS && !tickedInWidget(ctx, o)) {
                 show(ctx, o);
+                prefs(ctx).edit().putLong(KEY_LAST_SHOWN, now).apply();
+                if (o.optBoolean("due")) AldenWidgetProvider.markDue(ctx, o.optString("id"), o.optString("ts"));
             }
         }
         if (keep.length() != items.length()) save(ctx, keep);
@@ -123,6 +131,32 @@ final class Reminders {
         AldenWidgetPlugin.reminderDone();
     }
 
+    /** The same way as a real one, ten seconds from now. */
+    static synchronized void test(Context ctx) throws JSONException {
+        save(ctx, load(ctx).put(new JSONObject().put("id", TEST_ID).put("ts", "").put("snoozed", true)
+                .put("title", "Test reminder").put("done", false).put("body", "Reminders work on this phone.")
+                .put("triggerMs", System.currentTimeMillis() + 10_000)));
+        run(ctx);
+    }
+
+    /** What Settings > Phone check shows. */
+    static JSONObject status(Context ctx) throws JSONException {
+        JSONArray items = load(ctx);
+        long next = 0;
+        for (int i = 0; i < items.length(); i++) {
+            long at = items.getJSONObject(i).optLong("triggerMs");
+            if (next == 0 || at < next) next = at;
+        }
+        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
+        android.app.ActivityManager activity = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
+        return new JSONObject()
+                .put("waiting", items.length())
+                .put("next", next)
+                .put("lastShown", prefs(ctx).getLong(KEY_LAST_SHOWN, 0))
+                .put("exact", Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms())
+                .put("batteryRestricted", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && activity.isBackgroundRestricted());
+    }
+
     static void cancelShown(Context ctx, String id) {
         manager(ctx).cancel(TAG_PREFIX + id, 0);
     }
@@ -145,9 +179,10 @@ final class Reminders {
         String id = item.optString("id");
         NotificationManager nm = manager(ctx);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Alden Reminders", NotificationManager.IMPORTANCE_DEFAULT);
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Alden Reminders", NotificationManager.IMPORTANCE_HIGH);
             channel.setDescription("Scheduled to-do and reminder alerts from Alden");
             nm.createNotificationChannel(channel);
+            nm.deleteNotificationChannel(OLD_CHANNEL_ID);
         }
         Intent open = new Intent(ctx, MainActivity.class)
                 .setData(Uri.parse("alden://reminder/show/" + Uri.encode(id)))
@@ -156,21 +191,33 @@ final class Reminders {
                 .putExtra("alden_entry_id", id);
         Bundle extras = new Bundle();
         extras.putString("alden_ts", item.optString("ts"));
-        String body = item.optString("body");
+        String title = item.optString("title", "Alden Reminder"), body = item.optString("body");
+        boolean canDo = item.optBoolean("done");
+        PendingIntent done = button(ctx, ACTION_DONE, id, item), snooze = button(ctx, ACTION_SNOOZE, id, item);
+        RemoteViews folded = views(ctx, title, body);
+        folded.setOnClickPendingIntent(R.id.reminder_done, done);
+        folded.setOnClickPendingIntent(R.id.reminder_snooze, snooze);
+        folded.setViewVisibility(R.id.reminder_done, canDo ? View.VISIBLE : View.GONE);
+        RemoteViews unfolded = views(ctx, title, body); // has Android's own buttons under it
+        unfolded.setViewVisibility(R.id.reminder_done, View.GONE);
+        unfolded.setViewVisibility(R.id.reminder_snooze, View.GONE);
+        unfolded.setInt(R.id.reminder_body, "setMaxLines", 6);
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_alden_notification)
-                .setContentTitle(item.optString("title", "Alden Reminder"))
+                .setContentTitle(title)
                 .setContentText(body)
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+                .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+                .setCustomContentView(folded)
+                .setCustomBigContentView(unfolded)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
-                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setWhen(item.optLong("triggerMs"))
                 .setShowWhen(true)
                 .setAutoCancel(true)
                 .addExtras(extras)
                 .setContentIntent(PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        if (item.optBoolean("done")) b.addAction(0, "Done", button(ctx, ACTION_DONE, id, item));
-        b.addAction(0, "Snooze 1 hour", button(ctx, ACTION_SNOOZE, id, item));
+        if (canDo) b.addAction(0, ctx.getString(R.string.reminder_done), done);
+        b.addAction(0, ctx.getString(R.string.reminder_snooze), snooze);
         Notification n = b.build();
         try {
             nm.notify(TAG_PREFIX + id, 0, n);
@@ -192,6 +239,13 @@ final class Reminders {
             return new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
         }
         return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.getPackageName(), null));
+    }
+
+    private static RemoteViews views(Context ctx, String title, String body) {
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), R.layout.reminder);
+        v.setTextViewText(R.id.reminder_title, title);
+        v.setTextViewText(R.id.reminder_body, body);
+        return v;
     }
 
     private static PendingIntent button(Context ctx, String action, String id, JSONObject item) {

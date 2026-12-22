@@ -16,6 +16,7 @@
 
     // --- EXPORT ---
     function renderExportStats() {
+      refreshPhoneCheck();
       const kb = (new Blob([JSON.stringify(db)]).size / 1024).toFixed(1);
       document.getElementById('storage-stats').textContent = `${db.entries.length} entries · ${kb} KB local · 0 KB cloud`;
       const g = id => document.getElementById(id);

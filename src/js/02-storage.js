@@ -52,7 +52,9 @@
       try { parsed = JSON.parse(raw); } catch (e) { parsed = null; }
       if (parsed && typeof parsed === 'object' && Array.isArray(parsed.entries)) {
         try {
-          return migrateLoadedDB(parsed);
+          const loaded = migrateLoadedDB(parsed);
+          settleDueTodos(loaded.entries);
+          return loaded;
         } catch (e) { /* fall through to recovery */ }
       }
 
@@ -209,7 +211,8 @@
               body,
               triggerMs,
               ts: occ.timestamp, // which occurrence, for Done
-              done: e.type === 'todo'
+              done: e.type === 'todo',
+              due: !lead // the widget moves it out of "Later today"
             });
           });
           if (any) listed++;
@@ -252,14 +255,14 @@
           .then(res => {
             if (!res || !res.permission) return;
             noteNotificationPermission(res.permission);
-            if (items.length) checkNotificationPermission(plugin, res.permission);
+            checkNotificationPermission(plugin, res.permission);
           })
           .catch(() => {});
       } catch (e) {}
     }
 
-    // Android 13+ shows no notification until the person allows it. Ask the
-    // first time there is something to remind about, once per run of the app.
+    // Android 13+ shows no notification until the person allows it. Asked when
+    // Alden opens, whether or not anything is scheduled yet; once per run.
     let _askedNotifications = false;
     function checkNotificationPermission(plugin, permission) {
       if (_askedNotifications || state.isOverlayOnly || permission === 'granted') return;
@@ -288,6 +291,40 @@
       state.notifPermission = permission;
       const row = document.getElementById('setting-notif-off');
       if (row) row.classList.toggle('hidden', permission === 'granted');
+    }
+
+    // --- PHONE CHECK (Settings > Reminders & Sync) ---
+    // Says in words what would stop a reminder or the listening bubble here.
+    function phoneCheckLines(s) {
+      const when = ms => `${formatDate(new Date(ms).toISOString())} · ${formatTime(new Date(ms).toISOString())}`;
+      return [
+        { ok: true, text: `Alden ${s.version}` },
+        { ok: s.notifications === 'granted', text: s.notifications === 'granted' ? 'Notifications are on' : 'Notifications are off' },
+        { ok: s.exact, text: s.exact ? 'Reminders come on the minute' : 'Reminders may come some minutes late' },
+        s.batteryRestricted && { ok: false, text: 'Battery use is Restricted: set it to Optimised or Unrestricted' },
+        { ok: true, text: s.waiting ? `Next reminder: ${when(s.next)}` : 'No reminder is waiting' },
+        s.lastShown && { ok: true, text: `Last reminder shown: ${when(s.lastShown)}` },
+        !s.speechService ? { ok: false, text: 'Listening bubble: this phone offers no speech service to apps' }
+          : s.speechNote ? { ok: false, text: `Listening bubble not used last time: ${s.speechNote}` }
+          : { ok: true, text: s.microphone ? 'Listening bubble is ready' : 'Listening bubble: will ask for the microphone' }
+      ].filter(Boolean);
+    }
+    function refreshPhoneCheck() {
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+      const box = document.getElementById('phone-check'), list = document.getElementById('phone-check-list');
+      if (!isNativeApp() || !box || !list || !plugin || typeof plugin.phoneStatus !== 'function') return;
+      box.classList.remove('hidden');
+      return plugin.phoneStatus().then(s => {
+        list.innerHTML = phoneCheckLines(s).map(l =>
+          `<p class="flex gap-2"><span aria-hidden="true" style="color: var(${l.ok ? '--ql-accent' : '--error'});">${l.ok ? '✓' : '!'}</span><span>${escapeHTML(l.text)}</span></p>`).join('');
+      }).catch(err => { list.textContent = `The check failed: ${(err && err.message) || err}`; });
+    }
+    function sendTestReminder() {
+      if (state.notifPermission && state.notifPermission !== 'granted') return turnOnNotifications();
+      return window.Capacitor.Plugins.AldenWidget.testReminder().then(() => {
+        showToast('Coming in 10 seconds. You can lock the phone.', null, { duration: 4000 });
+        setTimeout(refreshPhoneCheck, 12000);
+      }).catch(err => showToast(`Could not set it: ${(err && err.message) || err}`));
     }
 
     // Builds what goes into localStorage. Large photos become "idb:<id>"

@@ -7,6 +7,7 @@ const { loadApp } = require('./harness');
 const { nativeCapacitor } = require('./fakes');
 
 const DAY = 86400e3;
+const settle = () => new Promise(r => setImmediate(r));
 const inDays = (n, h = 10) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, 0, 0, 0); return d.toISOString(); };
 function setup(entries, { permission = 'granted', answer = 'granted', settings = {} } = {}) {
   const calls = { sent: null, asked: 0, opened: 0 };
@@ -14,7 +15,7 @@ function setup(entries, { permission = 'granted', answer = 'granted', settings =
   const app = loadApp({ capacitor: nativeCapacitor({ AldenWidget: {
     syncWidgetData() {},
     scheduleNotifications: async a => { calls.sent = { items: JSON.parse(a.items), live: JSON.parse(a.live) }; return { permission }; },
-    requestNotificationPermission: async () => { calls.asked++; if (permission === 'prompt') permission = answer; return { permission }; },
+    requestNotificationPermission: async () => { calls.asked++; permission = answer; return { permission }; },
     openNotificationSettings: async () => { calls.opened++; },
     consumePendingToggles: async () => { const ids = queue; queue = '[]'; return { ids }; },
   } }) });
@@ -73,14 +74,12 @@ test('the morning reminder setting reminds about undated to-dos', () => {
   assert.strictEqual(setup([], { settings: { morningTodoReminder: true } }).items().length, 0, 'nothing to say, no alert');
 });
 
-test('asks Android for permission once, only when there is something to remind about', async () => {
-  const none = setup([], { permission: 'prompt' });
-  none.run('syncNativeNotifications()'); await new Promise(r => setImmediate(r));
-  assert.strictEqual(none.calls.asked, 0);
-  const app = setup([{ id: 'a', text: 'a', timestamp: inDays(1) }], { permission: 'prompt' });
-  app.run('syncNativeNotifications(); syncNativeNotifications();'); await new Promise(r => setImmediate(r));
+test('asks Android for permission as the app opens, once, with nothing scheduled too', async () => {
+  const app = setup([], { permission: 'prompt', answer: 'prompt' });
+  await settle(); await settle();
   assert.strictEqual(app.calls.asked, 1);
-  assert.deepStrictEqual(app.calls.sent.live, [{ id: 'a', ts: app.calls.sent.items[0].ts, repeats: false }]);
+  app.run('syncNativeNotifications(); syncNativeNotifications();'); await settle();
+  assert.strictEqual(app.calls.asked, 1);
 });
 
 test("Done on a later day's reminder completes that day, not the missed one; a replay changes nothing", async () => {
@@ -106,7 +105,6 @@ test('the phone may restart: the manifest lets Alden hear about it and be on tim
   for (const s of ['android.permission.RECEIVE_BOOT_COMPLETED', 'android.intent.action.BOOT_COMPLETED', 'android.intent.action.MY_PACKAGE_REPLACED', 'android.permission.USE_EXACT_ALARM']) assert.ok(m.includes(s), s);
 });
 
-const settle = () => new Promise(r => setImmediate(r));
 // Lets the app's own start-up (which also checks) finish, then forgets it checked.
 async function started(app) {
   await settle(); await settle();
@@ -133,8 +131,36 @@ test('notifications blocked: Turn on opens the settings page, and the notice goe
 test("saying no to Android's question offers Turn on", async () => {
   const app = setup([{ id: 'a', text: 'a', timestamp: inDays(1) }], { permission: 'prompt', answer: 'denied' });
   // Already asked as the app starts; checking again must not ask twice.
-  await settle(); await settle();
-  app.run('syncNativeNotifications()'); await settle(); await settle();
+  await settle(); await settle(); await settle();
   assert.strictEqual(app.calls.asked, 1);
   assert.strictEqual(app.getEl('toast-undo-btn').textContent, 'Turn on');
+});
+
+test('a to-do whose time has passed is overdue, not upcoming: while open, and after opening again', () => {
+  const past = new Date(Date.now() - 60e3).toISOString();
+  const app = setup([{ id: 'a', text: 'a', timestamp: past }, { id: 'b', text: 'b', timestamp: inDays(1) },
+    { id: 'c', text: 'c', timestamp: new Date(new Date().setHours(0, 0, 1, 0)).toISOString(), hasTime: false }]);
+  app.run('settleDueTodosNow()');
+  const get = id => JSON.parse(app.run(`JSON.stringify((e => [e.isFuture, isOverdueTodo(e)])(db.entries.find(e => e.id === '${id}')))`));
+  assert.deepStrictEqual(get('a'), [false, true]);
+  assert.deepStrictEqual(get('b'), [true, false]);
+  assert.deepStrictEqual(get('c'), [true, false], 'an all-day one has until midnight');
+  app.run("db.entries.find(e => e.id === 'a').isFuture = true; saveDB(); db = loadDB();");
+  assert.deepStrictEqual(get('a'), [false, true]);
+});
+
+test('a to-do minutes away is upcoming, with its reminder on', () => {
+  const app = setup([]);
+  const r = JSON.parse(app.run('JSON.stringify(parseEntry("call Sam in 2 minutes", makeComposerState("auto")))'));
+  assert.deepStrictEqual([r.type, r.isFuture], ['todo', true]);
+  app.ctx.__at = new Date(Math.ceil(Date.now() / 60e3) * 60e3 + 60e3).toISOString();
+  assert.strictEqual(app.run('parseEntry("call Sam", Object.assign(makeComposerState("todo"), { manualDateISO: __at, manualHasTime: true })).isFuture'), true, 'picked by hand');
+});
+
+test('the phone check says what is in the way', () => {
+  const app = setup([]);
+  const lines = s => JSON.parse(app.run(`JSON.stringify(phoneCheckLines(${JSON.stringify({ version: '1', notifications: 'granted', exact: true, waiting: 0, speechService: true, microphone: true, ...s })}))`));
+  assert.ok(lines({}).every(l => l.ok));
+  const bad = lines({ notifications: 'denied', batteryRestricted: true, speechNote: 'why' }).filter(l => !l.ok).map(l => l.text).join('|');
+  assert.match(bad, /Notifications are off.*Restricted.*why/);
 });

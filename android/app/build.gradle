@@ -1,5 +1,9 @@
 apply plugin: 'com.android.application'
 
+// One version number for everything: the one in package.json.
+def aldenVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def v = aldenVersion.tokenize('.')*.toInteger()
+
 android {
     namespace "com.alden.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -7,8 +11,8 @@ android {
         applicationId "com.alden.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode v[0] * 10000 + v[1] * 100 + v[2]
+        versionName aldenVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

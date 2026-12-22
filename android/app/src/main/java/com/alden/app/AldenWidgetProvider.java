@@ -107,6 +107,31 @@ public class AldenWidgetProvider extends AppWidgetProvider {
                 && now - obj.optLong("doneAt", 0) >= DONE_LINGER_MS;
     }
 
+    /** An upcoming row whose time has come moves from "Later today" to overdue, under Today. */
+    static void markDue(Context context, String id, String ts) {
+        try {
+            android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            org.json.JSONArray arr = new org.json.JSONArray(prefs.getString(KEY_ENTRIES, "[]"));
+            org.json.JSONObject row = null;
+            java.util.ArrayList<org.json.JSONObject> rest = new java.util.ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONObject o = arr.getJSONObject(i);
+                if (row == null && id.equals(o.optString("id")) && ts.equals(o.optString("ts")) && o.optBoolean("isFuture")) row = o;
+                else rest.add(o);
+            }
+            if (row == null) return;
+            row.put("isFuture", false).put("isOverdue", true);
+            int at = 0;
+            for (int i = 0; i < rest.size(); i++) if (rest.get(i).optBoolean("isToday")) at = i + 1;
+            rest.add(at, row);
+            prefs.edit().putString(KEY_ENTRIES, new org.json.JSONArray(rest).toString())
+                    .putInt(KEY_FUTURE_COUNT, Math.max(0, prefs.getInt(KEY_FUTURE_COUNT, 0) - 1)).apply();
+            refreshAllWidgets(context);
+        } catch (org.json.JSONException ignored) {
+            // the app writes a fresh list when it next opens
+        }
+    }
+
     static boolean purgeDone(Context context) {
         try {
             android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);

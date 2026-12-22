@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A folded reminder. Android hides a notification's own buttons until it is
+     unfolded, so Done and Snooze are here as well. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/reminder_title"
+            style="@style/TextAppearance.Compat.Notification.Title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/reminder_body"
+            style="@style/TextAppearance.Compat.Notification"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/reminder_done"
+        android:layout_width="44dp"
+        android:layout_height="40dp"
+        android:contentDescription="@string/reminder_done"
+        android:scaleType="center"
+        android:src="@drawable/ic_reminder_done"
+        android:tint="@color/widget_fg" />
+
+    <ImageView
+        android:id="@+id/reminder_snooze"
+        android:layout_width="44dp"
+        android:layout_height="40dp"
+        android:contentDescription="@string/reminder_snooze"
+        android:scaleType="center"
+        android:src="@drawable/ic_reminder_snooze"
+        android:tint="@color/widget_fg" />
+</LinearLayout>

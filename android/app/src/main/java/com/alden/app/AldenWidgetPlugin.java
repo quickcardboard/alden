@@ -244,6 +244,34 @@ public class AldenWidgetPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    @PluginMethod
+    public void phoneStatus(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            JSObject ret = JSObject.fromJSONObject(Reminders.status(ctx));
+            ret.put("version", ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName);
+            ret.put("notifications", notificationPermission());
+            ret.put("microphone", ctx.checkCallingOrSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                    == android.content.pm.PackageManager.PERMISSION_GRANTED);
+            ret.put("speechService", android.speech.SpeechRecognizer.isRecognitionAvailable(ctx));
+            ret.put("speechNote", ctx.getSharedPreferences(AldenWidgetProvider.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getString(DictationActivity.KEY_SPEECH_NOTE, ""));
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void testReminder(PluginCall call) {
+        try {
+            Reminders.test(getContext());
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
     /** "granted", "prompt" (Android will still ask), or "denied" (only the phone's settings can allow it). */
     private String notificationPermission() {
         if (NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {

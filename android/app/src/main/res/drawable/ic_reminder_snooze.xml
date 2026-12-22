@@ -1,0 +1,6 @@
+<!-- Snooze, on the folded reminder: an alarm clock. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.9" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M12,5.5a7.5,7.5 0,1 1,0 15a7.5,7.5 0,1 1,0 -15zM12,9v4.2l2.6,1.7M5.6,3L3,5.4M18.4,3L21,5.4" />
+</vector>

@@ -395,6 +395,15 @@
                 <div id="settings-reminder-drum-host" class="ql-settings-drum hidden"></div>
               </div>
 
+              <!-- Phone check: what this phone allows (Android app only) -->
+              <div id="phone-check" class="hidden space-y-2 pt-2.5 border-t border-[var(--card-border)]">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Phone check</span>
+                  <button type="button" onclick="sendTestReminder()" class="tap-feel shrink-0 ql-pill-radius px-2.5 py-1 text-xs font-medium border hover:opacity-90" style="border-color: var(--ql-accent-border); color: var(--ql-accent);">Test a reminder</button>
+                </div>
+                <div id="phone-check-list" class="space-y-1"></div>
+              </div>
+
               <!-- Google Calendar Sync Settings -->
               <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
                 <div class="flex items-center justify-between">

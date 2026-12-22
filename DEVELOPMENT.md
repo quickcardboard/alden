@@ -303,6 +303,8 @@ the app is updated, `Reminders.run` shows what is due (missed ones up to
 - **Done** is queued like a widget check-off, with the occurrence's `ts`, and
   applied by `consumeNativeWidgetToggles`. **Snooze** adds a `snoozed` item, kept
   across syncs until the to-do is finished, muted or moved (`live` says which).
+- Android shows a notification's own buttons only when it is unfolded, so the
+  folded view (`layout/reminder.xml`) has Done and Snooze as well.
 - Alarms are exact (`USE_EXACT_ALARM`; `SCHEDULE_EXACT_ALARM` on Android 12). Google
   Play only allows the first for calendar and alarm-clock apps, so check that
   before ever publishing there. Without it they still come, minutes late.
@@ -310,6 +312,14 @@ the app is updated, `Reminders.run` shows what is due (missed ones up to
   `checkNotificationPermission` asks the first time there is an alert to set.
   Once Android no longer asks, a message and a line in Settings offer **Turn on**,
   which opens the phone's settings page (`turnOnNotifications`).
+
+**Settings > Reminders & Sync > Phone check** (`phoneStatus`) shows the installed
+version, permissions, the next and last reminder, and why the listening bubble
+was not used. Ask for a screenshot of it first when something fails on a phone.
+
+`isFuture` is stored, so it has to be ended: `settleDueTodos` does it on every
+load and every 10 s while open, `markDue` does it in the widget when the
+reminder goes off. A to-do is overdue as soon as its time has passed.
 
 Native → JS events: `alden-reminder-done`, `alden-widget-launch` (detail: `action`, `mode`,
 `entryId`, `transcript`, `overlayOnly`), `alden-app-back`,
