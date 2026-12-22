@@ -53,3 +53,18 @@ test('widget items carry the timestamp they show', () => {
   const item = JSON.parse(sent.entries).find(e => e.id === 'a');
   assert.strictEqual(item.ts, app.run('db.entries[0].timestamp'));
 });
+
+test('the add-widget screen shows the widget itself, not just the app icon', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const res = path.join(__dirname, '..', 'android/app/src/main/res');
+  const read = f => fs.readFileSync(path.join(res, f), 'utf8');
+  const info = read('xml/alden_widget_info.xml');
+  assert.match(info, /previewLayout="@layout\/alden_widget_preview"/);
+  assert.match(info, /previewImage="@drawable\/alden_widget_preview"/);
+  assert.ok(fs.existsSync(path.join(res, 'drawable-nodpi/alden_widget_preview.png')));
+  const preview = read('layout/alden_widget_preview.xml');
+  assert.match(preview, /Ramen with Maya/);
+  // Launchers draw it as RemoteViews: other view types make the preview fail.
+  const tags = new Set([...preview.matchAll(/<([A-Z]\w+)/g)].map(m => m[1]));
+  for (const t of tags) assert.ok(['LinearLayout', 'FrameLayout', 'TextView', 'ImageView', 'ImageButton'].includes(t), t);
+});

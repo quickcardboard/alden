@@ -5,9 +5,11 @@
     android:minResizeWidth="180dp"
     android:minResizeHeight="48dp"
     android:targetCellWidth="4"
-    android:targetCellHeight="2"
+    android:targetCellHeight="3"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
+    android:previewLayout="@layout/alden_widget_preview"
+    android:previewImage="@drawable/alden_widget_preview"
     android:initialLayout="@layout/alden_widget"
     android:widgetCategory="home_screen"
     android:description="@string/widget_description" />

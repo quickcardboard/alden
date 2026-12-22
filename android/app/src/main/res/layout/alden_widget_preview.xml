@@ -1,0 +1,342 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android shows under "add widget" (12 and newer): alden_widget with sample rows.
+     Older versions show drawable-nodpi/alden_widget_preview.png. Keep both in step with alden_widget. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/alden_widget_bg"
+    android:orientation="vertical"
+    android:padding="6dp"
+    tools:ignore="HardcodedText,UseAppTint">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Open Alden">
+
+            <ImageView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_alden_logo" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="7dp"
+            android:background="@drawable/alden_widget_accent_pill"
+            android:gravity="center"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:text="Auto"
+            android:textColor="@color/widget_accent"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="7dp"
+            android:layout_weight="1"
+            android:background="@drawable/alden_widget_pill"
+            android:ellipsize="end"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:singleLine="true"
+            android:text="Quick capture..."
+            android:textColor="@color/widget_muted"
+            android:textSize="12sp" />
+
+        <ImageButton
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="7dp"
+            android:background="@drawable/alden_widget_pill"
+            android:contentDescription="Attach photo"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_alden_widget_cam" />
+
+        <ImageButton
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="7dp"
+            android:background="@drawable/alden_widget_accent_pill"
+            android:contentDescription="Voice capture"
+            android:padding="9dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_alden_widget_mic" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingTop="6dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginBottom="4dp"
+            android:background="@color/widget_divider" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="Today"
+                android:textColor="@color/widget_accent"
+                android:textSize="11.5sp" />
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1.5dp"
+                android:layout_weight="1"
+                android:background="@color/widget_divider" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:fontFamily="monospace"
+                android:gravity="end"
+                android:minWidth="46dp"
+                android:text=""
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_todo"
+                android:tint="#D47A2A" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Pick up prescription"
+                android:textColor="@color/widget_fg"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:fontFamily="monospace"
+                android:gravity="end"
+                android:minWidth="46dp"
+                android:text="10:20a"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_dot"
+                android:tint="@color/widget_accent" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Coffee and a long walk"
+                android:textColor="@color/widget_fg"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:fontFamily="monospace"
+                android:gravity="end"
+                android:minWidth="46dp"
+                android:text="9:05a"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_dot"
+                android:tint="#5B5FC7" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Idea: a shelf that is a bench"
+                android:textColor="@color/widget_fg"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="4dp"
+            android:paddingBottom="3dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:fontFamily="sans-serif-medium"
+                android:text="Yesterday"
+                android:textColor="@color/widget_accent"
+                android:textSize="11.5sp" />
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="1.5dp"
+                android:layout_weight="1"
+                android:background="@color/widget_divider" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:fontFamily="monospace"
+                android:gravity="end"
+                android:minWidth="46dp"
+                android:text="7:15p"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_dot"
+                android:tint="@color/widget_accent" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Ramen with Maya"
+                android:textColor="@color/widget_fg"
+                android:textSize="15sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="36dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:fontFamily="monospace"
+                android:gravity="end"
+                android:minWidth="46dp"
+                android:text="4:30p"
+                android:textColor="@color/widget_muted"
+                android:textSize="12sp" />
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="match_parent"
+                android:layout_marginEnd="4dp"
+                android:importantForAccessibility="no"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_widget_done"
+                android:tint="@color/widget_accent" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="Water the plants"
+                android:textColor="@color/widget_fg"
+                android:textSize="15sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+</LinearLayout>
