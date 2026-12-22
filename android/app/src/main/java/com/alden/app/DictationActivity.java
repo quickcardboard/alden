@@ -63,6 +63,8 @@ public class DictationActivity extends Activity implements RecognitionListener {
     private boolean closed = false;
     private boolean usingSystemDialog = false;
     private boolean leaving = false;
+    private boolean engineLanguage = false;
+    private int lastError = 0;
 
     private TextView textView;
     private ScrollView scroll;
@@ -129,7 +131,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
         });
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            openSystemDialog();
+            openSystemDialog("this phone offers no speech service to apps");
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
                 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_MIC);
@@ -143,7 +145,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code != REQ_MIC || closed) return;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) begin();
-        else openSystemDialog();
+        else openSystemDialog("the microphone is not allowed for Alden");
     }
 
     private void begin() {
@@ -208,6 +210,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
             }
             Intent i = systemIntent(this);
             i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            if (engineLanguage) i.removeExtra(RecognizerIntent.EXTRA_LANGUAGE);
             engine.startListening(i);
         } catch (RuntimeException e) {
             giveUp();
@@ -272,7 +275,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
     /** The engine can't go on: keep what there is, or let Google's dialog try. */
     private void giveUp() {
         if (closed) return;
-        if (spoken().isEmpty() && !finishing) openSystemDialog();
+        if (spoken().isEmpty() && !finishing) openSystemDialog("the speech service stopped (error " + lastError + ")");
         else close(spoken());
     }
 
@@ -327,8 +330,16 @@ public class DictationActivity extends Activity implements RecognitionListener {
         engine = null;
     }
 
-    private void openSystemDialog() {
+    /** Why Google's own window was used instead of the bubble; Settings > Phone check shows it. */
+    static final String KEY_SPEECH_NOTE = "speech_note";
+
+    private void noteSpeech(String why) {
+        getSharedPreferences(AldenWidgetProvider.PREFS_NAME, MODE_PRIVATE).edit().putString(KEY_SPEECH_NOTE, why).apply();
+    }
+
+    private void openSystemDialog(String why) {
         if (closed || usingSystemDialog) return;
+        noteSpeech(why);
         usingSystemDialog = true;
         stopEngine();
         findViewById(R.id.dictation_content).setVisibility(View.INVISIBLE);
@@ -401,6 +412,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
     @Override
     public void onError(int error) {
         if (closed) return;
+        lastError = error;
         speaking = false;
         keep(partial); // the engine dropped the phrase; its live text is still right
         if (finishing) {
@@ -410,6 +422,11 @@ public class DictationActivity extends Activity implements RecognitionListener {
         boolean justQuiet = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT;
         boolean retry = justQuiet || error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT;
         if (!justQuiet) quickErrors++;
+        // The phone's exact language ("en-TW") may be unknown to the engine: let it use its own.
+        if (!retry && !engineLanguage) {
+            engineLanguage = true;
+            retry = true;
+        }
         if (!retry || quickErrors > 3) {
             giveUp();
             return;
@@ -423,6 +440,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
 
     @Override
     public void onBeginningOfSpeech() {
+        noteSpeech("");
         speaking = true;
         lastWordAt = SystemClock.elapsedRealtime();
     }
