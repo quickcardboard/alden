@@ -19,6 +19,7 @@ import android.speech.SpeechRecognizer;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -89,6 +90,7 @@ public class DictationActivity extends Activity implements RecognitionListener {
             double light = (0.299 * Color.red(accent) + 0.587 * Color.green(accent) + 0.114 * Color.blue(accent)) / 255;
             if (light > 0.64) done.setTextColor(Color.parseColor("#111827")); // as getContrastFg in the app
             pulse.setBackgroundTintList(ColorStateList.valueOf(accent));
+            ((ImageView) findViewById(R.id.dictation_mic)).setImageTintList(ColorStateList.valueOf(accent));
         } catch (IllegalArgumentException ignored) {
             // keep the colours from the layout
         }

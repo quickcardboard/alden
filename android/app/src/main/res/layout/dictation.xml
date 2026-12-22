@@ -34,6 +34,7 @@
                 android:background="@drawable/dictation_pulse" />
 
             <ImageView
+                android:id="@+id/dictation_mic"
                 android:layout_width="26dp"
                 android:layout_height="26dp"
                 android:layout_gravity="center"

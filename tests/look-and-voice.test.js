@@ -64,3 +64,9 @@ test('dictation: app and widget both use the panel that waits, not the dialog th
     assert.ok(!java.includes('ACTION_RECOGNIZE_SPEECH'), f);
   }
 });
+
+test('dictation: every coloured part of the panel follows the theme', () => {
+  const java = read(MAIN + 'java/com/alden/app/DictationActivity.java');
+  for (const id of ['done', 'pulse', 'mic']) assert.ok(read(MAIN + 'res/layout/dictation.xml').includes(`dictation_${id}"`), id);
+  assert.match(java, /dictation_mic\)\)\.setImageTintList\(ColorStateList\.valueOf\(accent\)\)/);
+});
