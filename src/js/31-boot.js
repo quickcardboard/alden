@@ -27,6 +27,7 @@
           db = loadDB();
           idbHydratePhotos();
           consumeNativeWidgetToggles();
+          syncNativeNotifications(); // also notices notifications turned on or off meanwhile
           pullNativeCalendarEvents();
           renderAll();
           refreshStory();

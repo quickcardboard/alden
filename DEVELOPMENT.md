@@ -308,6 +308,8 @@ the app is updated, `Reminders.run` shows what is due (missed ones up to
   before ever publishing there. Without it they still come, minutes late.
 - Android 13+ shows nothing until the person allows notifications.
   `checkNotificationPermission` asks the first time there is an alert to set.
+  Once Android no longer asks, a message and a line in Settings offer **Turn on**,
+  which opens the phone's settings page (`turnOnNotifications`).
 
 Native → JS events: `alden-reminder-done`, `alden-widget-launch` (detail: `action`, `mode`,
 `entryId`, `transcript`, `overlayOnly`), `alden-app-back`,

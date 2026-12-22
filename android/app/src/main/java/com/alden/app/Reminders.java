@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.service.notification.StatusBarNotification;
 
 import androidx.core.app.NotificationCompat;
@@ -176,6 +177,21 @@ final class Reminders {
         } catch (SecurityException ignored) {
             // Notifications not allowed (the app asks and explains; see checkNotificationPermission)
         }
+    }
+
+    /** Alden may be allowed while its "Alden Reminders" category is switched off. */
+    static boolean channelOff(Context ctx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+        NotificationChannel c = manager(ctx).getNotificationChannel(CHANNEL_ID);
+        return c != null && c.getImportance() == NotificationManager.IMPORTANCE_NONE;
+    }
+
+    /** Alden's notifications page in the phone's settings (the app's page before Android 8). */
+    static Intent settingsPage(Context ctx) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.getPackageName());
+        }
+        return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.getPackageName(), null));
     }
 
     private static PendingIntent button(Context ctx, String action, String id, JSONObject item) {

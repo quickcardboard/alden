@@ -375,6 +375,10 @@
               <!-- Notifications & Morning Reminder -->
               <div class="space-y-2">
                 <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Notifications</span>
+                <div id="setting-notif-off" class="hidden flex items-center justify-between gap-2">
+                  <span style="color: var(--error);">Notifications are off, so reminders can’t show</span>
+                  <button type="button" onclick="turnOnNotifications()" class="tap-feel shrink-0 ql-pill-radius px-2.5 py-1 text-xs font-medium hover:opacity-90" style="background: var(--ql-accent); color: var(--ql-accent-fg);">Turn on</button>
+                </div>
                 <label class="flex items-center gap-2 cursor-pointer select-none">
                   <input id="setting-default-notify" type="checkbox" checked onchange="saveSettings()" style="accent-color: var(--ql-accent);" />
                   <span>Default notifications ON for new scheduled to-dos</span>

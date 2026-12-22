@@ -246,7 +246,9 @@ public class AldenWidgetPlugin extends Plugin {
 
     /** "granted", "prompt" (Android will still ask), or "denied" (only the phone's settings can allow it). */
     private String notificationPermission() {
-        if (NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) return "granted";
+        if (NotificationManagerCompat.from(getContext()).areNotificationsEnabled()) {
+            return Reminders.channelOff(getContext()) ? "denied" : "granted";
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return "denied";
         PermissionState s = getPermissionState("notifications");
         return s == PermissionState.PROMPT || s == PermissionState.PROMPT_WITH_RATIONALE ? "prompt" : "denied";
@@ -264,8 +266,18 @@ public class AldenWidgetPlugin extends Plugin {
     @PermissionCallback
     private void notificationPermissionCallback(PluginCall call) {
         JSObject ret = new JSObject();
-        ret.put("granted", "granted".equals(notificationPermission()));
+        ret.put("permission", notificationPermission());
         call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            getActivity().startActivity(Reminders.settingsPage(getContext()));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No notification settings page");
+        }
     }
 
     private static WeakReference<AldenWidgetPlugin> appPage = new WeakReference<>(null);

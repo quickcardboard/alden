@@ -100,7 +100,8 @@
       if (mEl) mEl.textContent = msg;
       else t.textContent = msg;
       state.lastUndoFn = typeof onUndo === 'function' ? onUndo : null;
-      if (uBtn) uBtn.classList.toggle('hidden', !state.lastUndoFn);
+      state.toastAction = opts.action || null; // a button other than Undo, e.g. "Turn on"
+      if (uBtn) { uBtn.classList.toggle('hidden', !state.lastUndoFn); uBtn.textContent = opts.action || 'Undo'; }
       t.classList.add('is-shown');
       clearTimeout(t._timer);
       t._timer = setTimeout(() => {
@@ -117,7 +118,7 @@
       if (typeof fn === 'function') {
         fn();
         triggerHaptic('light');
-        showToast('Undone');
+        if (!state.toastAction) showToast('Undone');
       }
     }
 

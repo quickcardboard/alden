@@ -249,7 +249,11 @@
           .map(e => ({ id: String(e.id), ts: e.timestamp, repeats: !!(e.repeat && e.repeat !== 'none') }));
         if (db.settings.morningTodoReminder) live.push({ id: MORNING_REMINDER_ID, ts: '', repeats: true });
         Promise.resolve(plugin.scheduleNotifications({ items: JSON.stringify(items), live: JSON.stringify(live) }))
-          .then(res => { if (items.length && res) checkNotificationPermission(plugin, res.permission); })
+          .then(res => {
+            if (!res || !res.permission) return;
+            noteNotificationPermission(res.permission);
+            if (items.length) checkNotificationPermission(plugin, res.permission);
+          })
           .catch(() => {});
       } catch (e) {}
     }
@@ -258,11 +262,32 @@
     // first time there is something to remind about, once per run of the app.
     let _askedNotifications = false;
     function checkNotificationPermission(plugin, permission) {
-      if (_askedNotifications || state.isOverlayOnly || !permission || permission === 'granted') return;
+      if (_askedNotifications || state.isOverlayOnly || permission === 'granted') return;
       _askedNotifications = true;
-      const explain = () => showToast('Reminders can’t show: notifications are off for Alden in the phone’s settings.', null, { duration: 7000 });
-      if (permission !== 'prompt' || typeof plugin.requestNotificationPermission !== 'function') { explain(); return; }
-      return plugin.requestNotificationPermission().then(r => { if (r && !r.granted) explain(); }).catch(() => {});
+      if (permission === 'prompt') return turnOnNotifications();
+      explainNotificationsOff();
+    }
+
+    function explainNotificationsOff() {
+      showToast('Notifications are off, so reminders can’t show', turnOnNotifications, { action: 'Turn on', duration: 10000 });
+    }
+
+    // Android's own question while it will still ask it, then its settings page.
+    function turnOnNotifications() {
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+      if (!plugin) return;
+      if (state.notifPermission !== 'prompt') return plugin.openNotificationSettings().catch(() => {});
+      return plugin.requestNotificationPermission().then(r => {
+        noteNotificationPermission(r.permission);
+        if (r.permission !== 'granted') explainNotificationsOff();
+      }).catch(() => {});
+    }
+
+    // The line in Settings stays for as long as notifications are off.
+    function noteNotificationPermission(permission) {
+      state.notifPermission = permission;
+      const row = document.getElementById('setting-notif-off');
+      if (row) row.classList.toggle('hidden', permission === 'granted');
     }
 
     // Builds what goes into localStorage. Large photos become "idb:<id>"

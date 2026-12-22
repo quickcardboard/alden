@@ -197,6 +197,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      width: max-content; /* left: 50% would otherwise cap it at half the screen */
       max-width: min(92vw, 420px);
       padding: 9px 8px 9px 12px;
       font-size: 0.8rem;

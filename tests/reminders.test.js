@@ -8,18 +8,19 @@ const { nativeCapacitor } = require('./fakes');
 
 const DAY = 86400e3;
 const inDays = (n, h = 10) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(h, 0, 0, 0); return d.toISOString(); };
-function setup(entries, { permission = 'granted', settings = {} } = {}) {
-  const calls = { sent: null, asked: 0 };
+function setup(entries, { permission = 'granted', answer = 'granted', settings = {} } = {}) {
+  const calls = { sent: null, asked: 0, opened: 0 };
   let queue = '[]';
   const app = loadApp({ capacitor: nativeCapacitor({ AldenWidget: {
     syncWidgetData() {},
     scheduleNotifications: async a => { calls.sent = { items: JSON.parse(a.items), live: JSON.parse(a.live) }; return { permission }; },
-    requestNotificationPermission: async () => { calls.asked++; return { granted: true }; },
+    requestNotificationPermission: async () => { calls.asked++; if (permission === 'prompt') permission = answer; return { permission }; },
+    openNotificationSettings: async () => { calls.opened++; },
     consumePendingToggles: async () => { const ids = queue; queue = '[]'; return { ids }; },
   } }) });
   app.ctx.__e = entries; app.ctx.__s = settings;
   app.run('db.entries = __e.map(e => makeDemoEntry({ type: "todo", isFuture: true, notify: true, ...e })); db.settings.autoLogTodo = false; Object.assign(db.settings, __s);');
-  return { ...app, calls, queue: q => { queue = JSON.stringify(q); }, items: () => JSON.parse(app.run('JSON.stringify(upcomingReminders())')) };
+  return { ...app, calls, allow: () => { permission = 'granted'; }, queue: q => { queue = JSON.stringify(q); }, items: () => JSON.parse(app.run('JSON.stringify(upcomingReminders())')) };
 }
 
 test('a reminder months away is on the list', () => {
@@ -103,4 +104,37 @@ test('the early alert survives editing and a backup', () => {
 test('the phone may restart: the manifest lets Alden hear about it and be on time', () => {
   const m = fs.readFileSync(path.join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
   for (const s of ['android.permission.RECEIVE_BOOT_COMPLETED', 'android.intent.action.BOOT_COMPLETED', 'android.intent.action.MY_PACKAGE_REPLACED', 'android.permission.USE_EXACT_ALARM']) assert.ok(m.includes(s), s);
+});
+
+const settle = () => new Promise(r => setImmediate(r));
+// Lets the app's own start-up (which also checks) finish, then forgets it checked.
+async function started(app) {
+  await settle(); await settle();
+  app.run('_askedNotifications = false; state.notifPermission = null;');
+  app.calls.asked = app.calls.opened = 0;
+}
+test('notifications blocked: Turn on opens the settings page, and the notice goes once they are on', async () => {
+  const app = setup([{ id: 'a', text: 'a', timestamp: inDays(1) }], { permission: 'denied' });
+  const shown = id => !app.getEl(id).classList.contains('hidden');
+  await started(app);
+  app.run('syncNativeNotifications()'); await settle();
+  assert.strictEqual(app.calls.asked, 0, 'Android would not ask any more');
+  assert.strictEqual(app.getEl('toast-undo-btn').textContent, 'Turn on');
+  assert.ok(shown('toast-undo-btn') && shown('setting-notif-off'));
+  app.run('triggerToastUndo()'); await settle();
+  assert.strictEqual(app.calls.opened, 1);
+  assert.notStrictEqual(app.getEl('toast-msg').textContent, 'Undone');
+  app.allow(); app.run('syncNativeNotifications()'); await settle();
+  assert.ok(!shown('setting-notif-off'));
+  app.run('showToast("Deleted", () => {})');
+  assert.strictEqual(app.getEl('toast-undo-btn').textContent, 'Undo', 'the next message has its own button back');
+});
+
+test("saying no to Android's question offers Turn on", async () => {
+  const app = setup([{ id: 'a', text: 'a', timestamp: inDays(1) }], { permission: 'prompt', answer: 'denied' });
+  // Already asked as the app starts; checking again must not ask twice.
+  await settle(); await settle();
+  app.run('syncNativeNotifications()'); await settle(); await settle();
+  assert.strictEqual(app.calls.asked, 1);
+  assert.strictEqual(app.getEl('toast-undo-btn').textContent, 'Turn on');
 });
