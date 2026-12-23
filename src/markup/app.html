@@ -474,7 +474,7 @@
                   <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide">Local-Only Storage</span>
                   <span class="px-2 py-0.5 rounded-full text-[11px] font-medium" style="background: var(--ql-accent-soft);">Offline · No Account</span>
                 </div>
-                <p class="text-[var(--muted-foreground)]">All entries stay strictly on your device. Future to-dos can optionally open in Google Calendar via a zero-account link.</p>
+                <p class="text-[var(--muted-foreground)]">Your entries stay on this phone. They leave it only if you turn on calendar sync or Google’s backup, share something, or pick a backup folder that syncs.</p>
                 <p id="storage-stats" class="font-mono text-[var(--muted-foreground)]"></p>
               </div>
 
@@ -497,6 +497,25 @@
                     <span class="block text-[11px] text-[var(--muted-foreground)]">Saves entries and photos to the folder after changes. The folder stays if the app is uninstalled; pick it in Restore to get everything back.</span>
                   </span>
                 </label>
+              </div>
+
+              <!-- The copy in Google's own backup (23-backup-restore.js, renderGoogleBackup) -->
+              <div id="google-backup" class="hidden pt-2.5 border-t border-[var(--card-border)] space-y-2">
+                <span class="font-medium text-xs text-[var(--muted-foreground)] uppercase tracking-wide block">Google backup</span>
+                <label id="google-backup-row" class="flex items-start gap-2 cursor-pointer">
+                  <input id="setting-google-backup" type="checkbox" onchange="setGoogleBackup(this.checked)" class="mt-0.5" style="accent-color: var(--ql-accent);" />
+                  <span>
+                    <span class="block">Keep a copy in my Google backup</span>
+                    <span id="google-backup-words" class="block text-[11px] text-[var(--muted-foreground)]"></span>
+                  </span>
+                </label>
+                <div id="google-copy-waiting" class="hidden space-y-2">
+                  <p>An older copy of your entries came back from Google.</p>
+                  <div class="ql-btn-row">
+                    <button type="button" onclick="restoreGoogleCopy()" class="ql-btn ql-btn-primary ql-btn-sm">Bring it back</button>
+                    <button type="button" onpointerdown="holdToConfirm(event, this, discardGoogleCopy)" onclick="holdToConfirmClick(event, this, discardGoogleCopy)" class="ql-btn ql-btn-hold ql-btn-sm">Hold to remove</button>
+                  </div>
+                </div>
               </div>
 
               <div class="pt-2.5 border-t border-[var(--card-border)] space-y-2">
@@ -534,6 +553,11 @@
               </div>
             </div>
           </details>
+
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="openWelcome()" class="ql-btn ql-btn-soft ql-btn-sm">How Alden works</button>
+            <a href="https://quickcardboard.com/alden-app/privacy/" target="_blank" rel="noopener" class="ql-btn ql-btn-quiet ql-btn-sm">Privacy policy</a>
+          </div>
         </div>
 
         <!-- Bottom bar: Settings · + (new entry, raised) · Today -->

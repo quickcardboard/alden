@@ -1,13 +1,14 @@
 {
   "name": "alden",
-  "version": "17.15.0",
+  "version": "17.16.0",
   "description": "Alden — minimal, local-first personal organizer",
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "npm run build && node --test \"tests/**/*.test.js\"",
     "cap:sync": "npm run build && npx cap sync android",
-    "build:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug"
+    "build:apk": "npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "build:release": "npm run cap:sync && cd android && ./gradlew bundleRelease"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.3",

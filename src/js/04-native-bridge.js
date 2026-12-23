@@ -215,6 +215,7 @@
         if (typeof closeAutoTagRulesModal === 'function') closeAutoTagRulesModal();
         return;
       }
+      if (isWelcomeOpen()) { welcomeBack(); return; }
       if (isStoryOpen()) { storyBack(); return; }
       const gotoModal = document.getElementById('goto-date-modal');
       if (gotoModal && gotoModal.classList.contains('is-open')) {

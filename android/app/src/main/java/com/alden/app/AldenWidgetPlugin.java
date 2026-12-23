@@ -244,6 +244,37 @@ public class AldenWidgetPlugin extends Plugin {
         }
         JSObject ret = new JSObject();
         ret.put("permission", notificationPermission());
+        ret.put("exact", Reminders.exact(getContext()));
+        call.resolve(ret);
+    }
+
+    /** Android's "Alarms & reminders" page for Alden (Android 12+). */
+    @PluginMethod
+    public void openExactAlarmSettings(PluginCall call) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            call.resolve();
+            return;
+        }
+        try {
+            getActivity().startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.fromParts("package", getContext().getPackageName(), null)));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No settings page for this");
+        }
+    }
+
+    /** Asks the home screen to place the widget. {asked: false} if it can't be asked. */
+    @PluginMethod
+    public void addWidget(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean asked = false;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            android.appwidget.AppWidgetManager m = android.appwidget.AppWidgetManager.getInstance(getContext());
+            asked = m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(
+                    new android.content.ComponentName(getContext(), AldenWidgetProvider.class), null, null);
+        }
+        ret.put("asked", asked);
         call.resolve(ret);
     }
 

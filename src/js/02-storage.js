@@ -255,6 +255,8 @@
           .then(res => {
             if (!res || !res.permission) return;
             noteNotificationPermission(res.permission);
+            state.exactReminders = res.exact !== false;
+            state.remindersWaiting = items.length;
             checkNotificationPermission(plugin, res.permission);
           })
           .catch(() => {});
@@ -266,6 +268,9 @@
     let _askedNotifications = false;
     function checkNotificationPermission(plugin, permission) {
       if (_askedNotifications || state.isOverlayOnly || permission === 'granted') return;
+      // Not over the intro; a new person is asked once there is something to remind of.
+      const newHere = state.newHere || (!db.settings.welcomeDone && !db.entries.length);
+      if ((newHere && !state.remindersWaiting) || isWelcomeOpen()) return;
       _askedNotifications = true;
       if (permission === 'prompt') return turnOnNotifications();
       explainNotificationsOff();
@@ -300,7 +305,7 @@
       return [
         { ok: true, text: `Alden ${s.version}` },
         { ok: s.notifications === 'granted', text: s.notifications === 'granted' ? 'Notifications are on' : 'Notifications are off' },
-        { ok: s.exact, text: s.exact ? 'Reminders come on the minute' : 'Reminders may come some minutes late' },
+        { ok: s.exact, text: s.exact ? 'Reminders come on the minute' : 'Reminders may come some minutes late', fix: s.exact ? '' : 'openExactAlarms()' },
         s.batteryRestricted && { ok: false, text: 'Battery use is Restricted: set it to Optimised or Unrestricted' },
         { ok: true, text: s.waiting ? `Next reminder: ${when(s.next)}` : 'No reminder is waiting' },
         s.lastShown && { ok: true, text: `Last reminder shown: ${when(s.lastShown)}` },
@@ -316,7 +321,7 @@
       box.classList.remove('hidden');
       return plugin.phoneStatus().then(s => {
         list.innerHTML = phoneCheckLines(s).map(l =>
-          `<p class="flex gap-2"><span aria-hidden="true" style="color: var(${l.ok ? '--ql-accent' : '--error'});">${l.ok ? '✓' : '!'}</span><span>${escapeHTML(l.text)}</span></p>`).join('');
+          `<p class="flex gap-2"><span aria-hidden="true" style="color: var(${l.ok ? '--ql-accent' : '--error'});">${l.ok ? '✓' : '!'}</span><span>${escapeHTML(l.text)}${l.fix ? ` <button type="button" onclick="${l.fix}" class="underline font-medium" style="color: var(--ql-accent);">Turn on</button>` : ''}</span></p>`).join('');
       }).catch(err => { list.textContent = `The check failed: ${(err && err.message) || err}`; });
     }
     function sendTestReminder() {

@@ -267,6 +267,7 @@
           .filter(r => !parsed.matchedRanges.some(m => r.start < m.end && r.end > m.start));
       }
       renderComposerHighlights(scope, text, parsed);
+      if (scope === 'inline' || scope === 'overlay') noteParsedForTip(text, parsed.matchedRanges || []);
       fitComposerText(scope);
 
       const autoBar = document.getElementById(`${scope}-autotag-bar`);

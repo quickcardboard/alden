@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+. To Google's backup goes only the copy the person asked for in
+     Settings (AldenStoragePlugin.writeGoogleBackup), and only encrypted with the
+     phone's screen lock. No device-transfer section: moving to a new phone by
+     cable or Wi-Fi takes everything along. -->
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="file" path="google-backup" />
+    </cloud-backup>
+</data-extraction-rules>

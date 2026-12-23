@@ -8,6 +8,7 @@ import android.content.SharedPreferences;
 import android.content.UriPermission;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 
@@ -311,6 +312,60 @@ public class AldenStoragePlugin extends Plugin {
             }
         }
         return written;
+    }
+
+    // ---- The copy in Google's own backup ----
+    // One file that Android puts in the person's Google backup, about once a day
+    // (res/xml/data_extraction_rules.xml), and puts back when Alden is installed again.
+    static final String GOOGLE_DIR = "google-backup";
+    static final int GOOGLE_LIMIT = 20 * 1024 * 1024; // Google takes 25 MB per app, or nothing
+
+    private static android.util.AtomicFile googleFile(Context ctx) {
+        java.io.File dir = new java.io.File(ctx.getFilesDir(), GOOGLE_DIR);
+        dir.mkdirs();
+        return new android.util.AtomicFile(new java.io.File(dir, "alden.json"));
+    }
+
+    /** {json}. An empty object replaces the copy when it is turned off, so Google's is replaced too. */
+    @PluginMethod
+    public void writeGoogleBackup(PluginCall call) {
+        byte[] data = call.getString("json", "{}").getBytes(StandardCharsets.UTF_8);
+        if (data.length > GOOGLE_LIMIT) {
+            call.reject("too big");
+            return;
+        }
+        android.util.AtomicFile f = googleFile(getContext());
+        java.io.FileOutputStream os = null;
+        try {
+            os = f.startWrite();
+            os.write(data);
+            f.finishWrite(os);
+            call.resolve();
+        } catch (java.io.IOException e) {
+            if (os != null) f.failWrite(os);
+            call.reject("Copy for Google failed: " + e.getMessage());
+        }
+    }
+
+    /** {supported, screenLock, json}: json is "" when there is no copy. */
+    @PluginMethod
+    public void readGoogleBackup(PluginCall call) {
+        JSObject ret = new JSObject();
+        boolean supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P;
+        ret.put("supported", supported);
+        android.app.KeyguardManager lock = (android.app.KeyguardManager) getContext().getSystemService(Context.KEYGUARD_SERVICE);
+        ret.put("screenLock", supported && lock.isDeviceSecure());
+        String json = "";
+        try {
+            json = new String(googleFile(getContext()).readFully(), StandardCharsets.UTF_8);
+        } catch (java.io.FileNotFoundException none) {
+            // no copy yet
+        } catch (java.io.IOException e) {
+            call.reject("Google's copy could not be read: " + e.getMessage());
+            return;
+        }
+        ret.put("json", json);
+        call.resolve(ret);
     }
 
     @PluginMethod

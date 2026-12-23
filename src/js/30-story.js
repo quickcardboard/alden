@@ -203,13 +203,3 @@
       if (fabHeld) { fabHeld = false; return; } // the finger lifting after a hold
       toggleInlineComposer();
     }
-
-    // The mic used to be bottom right; say once where it went.
-    function showHoldToSpeakTip() {
-      if (!isNativeApp() || storageProblem || db.settings.holdToSpeakTip || !db.entries.length) return;
-      // Something more important is showing ("Notifications are off"): next time.
-      if (state.notifPermission && state.notifPermission !== 'granted') return;
-      db.settings.holdToSpeakTip = true;
-      saveDB();
-      showToast('To speak an entry, hold the + button', null, { duration: 6000 });
-    }

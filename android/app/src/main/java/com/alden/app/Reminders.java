@@ -147,14 +147,19 @@ final class Reminders {
             long at = items.getJSONObject(i).optLong("triggerMs");
             if (next == 0 || at < next) next = at;
         }
-        AlarmManager am = (AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE);
         android.app.ActivityManager activity = (android.app.ActivityManager) ctx.getSystemService(Context.ACTIVITY_SERVICE);
         return new JSONObject()
                 .put("waiting", items.length())
                 .put("next", next)
                 .put("lastShown", prefs(ctx).getLong(KEY_LAST_SHOWN, 0))
-                .put("exact", Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms())
+                .put("exact", exact(ctx))
                 .put("batteryRestricted", Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && activity.isBackgroundRestricted());
+    }
+
+    /** Whether Android lets reminders come at the exact minute. */
+    static boolean exact(Context ctx) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                || ((AlarmManager) ctx.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms();
     }
 
     static void cancelShown(Context ctx, String id) {
@@ -267,7 +272,7 @@ final class Reminders {
         }
         // Exact when Android allows it; otherwise it may come some minutes late.
         try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
+            if (exact(ctx)) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
                 return;
             }

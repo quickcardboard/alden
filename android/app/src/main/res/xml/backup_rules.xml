@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Before Android 9 the backup can't be encrypted on the phone, so nothing goes
+     into it: naming one folder that doesn't exist leaves out all the others. -->
+<full-backup-content>
+    <include domain="file" path="nothing" />
+</full-backup-content>

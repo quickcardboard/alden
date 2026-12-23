@@ -75,7 +75,7 @@ test('the morning reminder setting reminds about undated to-dos', () => {
 });
 
 test('asks Android for permission as the app opens, once, with nothing scheduled too', async () => {
-  const app = setup([], { permission: 'prompt', answer: 'prompt' });
+  const app = setup([{ id: 'l', type: 'log', isFuture: false, notify: false, text: 'x' }], { permission: 'prompt', answer: 'prompt' });
   await settle(); await settle();
   assert.strictEqual(app.calls.asked, 1);
   app.run('syncNativeNotifications(); syncNativeNotifications();'); await settle();
@@ -102,7 +102,8 @@ test('the early alert survives editing and a backup', () => {
 
 test('the phone may restart: the manifest lets Alden hear about it and be on time', () => {
   const m = fs.readFileSync(path.join(__dirname, '../android/app/src/main/AndroidManifest.xml'), 'utf8');
-  for (const s of ['android.permission.RECEIVE_BOOT_COMPLETED', 'android.intent.action.BOOT_COMPLETED', 'android.intent.action.MY_PACKAGE_REPLACED', 'android.permission.USE_EXACT_ALARM']) assert.ok(m.includes(s), s);
+  for (const s of ['android.permission.RECEIVE_BOOT_COMPLETED', 'android.intent.action.BOOT_COMPLETED', 'android.intent.action.MY_PACKAGE_REPLACED', 'android.permission.SCHEDULE_EXACT_ALARM']) assert.ok(m.includes(s), s);
+  assert.ok(!/uses-permission[^>]*(USE_EXACT_ALARM|maxSdkVersion)/.test(m), 'Google Play keeps USE_EXACT_ALARM for alarm and calendar apps');
 });
 
 // Lets the app's own start-up (which also checks) finish, then forgets it checked.

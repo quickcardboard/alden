@@ -1,0 +1,38 @@
+    /* --- Alden's intro and tips (30-welcome.js) --- */
+    #welcome-modal { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .2s ease, visibility 0s .2s; overflow-y: auto; overscroll-behavior: contain; }
+    #welcome-modal.is-open { opacity: 1; pointer-events: auto; visibility: visible; transition-delay: 0s; }
+    #welcome-modal h2 { font-size: 30px; margin-top: 8px; }
+    .ql-wel-card > svg { width: 100%; height: clamp(250px, 35vh, 310px); }
+    #welcome-modal .ql-story-actions { position: sticky; bottom: 0; padding: 10px 0 max(6px, var(--alden-safe-bottom, 0px)); margin-bottom: -10px; background: var(--background); }
+    #welcome-modal .ql-story-actions .ql-btn-quiet { flex: .55; }
+    .ql-wel-dots { display: flex; gap: 7px; }
+    .ql-wel-dots i { width: 8px; height: 8px; border-radius: 99px; background: var(--card-border); transition: width .2s ease; }
+    .ql-wel-dots i.is-on { width: 24px; background: var(--ql-accent); }
+    .ql-wel-skip { min-height: 48px; padding: 0 12px; margin-right: -12px; font-size: 15px; font-weight: 500; color: var(--muted-foreground); }
+    .ql-wel-text { font-size: 17px; line-height: 1.45; color: var(--muted-foreground); }
+    .ql-wel-paper { position: absolute; left: 18px; right: 18px; bottom: 16px; padding: 13px 18px 12px; background: #fffaf0; border: 4px solid #1d2a28; border-radius: 20px; color: #1d2a28; }
+    .ql-wel-paper p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #welcome-typed { font-size: 19px; line-height: 1.4; font-weight: 600; }
+    #welcome-typed u { text-decoration: none; background: #8fd8bb; border-radius: 6px; padding: 1px 4px; margin: 0 -2px; }
+    #welcome-read { font-size: 15px; line-height: 1.5; }
+    #welcome-read b { font-weight: 700; margin-right: 4px; }
+    .ql-wel-caret { display: inline-block; width: 2.5px; height: 1em; margin-left: 2px; vertical-align: -.12em; background: #1d2a28; }
+    .ql-wel-tries { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ql-wel-tries button { min-height: 44px; padding: 0 15px; border-radius: 99px; border: 1.5px solid var(--card-border); background: var(--card); font-size: 15px; font-weight: 500; }
+    .ql-wel-tries button[aria-pressed="true"] { border-color: var(--ql-accent); background: var(--ql-accent-soft); }
+    .ql-wel-wide { min-height: 48px; justify-content: center; font-size: 15px; }
+    .ql-wel-google { gap: 16px; padding-top: 12px; padding-bottom: 12px; }
+    .ql-wel-google small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.4; font-weight: 400; color: var(--muted-foreground); }
+    .ql-wel-google input { flex: none; }
+
+    #alden-tip {
+      position: fixed; z-index: 70; left: 50%; width: min(calc(100vw - 28px), 400px); 
+      bottom: calc(max(var(--alden-safe-bottom, 0px), var(--alden-kb-bottom, 0px)) + 92px);
+      min-height: 98px; box-sizing: border-box; padding: 14px 16px 14px 98px; background: var(--card); color: var(--foreground); border: 1.5px solid var(--ql-accent-border); border-radius: 22px;
+      box-shadow: 0 14px 34px -14px rgba(0, 0, 0, .35); font-size: 15px; line-height: 1.4;
+      opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 16px); transition: opacity .2s ease, transform .3s var(--spring), visibility 0s .3s;
+    }
+    #alden-tip.is-shown { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); transition-delay: 0s; }
+    #alden-tip > svg { position: absolute; left: 14px; top: 14px; width: 70px; height: 70px; border-radius: 20px; }
+    #alden-tip p { margin: 0; }
+    .ql-tip-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

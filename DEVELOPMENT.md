@@ -23,6 +23,15 @@ Android (needs JDK 21 and the Android SDK; `ANDROID_HOME` must point at it):
 npm run build:apk   # build → cap sync → gradle assembleDebug
 ```
 
+### Release (Google Play)
+
+`npm run build:release` makes `android/app/build/outputs/bundle/release/app-release.aab`,
+signed with the upload key named in `android/keystore.properties` (`storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`; path relative to `android/`). Neither
+that file nor the `.jks` is ever committed. Every upload needs a higher version in
+`package.json`. Texts, pictures and form answers for the listing: `store/`.
+A debug APK can't be installed over the Play version, or the other way round.
+
 The APK lands in `android/app/build/outputs/apk/debug/app-debug.apk`. CI can
 build the same APK on demand: Actions → "Build Alden Android APK" → Run.
 
@@ -154,6 +163,15 @@ background. Automatic backups never open a folder picker; if access is lost,
 Settings says so. Restore reads format 13 (photos inline) and 14, and a
 backup that lacks a photo never removes the one on the phone.
 
+**Google's backup** (same file; off until turned on). Alden writes one file,
+`files/google-backup/alden.json` (format 14, photos only as names); Android puts
+it in the person's own Google backup about once a day, only when it can be
+encrypted with the screen lock (`res/xml/data_extraction_rules.xml`,
+`xml-v28/backup_rules.xml`). Nothing else goes to Google. Installed again on a new
+phone, the intro offers the copy. "Start fresh" sets `settings.googleCopyWaiting`:
+then nothing overwrites the copy until it is brought back or removed in Settings.
+Turning it off writes `{}`, so Google's copy is emptied too.
+
 **Two WebViews share this storage on Android:** the main app
 (`MainActivity`) and the widget overlay (`QuickCaptureActivity`) each run a
 full copy of the page. Whenever a page becomes visible again it must re-read
@@ -256,6 +274,7 @@ Add any new sheet of that kind to the list.
 | 28-story-facts | Alden's cards: finds what to say, when a card is due, `db.settings.story` |
 | 29-story-draw | draws the cards and Alden (cat / puppy) as SVG |
 | 30-story | the Alden button, the card screen, sharing, hold + to speak |
+| 30-welcome | Alden's intro (`maybeWelcome`: new, empty installs only; `settings.welcomeDone`) and tips (`ALDEN_TIPS`: one per opening, each once; `settings.tipsSeen`) |
 | 31-boot | startup; must stay last |
 
 ---
@@ -324,9 +343,10 @@ the app is updated, `Reminders.run` shows what is due (missed ones up to
   across syncs until the to-do is finished, muted or moved (`live` says which).
 - Android shows a notification's own buttons only when it is unfolded, so the
   folded view (`layout/reminder.xml`) has Done and Snooze as well.
-- Alarms are exact (`USE_EXACT_ALARM`; `SCHEDULE_EXACT_ALARM` on Android 12). Google
-  Play only allows the first for calendar and alarm-clock apps, so check that
-  before ever publishing there. Without it they still come, minutes late.
+- Alarms are exact only when the person allows it (`SCHEDULE_EXACT_ALARM`, off by
+  default from Android 14); otherwise they may come some minutes late. The tip
+  `exact` and Settings > Phone check open that page. Not `USE_EXACT_ALARM`: Google
+  Play keeps it for alarm, timer and calendar apps.
 - Android 13+ shows nothing until the person allows notifications.
   `checkNotificationPermission` asks the first time there is an alert to set.
   Once Android no longer asks, a message and a line in Settings offer **Turn on**,

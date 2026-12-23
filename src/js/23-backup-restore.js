@@ -146,8 +146,9 @@
     }
     function noteDataChanged() {
       if (state.backupStatusSaving) return;
-      try { localStorage.setItem('alden_backup_pending', '1'); } catch (e) {}
+      try { localStorage.setItem('alden_backup_pending', '1'); localStorage.setItem('alden_google_pending', '1'); } catch (e) {}
       scheduleAutoBackup();
+      scheduleGoogleBackup();
     }
     function scheduleAutoBackup(delayMs = 20000) {
       if (!autoBackupEnabled()) return;
@@ -185,6 +186,101 @@
       saveDB();
       renderExportStats();
       if (on) scheduleAutoBackup(1000);
+    }
+
+    // --- The copy in Google's backup (Settings, off until turned on) --------
+    // Alden writes one file; Android puts it in the person's own Google backup
+    // about once a day, and puts it back when Alden is installed again, where the
+    // intro offers it (30-welcome.js). Entries and settings only: Google takes
+    // 25 MB per app, too little for photos.
+    const googleBackup = { supported: false, screenLock: false, problem: '' };
+    function googleBackupPlugin() {
+      const p = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenStorage;
+      return isNativeApp() && p && typeof p.writeGoogleBackup === 'function' ? p : null;
+    }
+
+    // The entries Android put back or Alden wrote; null when there are none.
+    async function readGoogleCopy() {
+      const plugin = googleBackupPlugin();
+      if (!plugin) return null;
+      try {
+        const res = await plugin.readGoogleBackup();
+        googleBackup.supported = !!res.supported;
+        googleBackup.screenLock = !!res.screenLock;
+        const copy = res.json ? JSON.parse(res.json) : null;
+        return copy && Array.isArray(copy.entries) && copy.entries.length ? copy : null;
+      } catch (e) {
+        googleBackup.problem = 'The copy could not be read';
+        return null;
+      }
+    }
+
+    const googleBackupOn = () => !!db.settings.googleBackup && !db.settings.googleCopyWaiting && !state.isOverlayOnly && !!googleBackupPlugin();
+    let googleBackupTimer = null;
+    function scheduleGoogleBackup(delayMs = 20000) {
+      if (!googleBackupOn()) return;
+      clearTimeout(googleBackupTimer);
+      googleBackupTimer = setTimeout(runGoogleBackup, delayMs);
+    }
+    const googleBackupPending = () => { try { return localStorage.getItem('alden_google_pending') === '1'; } catch (e) { return false; } };
+
+    async function runGoogleBackup() {
+      clearTimeout(googleBackupTimer);
+      if (!googleBackupOn() || !googleBackupPending()) return;
+      const entries = db.entries.map(e => {
+        const src = e.photo ? getEntryPhotoSrc(e) : '';
+        return e.photo ? { ...e, photo: `file:photos/${backupPhotoName(e, src || '')}` } : e;
+      });
+      try { localStorage.removeItem('alden_google_pending'); } catch (e) {} // a change from here on marks it again
+      try {
+        await googleBackupPlugin().writeGoogleBackup({ json: JSON.stringify({ version: BACKUP_FORMAT, exportedAt: new Date().toISOString(), settings: db.settings, entries }) });
+        googleBackup.problem = '';
+      } catch (err) {
+        googleBackup.problem = /too big/.test((err && err.message) || '') ? 'Too many entries for Google’s backup. Use the backup folder' : 'The last copy could not be written';
+        try { localStorage.setItem('alden_google_pending', '1'); } catch (e) {}
+      }
+      renderGoogleBackup();
+    }
+
+    async function setGoogleBackup(on) {
+      db.settings.googleBackup = !!on;
+      saveDB();
+      renderGoogleBackup();
+      if (on) return runGoogleBackup();
+      clearTimeout(googleBackupTimer);
+      try { await googleBackupPlugin().writeGoogleBackup({ json: '{}' }); } // empties Google's too, at its next backup
+      catch (e) { googleBackup.problem = 'The copy could not be removed. Turn this on and off again'; renderGoogleBackup(); }
+    }
+
+    const googleBackupWords = () => googleBackup.screenLock
+      ? 'Encrypted with your screen lock, about once a day. Photos are not included.'
+      : 'This needs a screen lock on your phone, so the copy can be encrypted. Photos are not included.';
+
+    function renderGoogleBackup() {
+      const box = document.getElementById('google-backup');
+      if (!box) return;
+      box.classList.toggle('hidden', !googleBackup.supported);
+      const waiting = !!db.settings.googleCopyWaiting, on = !!db.settings.googleBackup;
+      document.getElementById('google-copy-waiting').classList.toggle('hidden', !waiting);
+      document.getElementById('google-backup-row').classList.toggle('hidden', waiting);
+      document.getElementById('setting-google-backup').checked = on;
+      const words = document.getElementById('google-backup-words');
+      words.textContent = on && googleBackup.problem ? googleBackup.problem
+        : `${googleBackupWords()}${on ? ' Android’s own backup must be on too: phone Settings, Google, Backup.' : ''}`;
+      words.style.color = on && (googleBackup.problem || !googleBackup.screenLock) ? 'var(--error)' : '';
+    }
+
+    async function restoreGoogleCopy() {
+      const copy = await readGoogleCopy();
+      if (!copy) { showToast('The copy could not be read'); return; }
+      if (!applyRestoredBackupData(copy)) return;
+      delete db.settings.googleCopyWaiting;
+      setGoogleBackup(true);
+    }
+    function discardGoogleCopy() {
+      delete db.settings.googleCopyWaiting;
+      setGoogleBackup(false);
+      showToast('The older copy was removed');
     }
 
     async function backupToLocalMarkdownFolder(forcePick = false) {

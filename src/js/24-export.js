@@ -18,7 +18,7 @@
     function renderExportStats() {
       refreshPhoneCheck();
       const kb = (new Blob([JSON.stringify(db)]).size / 1024).toFixed(1);
-      document.getElementById('storage-stats').textContent = `${db.entries.length} entries · ${kb} KB local · 0 KB cloud`;
+      document.getElementById('storage-stats').textContent = `${db.entries.length} entries · ${kb} KB local`;
       const g = id => document.getElementById(id);
       if (g('setting-strip-title')) g('setting-strip-title').checked = !!db.settings.stripTitle;
       const tlCount = db.settings.timelineUndatedCount ?? 3;
@@ -64,6 +64,7 @@
         bk.style.color = state.backupNeedsFolder ? 'var(--error)' : '';
       }
       if (g('setting-auto-backup')) g('setting-auto-backup').checked = db.settings.autoBackup !== false;
+      renderGoogleBackup();
       renderGCalSettingsUI();
       syncAutoTagCountUI();
     }

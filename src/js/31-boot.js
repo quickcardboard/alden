@@ -23,6 +23,7 @@
         state.hiddenAt = Date.now();
         // Leaving the app: back up now rather than in 20 s, when it may be gone.
         if (typeof runAutoBackup === 'function') runAutoBackup();
+        runGoogleBackup();
       } else {
         if (isNativeApp() && !state.isOverlayOnly) {
           db = loadDB();
@@ -32,6 +33,7 @@
           renderAll();
           refreshStory();
           if (autoBackupPending()) scheduleAutoBackup();
+          if (googleBackupPending()) scheduleGoogleBackup();
         }
         if (db.settings.biometricLock && state.hiddenAt && Date.now() - state.hiddenAt > 30000) lockApp();
       }
@@ -58,7 +60,12 @@
         loadDeviceCalendars();
         refreshCalendar();
         if (autoBackupPending()) scheduleAutoBackup(5000);
-        showHoldToSpeakTip();
+        if (googleBackupPending()) scheduleGoogleBackup(5000);
+        maybeWelcome().then(open => {
+          if (open) return;
+          readGoogleCopy().then(renderGoogleBackup);
+          setTimeout(showOpeningTip, 1500); // after what the phone allows is known
+        });
       }
       setTimeout(moveAppUnderline, 60);
     }
