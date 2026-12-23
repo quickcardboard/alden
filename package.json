@@ -1,6 +1,6 @@
 {
   "name": "alden",
-  "version": "17.16.0",
+  "version": "1.0.0",
   "description": "Alden — minimal, local-first personal organizer",
   "private": true,
   "scripts": {

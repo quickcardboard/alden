@@ -17,7 +17,9 @@ android {
         applicationId "com.alden.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode v[0] * 10000 + v[1] * 100 + v[2]
+        // Google Play and Android want this to rise with every release. The app was
+        // numbered up to 17.16.0 (171600) before its first release as 1.0.0.
+        versionCode 200000 + v[0] * 10000 + v[1] * 100 + v[2]
         versionName aldenVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
