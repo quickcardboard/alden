@@ -548,5 +548,5 @@ APK you intend to install; the README's feature list describes the current
 version. Commit messages don't carry version numbers.
 
 The numbers went up to 17.16.0 in development and started again at 1.0.0 for
-Google Play. `versionCode` adds 200000 (1.0.0 is 210000), so it never goes below a
+Google Play. `versionCode` adds 200001 (1.0.0 is 210001; 210000 was turned down by Play), so it never goes below a
 build already installed or uploaded; don't remove that.

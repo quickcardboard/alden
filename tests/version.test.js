@@ -11,3 +11,7 @@ test('the build number stays above 17.16.0, the last one before 1.0.0', () => {
   assert.ok(Number(rule[1]) + a * 10000 + b * 100 + c > 171600);
   assert.ok(b < 100 && c < 100, 'minor and patch must stay below 100');
 });
+
+test('the lowest Android version is one Play automatic protection takes', () => {
+  assert.ok(Number(read('android/variables.gradle').match(/minSdkVersion = (\d+)/)[1]) >= 24);
+});
