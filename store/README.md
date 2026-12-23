@@ -6,6 +6,7 @@ Upload `app-release.aab` (`npm run build:release`). Pictures in this folder:
 - **App name:** Alden: Daily Log & To-Do
 - **Category:** Productivity. **Contains ads:** no. **In-app purchases:** no.
 - **Privacy policy:** https://quickcardboard.com/alden-app/privacy/
+- **Terms of service** (only if a form asks): https://quickcardboard.com/alden-app/terms/
 - **Website:** https://quickcardboard.com/alden-app/
 
 **Short description** (80 characters at most)
