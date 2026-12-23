@@ -1,7 +1,8 @@
 # Google Play listing
 
 Upload `app-release.aab` (`npm run build:release`). Pictures in this folder:
-`icon-512.png`, `feature-graphic-1024x500.png`, and the numbered phone screenshots.
+`icon-512.png`, `feature-graphic-1024x500.png`, and the numbered phone screenshots
+(`listing/` has them with headlines: upload those).
 
 - **App name:** Alden: Daily Log & To-Do
 - **Category:** Productivity. **Contains ads:** no. **In-app purchases:** no.
@@ -11,23 +12,39 @@ Upload `app-release.aab` (`npm run build:release`). Pictures in this folder:
 
 **Short description** (80 characters at most)
 
-> Your day, one line at a time. Logs and to-dos that sort themselves.
+```
+Your daily log, journal and to-do list in one. Write a line, Alden sorts it.
+```
 
-**Full description**
+**Full description** (4000 at most)
 
-> Write a line and Alden sorts it. "Slept really well" becomes a log of your day. "Dentist Friday 3pm" becomes a to-do with its day, time and reminder.
->
-> One timeline holds what you did and what's ahead: logs, notes, photos and to-dos. Tick something off and it becomes part of the day you did it.
->
-> - Hold + and talk, and Alden writes it down
-> - See your day, tick things off and add lines from the home screen widget
-> - Reminders you can snooze or complete from the notification
-> - To-dos that repeat, from every weekday to the second Tuesday of the month
-> - Optional sync with the calendar on your phone
-> - Now and then, a playful card about something Alden noticed in your log
-> - A cat or a puppy, your colors, light and dark
->
-> Your days stay yours. No account, no ads, no server: your entries are kept on your phone. You choose if a copy goes to a folder or to your own Google backup.
+```
+Your day, one line at a time.
+
+Alden is a simple daily log, journal and to-do list in one. Write a line and Alden sorts it. "Slept really well" becomes a log of your day. "Dentist Friday 3pm" becomes a to-do with its day, time and reminder.
+
+ONE TIMELINE
+See what you did and what's ahead together: logs, notes, photos and to-dos. Tick something off and it becomes part of the day you did it.
+
+QUICK TO ADD
+• Type a line, or hold + and talk
+• Days and times are picked out of what you write, and you can undo that with a tap
+• Add lines and tick things off from the home screen widget
+
+REMINDERS AND REPEATS
+• Snooze or complete a to-do right from the notification
+• Repeat anything, from every weekday to the second Tuesday of the month
+• Sync with the calendar on your phone, if you want to
+
+A LITTLE COMPANY
+• Now and then, Alden makes a playful card about something in your log
+• Choose a cat or a puppy, your colors, and light or dark
+
+YOUR DAYS STAY YOURS
+No account, no ads and no server. Your entries are kept on your phone, and you can lock the app. You choose if a copy goes to a folder or to your own Google backup.
+
+Questions or ideas? Write to tlioudevelop@gmail.com
+```
 
 ## Forms in Play Console
 
