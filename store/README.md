@@ -46,6 +46,11 @@ No account, no ads and no server. Your entries are kept on your phone, and you c
 Questions or ideas? Write to tlioudevelop@gmail.com
 ```
 
+## Video
+
+`video/make.sh out.mp4` makes the 30-second YouTube video, music included (all original).
+Play Console takes its YouTube link.
+
 ## Forms in Play Console
 
 Suggested answers, from what the code does. Read each question as it is asked: the
