@@ -47,10 +47,14 @@
       });
     }
 
+    function drumIndexAt(vp) {
+      return Math.max(0, Math.min(drumHandlers[vp.id].values.length - 1, Math.round(vp.scrollTop / DRUM_ITEM_PX)));
+    }
+
     function onScrollDrum(vp) {
       const h = drumHandlers[vp.id];
       if (!h) return;
-      const idx = Math.max(0, Math.min(h.values.length - 1, Math.round(vp.scrollTop / DRUM_ITEM_PX)));
+      const idx = drumIndexAt(vp);
       if (h.shown !== idx) triggerHaptic('light');
       highlightDrum(vp, idx);
       clearTimeout(h.timer);
@@ -75,6 +79,50 @@
         highlightDrum(vp, idx);
       }
       commitDrum(id, value);
+    }
+
+    // Hold a time button and its drum opens (onHold, returns the drum's id); keep
+    // the finger down and slide to turn the drum. A move before that is a normal
+    // scroll. The buttons call slideDrum from ontouchmove, which (unlike a
+    // listener added now) can stop the page from scrolling instead.
+    const DRUM_SLIDE_SPEED = 1.5;
+    let drumHold = null;
+    function startDrumHold(ev, onHold) {
+      if (drumHold) drumHold.end();
+      const hold = drumHold = { x: ev.clientX, y: ev.clientY, vp: null, top: 0 };
+      const ends = ['pointerup', 'pointercancel', 'touchend', 'touchcancel'];
+      hold.end = () => {
+        clearTimeout(hold.timer);
+        ends.forEach(t => window.removeEventListener(t, hold.end));
+        if (drumHold === hold) drumHold = null;
+        if (!hold.vp || !hold.moved) return;
+        const h = drumHandlers[hold.vp.id];
+        hold.vp.style.scrollSnapType = '';
+        if (h) pickDrumValue(hold.vp.id, h.values[drumIndexAt(hold.vp)]);
+      };
+      ends.forEach(t => window.addEventListener(t, hold.end));
+      hold.timer = setTimeout(() => {
+        const id = onHold();
+        hold.vp = id ? document.getElementById(id) : null;
+        if (hold.vp) hold.top = hold.vp.scrollTop;
+      }, 400);
+      const btn = ev.currentTarget;
+      if (btn && btn.addEventListener) btn.addEventListener('contextmenu', e => e.preventDefault(), { once: true });
+    }
+    function slideDrum(ev) {
+      const hold = drumHold, t = ev.touches && ev.touches[0];
+      if (!hold || !t) return;
+      if (!hold.vp) {
+        if (Math.hypot(t.clientX - hold.x, t.clientY - hold.y) > 12) hold.end();
+        return;
+      }
+      if (ev.cancelable) ev.preventDefault();
+      if (!hold.moved) {
+        if (Math.abs(t.clientY - hold.y) < 6) return;
+        hold.moved = true;
+        hold.vp.style.scrollSnapType = 'none'; // or it jumps back between values
+      }
+      hold.vp.scrollTop = hold.top + (hold.y - t.clientY) * DRUM_SLIDE_SPEED;
     }
 
     // --- SETTINGS TIMES (Morning / Afternoon / Evening and the morning reminder) ---
@@ -153,17 +201,13 @@
     // Hold: opens the drum while the finger is still down. The tap that follows
     // the release must not close it again.
     function settingsTimeDown(ev, slot) {
-      clearTimeout(state.settingsHoldTimer);
       state.settingsHeld = false;
-      const cancel = () => { clearTimeout(state.settingsHoldTimer); ['pointerup', 'pointercancel'].forEach(t => window.removeEventListener(t, cancel)); };
-      ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, cancel));
-      state.settingsHoldTimer = setTimeout(() => {
+      startDrumHold(ev, () => {
         state.settingsHeld = true;
         triggerHaptic('medium');
         if (!(isSettingsDrumOpen() && state.settingsDrumSlot === slot)) openSettingsTimeDrum(slot);
-      }, 400);
-      const btn = ev.currentTarget;
-      if (btn && btn.addEventListener) btn.addEventListener('contextmenu', e => e.preventDefault(), { once: true });
+        return 'settings-time-drum';
+      });
     }
 
     function settingsTimeClick(slot) {
@@ -290,6 +334,7 @@
       let h = 9, mi = 0;
       if (c.manualHasTime && c.manualDateISO) { const prev = new Date(c.manualDateISO); h = prev.getHours(); mi = prev.getMinutes(); }
       c.manualDateISO = new Date(y, m, d, h, mi, 0, 0).toISOString();
+      c.picked.day = true;
       state.when.cal = false;
       triggerHaptic('light');
       whenApply();
@@ -298,12 +343,17 @@
     // mins: minutes after midnight, or null for "No time".
     function whenPickTime(mins, close = false, fromDrum = false) {
       if (!isWhenSheetOpen()) return;
-      const { c, day } = whenCurrent(state.when.scope);
+      const { c, day, parsed } = whenCurrent(state.when.scope);
+      c.picked.time = mins !== null;
       if (mins === null) {
+        c.noTime = [...new Set([...(c.noTime || []), ...parsed.reminderTimes])];
         c.manualDateISO = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9, 0, 0, 0).toISOString();
         c.manualHasTime = false;
         c.reminderTimes = [];
+        // A time picked by hand hid the one in the text; that one goes too.
+        c.noTime.push(...whenCurrent(state.when.scope).parsed.reminderTimes);
       } else {
+        c.noTime = null;
         const hhmm = minutesToHHMM(mins);
         c.manualDateISO = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(mins / 60), mins % 60, 0, 0).toISOString();
         c.manualHasTime = true;
@@ -318,17 +368,12 @@
     }
 
     // Holding a preset (Morning, Afternoon, Evening) sets it and opens the drum
-    // there, to fine-tune; a plain tap just sets it.
+    // there, to slide to the exact time; a plain tap just sets it.
     function whenPresetDown(ev, mins) {
       if (!isWhenSheetOpen()) return;
-      clearTimeout(state.when.holdTimer);
       state.when.held = false;
-      const btn = ev.currentTarget;
-      const cancel = () => { clearTimeout(state.when && state.when.holdTimer); window.removeEventListener('pointerup', cancel); window.removeEventListener('pointercancel', cancel); };
-      window.addEventListener('pointerup', cancel);
-      window.addEventListener('pointercancel', cancel);
-      state.when.holdTimer = setTimeout(() => {
-        if (!isWhenSheetOpen()) return;
+      startDrumHold(ev, () => {
+        if (!isWhenSheetOpen()) return null;
         state.when.held = true;
         triggerHaptic('medium');
         // Don't rebuild the sheet while the finger is still down: the button
@@ -336,8 +381,8 @@
         // text selection. Set the time and open the drum in place.
         whenPickTime(mins, false, true);
         whenOpenDrumInPlace(mins);
-      }, 400);
-      if (btn && btn.addEventListener) btn.addEventListener('contextmenu', e => e.preventDefault(), { once: true });
+        return 'when-drum';
+      });
     }
 
     function whenOpenDrumInPlace(mins) {
@@ -390,7 +435,7 @@
         const sub = p.min === null ? 'date only' : formatHHMM(minutesToHHMM(p.min));
         const handlers = p.min === null
           ? 'onclick="whenPickTime(null)"'
-          : `onpointerdown="whenPresetDown(event, ${p.min})" onclick="whenPresetClick(${p.min})"`;
+          : `onpointerdown="whenPresetDown(event, ${p.min})" ontouchmove="slideDrum(event)" onclick="whenPresetClick(${p.min})"`;
         return `<button type="button" class="ql-when-time ${on ? 'is-selected' : ''}" data-min="${p.min === null ? 'none' : p.min}" aria-pressed="${on}" ${handlers}><span class="ql-when-time-label">${p.label}</span><span class="ql-when-time-sub">${sub}</span></button>`;
       }).join('');
     }
@@ -409,6 +454,8 @@
       c.manualHasTime = false;
       c.reminderTimes = [];
       c.remindBefore = null;
+      c.noTime = null;
+      c.picked.day = c.picked.time = false;
       const cur = whenCurrent(state.when.scope);
       state.when.cal = false;
       state.when.calY = cur.day.getFullYear();
@@ -525,7 +572,7 @@
         </button>
         <div id="when-drum-host" class="${w.drum ? '' : 'hidden'}"></div>
         ${renderRepeatSection(parsed, day)}
-        <p class="ql-when-hint">Tip: hold Morning, Afternoon or Evening to fine-tune the time.</p>`;
+        <p class="ql-when-hint">Tip: hold Morning, Afternoon or Evening, then slide up or down for the exact time.</p>`;
       mountRepeatCountDrum(parsed);
       if (!w.drum) return;
       mountScrollDrum(document.getElementById('when-drum-host'), 'when-drum', {

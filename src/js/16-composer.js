@@ -31,6 +31,8 @@
       cs.manualDateISO = item.isDated !== false ? item.timestamp : null;
       cs.manualHasTime = item.isDated !== false && item.hasTime !== false;
       cs.reminderTimes = [...(item.reminderTimes || [])];
+      cs.dismissedParse = [...(item.dismissedParse || [])];
+      if (cs.manualDateISO && !cs.manualHasTime) cs.noTime = parseEntry(item.text || '', cs).reminderTimes;
       cs.remindBefore = item.remindBefore || null;
       cs.repeat = item.repeat || 'none';
       cs.repeatDays = [...(item.repeatDays || [])];
@@ -43,7 +45,6 @@
       cs.repeatSet = !!(item.repeat && item.repeat !== 'none');
       cs.durationMinutes = item.durationMinutes || null;
       cs.photo = item.photo || null;
-      cs.dismissedParse = [...(item.dismissedParse || [])];
       state.composers.overlay = cs;
       state.overlayEditId = id;
       const inp = document.getElementById('overlay-input');
@@ -168,6 +169,7 @@
       const text = rawText || '';
       const ranges = [
         ...((parsed && parsed.matchedRanges) || []),
+        ...((parsed && parsed.heldRanges) || []).map(r => ({ start: r.start, end: r.end, held: true })),
         ...((parsed && parsed.dismissedRanges) || []).map(r => ({ start: r.start, end: r.end, off: true }))
       ].sort((a, b) => a.start - b.start);
       if (!text || !ranges.length) {
@@ -184,7 +186,7 @@
         const st = Math.max(cursor, r.start);
         const en = Math.min(text.length, r.end);
         if (st > cursor) out += escapeHTML(text.slice(cursor, st));
-        out += `<mark class="${r.off ? 'ql-parsed-tok is-off' : cls}">${escapeHTML(text.slice(st, en))}</mark>`;
+        out += `<mark class="${r.off ? 'ql-parsed-tok is-off' : r.held ? 'ql-parsed-tok' : cls}">${escapeHTML(text.slice(st, en))}</mark>`;
         cursor = en;
       }
       if (cursor < text.length) out += escapeHTML(text.slice(cursor));
@@ -208,13 +210,39 @@
       setParsedWord(scope, hit.textContent, hit.classList.contains('is-off'));
     }
 
+    // A word was turned off: what it had set goes too, back to what the rest of
+    // the text says, or Now. Needed because an entry being edited (or a time
+    // changed in the When sheet) holds its date outside the text. What was
+    // picked by hand stays.
+    function dropWhatWordSet(c, text, wasOff) {
+      const read = off => parseEntry(text, { ...makeComposerState(c.mode), dismissedParse: off });
+      const before = read(wasOff), after = read(c.dismissedParse);
+      if (before.repeat !== 'none' && after.repeat === 'none' && !c.picked.repeat) {
+        const none = makeComposerState();
+        Object.keys(none).filter(k => k.startsWith('repeat')).forEach(k => { c[k] = none[k]; });
+      }
+      ['remindBefore', 'durationMinutes'].forEach(k => { if (before[k] && !after[k]) c[k] = null; });
+      const dropTime = () => { c.manualHasTime = false; c.reminderTimes = []; };
+      const losesDay = before.dateDetected && (!after.dateDetected || (before.dayInText && !after.dayInText));
+      const at = c.manualDateISO && new Date(c.manualDateISO);
+      const ownDay = c.picked.day && at && at.toDateString() !== new Date(before.timestamp).toDateString();
+      if (losesDay && !ownDay) {
+        c.manualDateISO = null;
+        if (!c.picked.time) dropTime();
+        else if (at) { const d = new Date(); d.setHours(at.getHours(), at.getMinutes(), 0, 0); c.manualDateISO = d.toISOString(); }
+      } else if (before.hasTime && !after.hasTime && !c.picked.time) dropTime();
+    }
+
     function setParsedWord(scope, phrase, on) {
       const c = state.composers[scope];
       const key = String(phrase || '').trim().toLowerCase();
       if (!c || !key) return;
-      const list = (c.dismissedParse || []).filter(p => p !== key);
+      const wasOff = c.dismissedParse || [];
+      const list = wasOff.filter(p => p !== key);
       if (!on) list.push(key);
       c.dismissedParse = list;
+      if (on) c.noTime = null;
+      else dropWhatWordSet(c, document.getElementById(`${scope}-input`)?.value || '', wasOff);
       triggerHaptic('light');
       updateComposerLive(scope);
       if (isWhenSheetOpen()) renderWhenSheet();
@@ -231,6 +259,13 @@
       if (!inp) return;
       const text = inp.value;
       const parsed = parseEntry(text, c);
+      // An entry that already holds its date (being edited, or set in the When
+      // sheet) isn't read for one again. Its date words stay underlined, so
+      // they can still be tapped off.
+      if (c.manualDateISO && parsed.type !== 'notes') {
+        parsed.heldRanges = parseEntry(text, { ...makeComposerState(c.mode), dismissedParse: c.dismissedParse }).matchedRanges
+          .filter(r => !parsed.matchedRanges.some(m => r.start < m.end && r.end > m.start));
+      }
       renderComposerHighlights(scope, text, parsed);
       fitComposerText(scope);
 

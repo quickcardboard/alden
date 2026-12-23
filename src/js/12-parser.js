@@ -489,6 +489,8 @@
       const isPastTense = detectPastTense(words)
         || new RegExp(`\\b(?:${PROSE_DAY}|yesterday)\\s+(?:was|were|went|felt|flew)\\b`, 'i').test(words); // "Friday was fun"
 
+      let dayInText = false; // the text itself names a day
+
       const matchedRanges = [];
       const recordMatches = (regex) => {
         if (!regex || !text) return;
@@ -1235,6 +1237,7 @@
 
         // 5. Times, Ranges (with colonless, dot, 24-hr & duration), Spoken Phrases & Time-of-Day Keywords
         const dateWasExplicitBeforeTime = dateDetected;
+        dayInText = dateDetected && !composer.manualDateISO;
         if (!composer.reminderTimes.length && !composer.manualHasTime) {
           const isEveningHint = /\b(?:tonight|evening|night)\b/.test(lower) || partOfDay === 'evening' || partOfDay === 'night';
           const isMorningHint = !isEveningHint && (/\bmorning\b/.test(lower) || partOfDay === 'morning');
@@ -1522,6 +1525,14 @@
           }
         }
 
+        // "Date only" was chosen: the times the text had then don't count. One typed later does.
+        if (composer.noTime && hasTime && !composer.manualHasTime && reminderTimes.every(t => composer.noTime.includes(t))) {
+          hasTime = false;
+          reminderTimes = [];
+          if (dayInText || composer.manualDateISO || repeat !== 'none') targetDate.setHours(9, 0, 0, 0);
+          else { dateDetected = false; targetDate = new Date(now); } // only the time had given a day
+        }
+
         // Clean up leading STT/conversational openers, "Remind me to ", "Remember to ", dangling prepositions & stray punctuation
         cleanText = cleanText
           .replace(STT_OPENER_RE, '')
@@ -1576,6 +1587,7 @@
         hasTime: hasTime,
         isFuture: isFuture && type === 'todo',
         dateDetected: dateDetected || hasTime,
+        dayInText,
         repeat,
         repeatDays,
         repeatMonthDays,

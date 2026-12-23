@@ -684,7 +684,7 @@ test('v13: stepPinnedTodos clamps timeline 0..10 and widget 0..6', () => {
 });
 
 test('settings times: tap or hold opens the drum below the button and saves the time picked', () => {
-  assert.ok(html.includes(`onpointerdown="settingsTimeDown(event, 'morningTodo')" onclick="settingsTimeClick('morningTodo')"`), 'tap and hold are both wired');
+  assert.ok(html.includes(`onpointerdown="settingsTimeDown(event, 'morningTodo')" ontouchmove="slideDrum(event)" onclick="settingsTimeClick('morningTodo')"`), 'tap and hold are both wired');
   assert.ok(html.includes(`onpointerdown="settingsTimeDown(event, 'evening')"`));
   run('db = defaultData(); db.settings.morningTodoTime = "07:00";');
   run("settingsTimeClick('morningTodo')");

@@ -283,7 +283,9 @@
         durationMinutes: null,
         photo: null,
         dismissedAutoTags: [],
-        dismissedParse: []
+        dismissedParse: [],
+        noTime: null, // times ("15:00") in the text to ignore: "date only" was chosen
+        picked: {} // day / time / repeat chosen by hand since the editor opened
       };
     }
 

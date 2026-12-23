@@ -488,6 +488,12 @@ These exist because past changes repeatedly fixed one thing and broke another.
 * Motion: lists are redrawn as HTML, so wrap the redraw in `morphHeight()` /
   `morphRow()` / `whenMorph()` (`06-settings.js`, `10-time-drum.js`) to animate
   the height change. Respect `prefers-reduced-motion` (`motionOn()`).
+* Holding a time button opens its drum and the same finger turns it
+  (`startDrumHold`, `slideDrum`), in the When sheet and in Settings.
+* "Date only" sets `composer.noTime` to the times the text has, so the parser
+  drops them but still accepts one typed later.
+* Turning a parsed word off also drops the date, time or repeat it had set
+  (`dropWhatWordSet`), except what was picked by hand (`composer.picked`).
 * Buttons in the When sheet act on finger-up, and the browser's own click
   still follows (`whenGhostClick`); don't treat that click as a new tap.
 

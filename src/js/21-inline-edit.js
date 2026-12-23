@@ -166,6 +166,8 @@
       cs.manualDateISO = item.isDated !== false ? item.timestamp : null;
       cs.manualHasTime = item.isDated !== false && item.hasTime !== false;
       cs.reminderTimes = [...(item.reminderTimes || [])];
+      cs.dismissedParse = [...(item.dismissedParse || [])];
+      if (cs.manualDateISO && !cs.manualHasTime) cs.noTime = parseEntry(item.text || '', cs).reminderTimes;
       cs.remindBefore = item.remindBefore || null;
       cs.repeat = item.repeat || 'none';
       cs.repeatDays = [...(item.repeatDays || [])];
@@ -178,7 +180,6 @@
       cs.repeatSet = !!(item.repeat && item.repeat !== 'none');
       cs.durationMinutes = item.durationMinutes || null;
       cs.photo = item.photo || null;
-      cs.dismissedParse = [...(item.dismissedParse || [])];
       state.composers.rowedit = cs;
       state.editingEntryId = id;
       state.editingPane = rowEditPaneFor(state.appTab);

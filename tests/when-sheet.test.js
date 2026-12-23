@@ -117,3 +117,77 @@ test('Back closes the sheet before leaving the composer', () => {
   run("document.getElementById('photo-lightbox').classList.add('hidden'); openWhenSheet('inline'); handleNativeAppBack()");
   assert.strictEqual(run('isWhenSheetOpen()'), false);
 });
+
+const parsedNow = (scope = 'inline') => json(run(`parseEntry(document.getElementById('${scope}-input').value, state.composers.${scope})`));
+
+test('Date only removes a time written in the text, also after another pick; one typed later counts', () => {
+  fresh('dentist tomorrow 3pm');
+  run("openWhenSheet('inline'); whenPickTime(null)");
+  let r = parsedNow();
+  assert.deepStrictEqual([r.hasTime, r.reminderTimes, r.dateDetected], [false, [], true]);
+  const t = new Date(); t.setDate(t.getDate() + 1);
+  assert.strictEqual(new Date(r.timestamp).toDateString(), t.toDateString());
+  run("whenPickTime(1080); whenPickTime(null)");
+  assert.strictEqual(parsedNow().hasTime, false, 'after a hand-picked time');
+  getEl('inline-input').value = 'dentist tomorrow 5pm';
+  assert.deepStrictEqual(parsedNow().reminderTimes, ['17:00']);
+  getEl('inline-input').value = 'dentist tomorrow 3pm';
+  run('whenClear()');
+  assert.deepStrictEqual(parsedNow().reminderTimes, ['15:00'], 'Clear: what the text says');
+});
+
+function edit(text, more = {}) {
+  run(`db = defaultData(); db.settings.stripTitle = false; db.entries = [Object.assign({ id: 'e1', type: 'todo', text: ${JSON.stringify(text)}, timestamp: new Date(2027, 0, 15, 9).toISOString(), hasTime: false, isDated: true, repeat: 'none', reminderTimes: [] }, ${JSON.stringify(more)})]; startInlineEdit('e1');`);
+  getEl('rowedit-input').value = text;
+}
+const off = (w, scope = 'rowedit') => run(`setParsedWord('${scope}', ${JSON.stringify(w)}, false)`);
+
+test('turning off the date word of a saved entry goes back to Now', () => {
+  edit('call bank today');
+  off('today');
+  assert.strictEqual(parsedNow('rowedit').dateDetected, false);
+  assert.strictEqual(getEl('rowedit-date-text').textContent, 'Now');
+  run("saveInlineEdit('e1')");
+  assert.strictEqual(run('db.entries[0].isDated'), false);
+});
+
+test('turning off "today" after Date only goes back to Now', () => {
+  fresh('call bank today');
+  run("openWhenSheet('inline'); whenPickTime(null)");
+  off('today', 'inline');
+  assert.strictEqual(parsedNow().dateDetected, false);
+  fresh('call bank tomorrow 3pm');
+  run("openWhenSheet('inline'); whenPickTime(null)");
+  off('tomorrow', 'inline');
+  assert.strictEqual(parsedNow().dateDetected, false, 'the dropped time does not come back');
+});
+
+test('turning off only the time keeps the saved day; the repeat goes with its words', () => {
+  edit('call bank tomorrow 3pm', { hasTime: true, reminderTimes: ['15:00'], timestamp: new Date(2027, 0, 15, 15).toISOString() });
+  off('3pm');
+  let r = parsedNow('rowedit');
+  assert.deepStrictEqual([local(r.timestamp).slice(0, 3), r.hasTime], [[2027, 0, 15], false]);
+  edit('call bank every friday', { repeat: 'weekly', repeatDays: [5] });
+  off('every friday');
+  r = parsedNow('rowedit');
+  assert.deepStrictEqual([r.repeat, r.dateDetected], ['none', false]);
+});
+
+test('a day picked by hand survives turning a word off', () => {
+  fresh('buy friday magazine tomorrow');
+  run("openWhenSheet('inline'); whenPickDay(2027, 0, 15)");
+  off('tomorrow', 'inline');
+  assert.deepStrictEqual(local(parsedNow().timestamp).slice(0, 3), [2027, 0, 15]);
+});
+
+test('a saved date-only entry with a time in its text stays date only', () => {
+  edit('call bank 3pm');
+  assert.strictEqual(parsedNow('rowedit').hasTime, false);
+});
+
+test('date words stay underlined when the entry holds its date, without leaving the title', () => {
+  edit('call bank today');
+  run("updateComposerLive('rowedit')");
+  assert.match(getEl('rowedit-hl-backdrop').innerHTML, /<mark class="ql-parsed-tok">today<\/mark>/);
+  assert.strictEqual(parsedNow('rowedit').cleanText, 'Call bank today');
+});

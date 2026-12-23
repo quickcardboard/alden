@@ -485,6 +485,7 @@
       const [y, m, d] = dateKey.split('-').map(Number);
       state.composers.inline.manualDateISO = new Date(y, m - 1, d, 9, 0, 0, 0).toISOString();
       state.composers.inline.manualHasTime = false;
+      state.composers.inline.picked.day = true;
       document.getElementById('inline-input').value = '';
       document.getElementById('inline-photo-preview').classList.add('hidden');
       box.classList.add('is-open');

@@ -22,6 +22,7 @@
         c.repeatMonthDays = c.repeatMonthDays || [];
         c.repeatExcludeDays = c.repeatExcludeDays || [];
         c.repeatSet = true;
+        c.picked.repeat = true;
       }
       return c;
     }
