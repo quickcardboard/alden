@@ -102,6 +102,11 @@ public class DictationActivity extends Activity implements RecognitionListener {
         super.onCreate(saved);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setContentView(R.layout.dictation);
+        // From Android 16, Back no longer reaches onBackPressed.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::finishListening);
+        }
         textView = findViewById(R.id.dictation_text);
         scroll = findViewById(R.id.dictation_scroll);
         hint = findViewById(R.id.dictation_hint);

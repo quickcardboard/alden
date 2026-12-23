@@ -4,6 +4,12 @@ apply plugin: 'com.android.application'
 def aldenVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def v = aldenVersion.tokenize('.')*.toInteger()
 
+// The Play Store key: android/keystore.properties and the .jks it names, neither
+// ever committed. Without them only debug builds can be made (DEVELOPMENT.md, "Release").
+def releaseKeyFile = rootProject.file('keystore.properties')
+def releaseKey = new Properties()
+if (releaseKeyFile.exists()) releaseKeyFile.withInputStream { releaseKey.load(it) }
+
 android {
     namespace "com.alden.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -20,8 +26,19 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    if (releaseKeyFile.exists()) {
+        signingConfigs {
+            release {
+                storeFile rootProject.file(releaseKey['storeFile'])
+                storePassword releaseKey['storePassword']
+                keyAlias releaseKey['keyAlias']
+                keyPassword releaseKey['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseKeyFile.exists()) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
