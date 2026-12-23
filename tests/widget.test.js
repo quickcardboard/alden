@@ -68,3 +68,11 @@ test('the add-widget screen shows the widget itself, not just the app icon', () 
   const tags = new Set([...preview.matchAll(/<([A-Z]\w+)/g)].map(m => m[1]));
   for (const t of tags) assert.ok(['LinearLayout', 'FrameLayout', 'TextView', 'ImageView', 'ImageButton'].includes(t), t);
 });
+
+test('a "Completed" row the widget made opens the log the app wrote for it', async () => {
+  const app = appWithQueue([{ id: 't', type: 'todo', text: 'x', timestamp: soon }]);
+  app.run('db.settings.autoLogTodo = true; saveDB();');
+  app.setQueue([{ id: 't', done: true, ts: soon }]); await app.run('consumeNativeWidgetToggles()');
+  app.run("globalThis.__opened = null; openOverlayForEdit = id => { __opened = id; }; handleWidgetLaunchAction({ action: 'edit', entryId: 'completed:t', overlayOnly: true });");
+  assert.strictEqual(app.run('__opened'), app.run("db.entries.find(e => e.id === 't').completedLogId"));
+});

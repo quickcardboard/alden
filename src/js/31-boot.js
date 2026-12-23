@@ -27,9 +27,8 @@
         if (isNativeApp() && !state.isOverlayOnly) {
           db = loadDB();
           idbHydratePhotos();
-          consumeNativeWidgetToggles();
+          Promise.resolve(consumeNativeWidgetToggles()).then(() => refreshCalendar());
           syncNativeNotifications(); // also notices notifications turned on or off meanwhile
-          pullNativeCalendarEvents();
           renderAll();
           refreshStory();
           if (autoBackupPending()) scheduleAutoBackup();
@@ -57,7 +56,7 @@
         syncNativeWidget();
         syncNativeNotifications();
         loadDeviceCalendars();
-        pullNativeCalendarEvents();
+        refreshCalendar();
         if (autoBackupPending()) scheduleAutoBackup(5000);
         showHoldToSpeakTip();
       }
@@ -70,6 +69,7 @@
       window.addEventListener('alden-widget-launch', e => handleWidgetLaunchAction(e.detail));
       window.addEventListener('alden-overlay-back', handleNativeOverlayBack);
       window.addEventListener('alden-app-back', handleNativeAppBack);
+      window.addEventListener('alden-calendar-changed', () => { if (!document.hidden) refreshCalendar(false); });
       // Done was pressed on a reminder while the app was open.
       window.addEventListener('alden-reminder-done', () => { if (!state.isOverlayOnly) consumeNativeWidgetToggles(); });
       // Show the page only once we know whether this is the app or the widget

@@ -430,9 +430,10 @@
                       <span class="text-[11px] font-medium text-[var(--muted-foreground)]">Calendars to sync</span>
                       <button type="button" id="gcal-sync-now-btn" onclick="syncNowGoogleCalendar()" class="ql-btn ql-btn-soft ql-btn-sm">Sync now</button>
                     </div>
+                    <p id="gcal-status-line" class="text-[11px] text-[var(--muted-foreground)]"></p>
                     <div id="gcal-calendar-list" class="space-y-1 text-xs"></div>
                   </div>
-                  <p class="text-[11px] text-[var(--muted-foreground)]">Archived to-dos are kept on Google Calendar (never deleted). Archiving a future to-do today moves its date to today.</p>
+                  <p class="text-[11px] text-[var(--muted-foreground)]">Archived to-dos are kept on Google Calendar (never deleted). Archiving a future to-do today moves its date to today. Events that came from your calendar are not changed or deleted there when you complete or remove them here.</p>
                   <div class="space-y-1">
                     <div class="flex flex-wrap items-center justify-between gap-1.5">
                       <label for="setting-gcal-hashtags" class="text-[var(--muted-foreground)]">Only sync entries with these hashtags (optional)</label>

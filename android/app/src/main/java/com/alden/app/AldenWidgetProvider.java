@@ -26,6 +26,9 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_LOGO_BG = "widget_logo_bg";
     public static final String KEY_LOGO_GROUND = "widget_logo_ground";
     public static final String KEY_FONT_SCALE = "widget_font_scale";
+    public static final String KEY_AUTO_LOG = "auto_log";
+    public static final String KEY_LOG_COLOR = "log_color";
+    public static final String KEY_H24 = "h24";
     public static final String KEY_PENDING_TOGGLES = "pending_toggles";
     /** Comma-separated ids of rows shown in full (toggled by a tap on the row). */
     public static final String KEY_EXPANDED = "expanded_ids";
@@ -91,8 +94,8 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     private static final android.os.Handler PURGE_HANDLER = new android.os.Handler(android.os.Looper.getMainLooper());
     private static Runnable pendingPurge;
 
-    /** Drops widget rows ticked off more than DONE_LINGER_MS ago. If the process
-     *  dies first, AldenWidgetService hides them on its next load anyway. */
+    /** Runs finishDone once DONE_LINGER_MS has passed. If the process dies first,
+     *  AldenWidgetService does it on its next load anyway. */
     public static void scheduleDonePurge(final Context appContext) {
         if (pendingPurge != null) PURGE_HANDLER.removeCallbacks(pendingPurge);
         pendingPurge = () -> {
@@ -132,27 +135,59 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /**
+     * Rows ticked off more than DONE_LINGER_MS ago become a "Completed" log at the
+     * top of Today, as the app will write it when it next opens (or just go, when
+     * that is switched off). Returns null when there is nothing to do.
+     */
+    static org.json.JSONArray finishDone(org.json.JSONArray arr, android.content.SharedPreferences prefs, long now) throws org.json.JSONException {
+        java.util.ArrayList<org.json.JSONObject> rows = new java.util.ArrayList<>();
+        java.util.ArrayList<org.json.JSONObject> done = new java.util.ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            if (o != null) (isDoneExpired(o, now) ? done : rows).add(o);
+        }
+        if (done.isEmpty()) return null;
+        if (prefs.getBoolean(KEY_AUTO_LOG, true)) {
+            int at = -1, afterUpcoming = 0;
+            for (int i = 0; i < rows.size(); i++) {
+                if (rows.get(i).optBoolean("isToday")) at = i + 1;
+                if (rows.get(i).optBoolean("isFuture")) afterUpcoming = i + 1;
+            }
+            if (at < 0) { // it went with its last row
+                rows.add(afterUpcoming, new org.json.JSONObject().put("isDivider", true).put("type", "divider").put("label", "Today").put("isToday", true));
+                at = afterUpcoming + 1;
+            }
+            // Below the open to-dos, which come first.
+            while (at < rows.size() && !isDivider(rows.get(at))
+                    && (rows.get(at).optBoolean("isOverdue") || "undated".equals(rows.get(at).optString("dayKey")))) at++;
+            for (org.json.JSONObject o : done) {
+                java.util.Date when = new java.util.Date(o.optLong("doneAt", now));
+                java.util.Locale us = java.util.Locale.US;
+                String time = prefs.getBoolean(KEY_H24, false) ? new java.text.SimpleDateFormat("HH:mm", us).format(when)
+                        : new java.text.SimpleDateFormat("h:mm", us).format(when) + (when.getHours() < 12 ? "a" : "p");
+                rows.add(at, new org.json.JSONObject()
+                        .put("id", "completed:" + o.optString("id")).put("type", "log")
+                        .put("text", "Completed: " + o.optString("text")).put("full", "Completed: " + o.optString("full", o.optString("text")))
+                        .put("time", time).put("dayKey", new java.text.SimpleDateFormat("yyyy-MM-dd", us).format(when))
+                        .put("color", prefs.getString(KEY_LOG_COLOR, "#4D7C6F")));
+            }
+        }
+        return new org.json.JSONArray(rows);
+    }
+
     static boolean purgeDone(Context context) {
         try {
             android.content.SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
             org.json.JSONArray arr = new org.json.JSONArray(prefs.getString(KEY_ENTRIES, "[]"));
-            org.json.JSONArray kept = new org.json.JSONArray();
-            long now = System.currentTimeMillis();
-            boolean changed = false;
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject obj = arr.optJSONObject(i);
-                if (obj == null) continue;
-                if (isDoneExpired(obj, now)) { changed = true; continue; }
-                kept.put(obj);
-            }
-            if (changed) prefs.edit().putString(KEY_ENTRIES, kept.toString()).apply();
-            boolean more = false;
+            org.json.JSONArray next = finishDone(arr, prefs, System.currentTimeMillis());
+            if (next != null) prefs.edit().putString(KEY_ENTRIES, next.toString()).apply();
+            org.json.JSONArray kept = next != null ? next : arr;
             for (int i = 0; i < kept.length(); i++) {
                 org.json.JSONObject o = kept.optJSONObject(i);
-                if (o != null && o.optBoolean("archived", false) && o.has("doneAt")) more = true;
+                if (o != null && o.optBoolean("archived", false) && o.has("doneAt")) { scheduleDonePurge(context); break; }
             }
-            if (more) scheduleDonePurge(context);
-            return changed;
+            return next != null;
         } catch (Exception e) {
             return false;
         }

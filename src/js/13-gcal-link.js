@@ -20,44 +20,8 @@
         details: `Created in Alden (${MODE_LABELS[entry.type]})`
       });
 
-      if (entry.repeat && entry.repeat !== 'none') {
-        const parts = [];
-        const excl = new Set(entry.repeatExcludeDays || []);
-        const interval = entry.repeatInterval && entry.repeatInterval > 1 ? entry.repeatInterval : 1;
-        if (entry.repeat === 'daily') {
-          if (excl.size > 0 && excl.size < 7) {
-            const allowed = [0, 1, 2, 3, 4, 5, 6].filter(d => !excl.has(d)).map(i => DAY_RRULE[i]).join(',');
-            parts.push('FREQ=WEEKLY', `BYDAY=${allowed}`);
-          } else {
-            parts.push('FREQ=DAILY');
-          }
-        } else if (entry.repeat === 'weekdays') {
-          const allowed = [1, 2, 3, 4, 5].filter(d => !excl.has(d)).map(i => DAY_RRULE[i]).join(',');
-          parts.push('FREQ=WEEKLY', `BYDAY=${allowed || 'MO,TU,WE,TH,FR'}`);
-        } else if (entry.repeat === 'weekends') {
-          const allowed = [6, 0].filter(d => !excl.has(d)).map(i => DAY_RRULE[i]).join(',');
-          parts.push('FREQ=WEEKLY', `BYDAY=${allowed || 'SA,SU'}`);
-        } else if (entry.repeat === 'weekly') {
-          const rawDays = (entry.repeatDays && entry.repeatDays.length ? entry.repeatDays : [start.getDay()]);
-          const filtered = rawDays.filter(d => !excl.has(d));
-          const days = (filtered.length ? filtered : rawDays).map(i => DAY_RRULE[i]).join(',');
-          parts.push('FREQ=WEEKLY', `BYDAY=${days}`);
-        } else if (entry.repeat === 'monthly') {
-          parts.push('FREQ=MONTHLY');
-          if (entry.repeatByDay) parts.push(`BYDAY=${entry.repeatByDay}`);
-          else if (entry.repeatMonthDays && entry.repeatMonthDays.length) parts.push(`BYMONTHDAY=${entry.repeatMonthDays.join(',')}`);
-          else parts.push(`BYMONTHDAY=${start.getDate()}`);
-        } else if (entry.repeat === 'yearly') {
-          parts.push('FREQ=YEARLY');
-        }
-        if (interval > 1) parts.push(`INTERVAL=${interval}`);
-        if (entry.repeatCount) parts.push(`COUNT=${entry.repeatCount}`);
-        if (entry.repeatUntil) {
-          const u = new Date(entry.repeatUntil);
-          parts.push(`UNTIL=${u.getFullYear()}${pad(u.getMonth() + 1)}${pad(u.getDate())}T235959Z`);
-        }
-        if (parts.length) params.set('recur', `RRULE:${parts.join(';')}`);
-      }
+      const rule = buildEntryRRULE(entry);
+      if (rule) params.set('recur', `RRULE:${rule}`);
       return `https://calendar.google.com/calendar/render?${params.toString()}`;
     }
 

@@ -181,7 +181,7 @@
         const item = db.entries.find(e => e.id === id);
         if (!item) return;
         const undoSnap = JSON.parse(JSON.stringify(db.entries));
-        const undoFn = () => { db.entries = undoSnap; saveDB(); renderAll(); };
+        const undoFn = () => { db.entries = undoSnap; saveDB(); syncEntryToNativeCalendar(item); renderAll(); };
         triggerHaptic('medium');
 
         const nowStr = new Date().toISOString();
@@ -284,9 +284,18 @@
       const removed = db.entries.find(e => e.id === id);
       db.entries = db.entries.filter(e => e.id !== id);
       triggerHaptic('medium');
+      if (removed && removed.fromCalendar) hideCalendarEntry(removed);
       saveDB();
       if (removed) deleteEntryFromNativeCalendar(removed);
       renderAll();
-      showToast('Removed', () => { db.entries = snap; saveDB(); renderAll(); });
+      showToast(removed && removed.fromCalendar ? 'Removed here · still in your calendar' : 'Removed', () => {
+        db.entries = snap;
+        const back = db.entries.find(e => e.id === id);
+        if (back && back.fromCalendar) hideCalendarEntry(back, false);
+        else if (back && back.gcalEventId) { delete back.gcalEventId; delete back.gcalSent; } // its event was deleted: make a new one
+        saveDB();
+        syncEntryToNativeCalendar(back);
+        renderAll();
+      });
     }
 

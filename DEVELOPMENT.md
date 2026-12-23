@@ -283,7 +283,26 @@ is idempotent: `done` is the target state, and `ts` pins which occurrence of a
 repeating to-do was tapped, so a replayed tap can't complete it twice.
 A row ticked off in the widget stays for `DONE_LINGER_MS`, ticked and struck
 through (`doneAt`), then `scheduleDonePurge` drops it; a second tap on the
-circle in that time takes the check-off out of the queue.
+circle in that time takes the check-off out of the queue. The row then becomes a
+"Completed" log (`finishDone`, id `completed:<todo id>`), as the app will write it.
+
+### Calendar
+
+Alden reads and writes the phone's copy of the calendar; Google syncs that copy
+with its servers in its own time. `AldenCalendarPlugin` asks it to sync now
+(`syncAccounts`) and tells the page when the copy changes
+(`alden-calendar-changed`). All calendar work goes through `calendarTurn`, one
+at a time.
+
+- `refreshCalendar` (open, resume, change) sends what is unsent (`sendUnsent`,
+  compares with `gcalSent`), then pulls.
+- **Alden's own events**: moved or renamed in the calendar, the to-do follows;
+  deleted there, the to-do stays and is not sent again (`gcalOff`).
+- **Events that came from the calendar** (`fromCalendar`): completing or removing
+  them never touches the calendar. A changed time or title is sent only for a
+  single event of the person's own; for a series or an invitation it is kept in
+  Alden (`keptLocal`), because writing it would change it for every day or guest.
+- The last check, or why it failed, is shown in Settings (`noteCalendarStatus`).
 
 `QuickCaptureActivity.onCreate` takes the launch extras before
 `super.onCreate`, and Capacitor's `BridgeActivity` then calls
@@ -492,6 +511,9 @@ These exist because past changes repeatedly fixed one thing and broke another.
   (`startDrumHold`, `slideDrum`), in the When sheet and in Settings.
 * "Date only" sets `composer.noTime` to the times the text has, so the parser
   drops them but still accepts one typed later.
+* **Clear** in a log goes to Now, turning off any date words. In a to-do it first
+  drops what was picked by hand, then (tapped again) the date words.
+* "today" in a log without a time is not read as a date: it would only drop the time.
 * Turning a parsed word off also drops the date, time or repeat it had set
   (`dropWhatWordSet`), except what was picked by hand (`composer.picked`).
 * Buttons in the When sheet act on finger-up, and the browser's own click

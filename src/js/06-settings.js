@@ -103,6 +103,7 @@
       badge.textContent = g.connected ? 'Connected' : 'Off';
       badge.style.background = g.connected ? 'var(--ql-accent-soft)' : 'var(--secondary)';
       badge.style.color = g.connected ? 'var(--ql-accent)' : 'var(--muted-foreground)';
+      renderCalendarStatus();
       if (g.connected && typeof renderCalendarPickerList === 'function') {
         renderCalendarPickerList();
       }

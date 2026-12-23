@@ -63,6 +63,8 @@ public class AldenWidgetService extends RemoteViewsService {
             long now = System.currentTimeMillis();
             try {
                 JSONArray arr = new JSONArray(raw);
+                JSONArray finished = AldenWidgetProvider.finishDone(arr, prefs, now);
+                if (finished != null) arr = finished;
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject obj = arr.optJSONObject(i);
                     if (obj == null) continue;
@@ -78,7 +80,6 @@ public class AldenWidgetService extends RemoteViewsService {
                     }
                     String type = obj.optString("type", "log");
                     if (!"auto".equals(mode) && !mode.equals(type)) continue;
-                    if (AldenWidgetProvider.isDoneExpired(obj, now)) continue;
                     items.add(obj);
                 }
                 while (!items.isEmpty()) {

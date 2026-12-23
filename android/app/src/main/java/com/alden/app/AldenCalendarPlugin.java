@@ -6,6 +6,11 @@ import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.accounts.Account;
+import android.database.ContentObserver;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.CalendarContract;
@@ -40,6 +45,69 @@ import java.util.TimeZone;
 )
 public class AldenCalendarPlugin extends Plugin {
 
+    // The phone's calendar changed (Google synced, or another app wrote to it):
+    // tell the page, once things settle.
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable announce = () -> {
+        if (getBridge() != null) getBridge().triggerWindowJSEvent("alden-calendar-changed");
+    };
+    private final ContentObserver observer = new ContentObserver(handler) {
+        @Override
+        public void onChange(boolean selfChange) {
+            handler.removeCallbacks(announce);
+            handler.postDelayed(announce, 1000);
+        }
+    };
+    private boolean observing = false;
+
+    @Override
+    public void load() {
+        observe();
+    }
+
+    private void observe() {
+        if (observing || !hasCalendarPermission()) return;
+        try {
+            getContext().getContentResolver().registerContentObserver(CalendarContract.Events.CONTENT_URI, true, observer);
+            observing = true;
+        } catch (Exception ignored) {
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        handler.removeCallbacks(announce);
+        if (observing) getContext().getContentResolver().unregisterContentObserver(observer);
+        observing = false;
+    }
+
+    /** Asks Google (or whoever owns the calendars) to sync now, both ways. */
+    @PluginMethod
+    public void requestSync(PluginCall call) {
+        if (hasCalendarPermission()) syncAccounts(getContext());
+        call.resolve();
+    }
+
+    static void syncAccounts(Context ctx) {
+        Set<Account> accounts = new HashSet<>();
+        try (Cursor c = ctx.getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
+                new String[] { CalendarContract.Calendars.ACCOUNT_NAME, CalendarContract.Calendars.ACCOUNT_TYPE },
+                CalendarContract.Calendars.VISIBLE + " = 1", null, null)) {
+            while (c != null && c.moveToNext()) {
+                String name = c.getString(0), type = c.getString(1);
+                if (name == null || name.isEmpty() || type == null || type.isEmpty()
+                        || CalendarContract.ACCOUNT_TYPE_LOCAL.equals(type)) continue;
+                accounts.add(new Account(name, type));
+            }
+            Bundle now = new Bundle();
+            now.putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true);
+            now.putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true);
+            for (Account a : accounts) ContentResolver.requestSync(a, CalendarContract.AUTHORITY, now);
+        } catch (Exception ignored) {
+            // it still syncs, when the phone gets to it
+        }
+    }
+
     private boolean hasCalendarPermission() {
         return getPermissionState("calendar") == PermissionState.GRANTED;
     }
@@ -64,6 +132,7 @@ public class AldenCalendarPlugin extends Plugin {
 
     @PermissionCallback
     private void calendarPermissionCallback(PluginCall call) {
+        observe();
         JSObject ret = new JSObject();
         ret.put("granted", hasCalendarPermission());
         call.resolve(ret);
@@ -213,13 +282,18 @@ public class AldenCalendarPlugin extends Plugin {
             CalendarContract.Instances.END,
             CalendarContract.Instances.ALL_DAY,
             CalendarContract.Instances.HAS_ALARM,
-            CalendarContract.Instances.SELF_ATTENDEE_STATUS
+            CalendarContract.Instances.SELF_ATTENDEE_STATUS,
+            CalendarContract.Instances.RRULE,
+            CalendarContract.Instances.ORIGINAL_ID
         };
         JSArray events = new JSArray();
+        boolean complete = true;
         try (Cursor c = CalendarContract.Instances.query(
                 getContext().getContentResolver(), projection, nowMs, endWindowMs)) {
-            if (c != null) {
-                while (c.moveToNext() && events.length() < 150) {
+            if (c == null) complete = false;
+            else {
+                while (c.moveToNext()) {
+                    if (events.length() >= 300) { complete = false; break; }
                     String calId = String.valueOf(c.getLong(1));
                     if (!allowedIds.isEmpty() && !allowedIds.contains(calId)) continue;
                     int selfStatus = c.getInt(8);
@@ -235,6 +309,7 @@ public class AldenCalendarPlugin extends Plugin {
                     ev.put("endMs", c.getLong(5));
                     ev.put("allDay", c.getInt(6) == 1);
                     ev.put("hasAlarm", c.getInt(7) == 1);
+                    ev.put("repeats", c.getString(9) != null || c.getString(10) != null);
                     events.put(ev);
                 }
             }
@@ -244,7 +319,64 @@ public class AldenCalendarPlugin extends Plugin {
         }
         JSObject ret = new JSObject();
         ret.put("events", events);
+        ret.put("complete", complete); // false: what is missing may still exist
+        JSArray calendars = new JSArray();
+        try (Cursor c = getContext().getContentResolver().query(CalendarContract.Calendars.CONTENT_URI,
+                new String[] { CalendarContract.Calendars._ID }, null, null, null)) {
+            while (c != null && c.moveToNext()) calendars.put(String.valueOf(c.getLong(0)));
+        } catch (Exception ignored) {
+        }
+        ret.put("calendars", calendars);
+        // Alden's own events, wherever they are now. With no calendars at all
+        // (account being set up again) nothing counts as deleted.
+        JSArray own = new JSArray();
+        try {
+            JSONArray check = new JSONArray(call.getString("check", "[]"));
+            for (int i = 0; calendars.length() > 0 && i < check.length(); i++) own.put(eventState(check.optString(i)));
+        } catch (Exception ignored) {
+        }
+        ret.put("own", own);
         call.resolve(ret);
+    }
+
+    private static final String[] STATE = {
+        CalendarContract.Events.TITLE, CalendarContract.Events.DTSTART, CalendarContract.Events.DTEND,
+        CalendarContract.Events.ALL_DAY, CalendarContract.Events.DELETED, CalendarContract.Events.STATUS,
+        CalendarContract.Events.RRULE, CalendarContract.Events.ORIGINAL_ID, CalendarContract.Events.HAS_ATTENDEE_DATA,
+        CalendarContract.Events.ORGANIZER, CalendarContract.Events.OWNER_ACCOUNT, CalendarContract.Events.DESCRIPTION
+    };
+
+    /** Where an event is now, or {gone: true}. */
+    private JSObject eventState(String id) {
+        JSObject ev = new JSObject();
+        ev.put("eventId", id);
+        try (Cursor c = getContext().getContentResolver().query(
+                ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, Long.parseLong(id)), STATE, null, null, null)) {
+            if (c == null) return ev;
+            boolean gone = !c.moveToFirst() || c.getInt(4) == 1
+                    || (!c.isNull(5) && c.getInt(5) == CalendarContract.Events.STATUS_CANCELED);
+            ev.put("gone", gone);
+            if (gone) return ev;
+            ev.put("title", c.getString(0) != null ? c.getString(0) : "");
+            ev.put("description", c.getString(11) != null ? c.getString(11) : "");
+            ev.put("startMs", c.getLong(1));
+            ev.put("endMs", c.getLong(2));
+            ev.put("allDay", c.getInt(3) == 1);
+            ev.put("repeats", c.getString(6) != null || c.getString(7) != null);
+            String organizer = c.getString(9), owner = c.getString(10);
+            ev.put("invited", organizer != null && owner != null && !organizer.equalsIgnoreCase(owner));
+        }
+        return ev;
+    }
+
+    /** The same event already there: its link was lost, so use it instead of adding a second. */
+    private long findSame(ContentResolver cr, long calendarId, String title, long startMs) {
+        try (Cursor c = cr.query(CalendarContract.Events.CONTENT_URI, new String[] { CalendarContract.Events._ID },
+                CalendarContract.Events.CALENDAR_ID + " = ? AND " + CalendarContract.Events.TITLE + " = ? AND "
+                        + CalendarContract.Events.DTSTART + " = ? AND " + CalendarContract.Events.DELETED + " = 0",
+                new String[] { String.valueOf(calendarId), title, String.valueOf(startMs) }, null)) {
+            return c != null && c.moveToFirst() ? c.getLong(0) : -1L;
+        }
     }
 
     @PluginMethod
@@ -296,18 +428,46 @@ public class AldenCalendarPlugin extends Plugin {
 
         ContentResolver cr = ctx.getContentResolver();
         long eventId = -1L;
+        boolean fromCalendar = call.getBoolean("fromCalendar", false);
+        if (fromCalendar) { // not Alden's event: only its title and time may change
+            values.remove(CalendarContract.Events.DESCRIPTION);
+            values.remove(CalendarContract.Events.RRULE);
+            values.remove(CalendarContract.Events.DURATION);
+        }
 
         try {
             if (existingEventId != null && !existingEventId.isEmpty()) {
                 try {
                     long parsedId = Long.parseLong(existingEventId);
+                    JSObject at = eventState(existingEventId);
+                    // Changing one day of a series, or someone else's meeting, would change it for all.
+                    if (fromCalendar && (at.optBoolean("repeats") || at.optBoolean("invited"))) {
+                        call.resolve(new JSObject().put("refused", true));
+                        return;
+                    }
+                    String sentTitle = call.getString("sentTitle", "");
+                    boolean another = !sentTitle.isEmpty() && !at.optBoolean("gone")
+                            && !sentTitle.equals(at.optString("title").trim()) && call.getLong("sentStartMs", 0L) != at.optLong("startMs")
+                            && !call.getString("sentDescription", "").equals(at.optString("description"));
+                    if (at.optBoolean("gone") || another) { // deleted there, or the link is from another phone
+                        call.resolve(new JSObject().put("gone", true));
+                        return;
+                    }
+                    values.remove(CalendarContract.Events.CALENDAR_ID); // it stays where it is
                     Uri updateUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, parsedId);
                     int rows = cr.update(updateUri, values, null, null);
                     if (rows > 0) eventId = parsedId;
-                } catch (Exception ignored) {
+                } catch (NumberFormatException ignored) {
+                }
+                if (eventId <= 0L) {
+                    call.reject("Could not update the calendar event");
+                    return;
                 }
             }
 
+            if (eventId <= 0L) {
+                eventId = findSame(cr, cal.id, title, startMs);
+            }
             if (eventId <= 0L) {
                 Uri inserted = cr.insert(CalendarContract.Events.CONTENT_URI, values);
                 if (inserted != null && inserted.getLastPathSegment() != null) {
@@ -321,11 +481,11 @@ public class AldenCalendarPlugin extends Plugin {
             }
 
             // Sync reminder (10 min before when notify is true)
-            cr.delete(
+            if (!fromCalendar) cr.delete(
                     CalendarContract.Reminders.CONTENT_URI,
                     CalendarContract.Reminders.EVENT_ID + " = ?",
                     new String[] { String.valueOf(eventId) });
-            if (notify) {
+            if (notify && !fromCalendar) {
                 ContentValues rem = new ContentValues();
                 rem.put(CalendarContract.Reminders.EVENT_ID, eventId);
                 rem.put(CalendarContract.Reminders.MINUTES, 10);
@@ -336,6 +496,7 @@ public class AldenCalendarPlugin extends Plugin {
             JSObject ret = new JSObject();
             ret.put("eventId", String.valueOf(eventId));
             ret.put("calendarName", cal.name);
+            syncAccounts(ctx);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Calendar sync failed: " + e.getMessage());
@@ -359,6 +520,7 @@ public class AldenCalendarPlugin extends Plugin {
             getContext().getContentResolver().delete(deleteUri, null, null);
             JSObject ret = new JSObject();
             ret.put("deleted", true);
+            syncAccounts(getContext());
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("Failed to delete event: " + e.getMessage());

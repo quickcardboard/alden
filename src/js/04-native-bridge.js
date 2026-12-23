@@ -152,6 +152,9 @@
           entries: JSON.stringify(merged.slice(0, 48)),
           futureCount: futureTodos.length,
           accent: String(accentHex),
+          autoLog: !!db.settings.autoLogTodo, // these three: a "Completed" row made by the widget itself
+          logColor: pal.log || accentHex,
+          h24: is24Hour(),
           ...aldenLogoData(accentHex),
           colorMode: ['light', 'dark'].includes(db.settings.colorMode) ? db.settings.colorMode : 'system',
           fontScale: String((db.settings && db.settings.fontScale) || 'md')
@@ -164,7 +167,9 @@
       try {
         const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
         if (plugin && typeof plugin.finishOverlay === 'function') {
-          plugin.finishOverlay();
+          // Closing ends this page: let a calendar write finish first.
+          if (calendarBusy) Promise.race([calendarQueue, new Promise(r => setTimeout(r, 1500))]).then(() => plugin.finishOverlay());
+          else plugin.finishOverlay();
         }
       } catch (e) {}
     }
@@ -256,10 +261,16 @@
       state._lastLaunchSig = sig;
       state._lastLaunchAt = nowMs;
       const action = detail.action;
+      // A "Completed" row the widget made itself (AldenWidgetProvider.finishDone).
+      const madeByWidget = /^completed:(.+)$/.exec(detail.entryId || '');
       if (isNativeApp()) {
         db = loadDB();
         applyPhotoCache();
         idbHydratePhotos();
+      }
+      if (madeByWidget) {
+        const todo = db.entries.find(e => e.id === madeByWidget[1]);
+        detail = { ...detail, entryId: (todo && todo.completedLogId) || madeByWidget[1] };
       }
       if (detail.overlayOnly) {
         state.isOverlayOnly = true;

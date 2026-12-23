@@ -1,88 +1,190 @@
+    // The repeat as calendars write it (RFC 5545), for the device calendar and the link.
     function buildEntryRRULE(entry) {
       if (!entry || !entry.repeat || entry.repeat === 'none') return '';
-      const iv = Math.max(1, parseInt(entry.repeatInterval || 1, 10) || 1);
+      const start = new Date(entry.timestamp);
+      const pad = n => String(n).padStart(2, '0');
       const parts = [];
-      if (entry.repeat === 'daily') parts.push('FREQ=DAILY');
-      else if (entry.repeat === 'weekly') {
-        parts.push('FREQ=WEEKLY');
-        if (Array.isArray(entry.repeatDays) && entry.repeatDays.length) {
-          const map = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-          const days = entry.repeatDays.map(d => map[d]).filter(Boolean);
-          if (days.length) parts.push('BYDAY=' + days.join(','));
+      const excl = new Set(entry.repeatExcludeDays || []);
+      const interval = entry.repeatInterval && entry.repeatInterval > 1 ? entry.repeatInterval : 1;
+      if (entry.repeat === 'daily') {
+        if (excl.size > 0 && excl.size < 7) {
+          const allowed = [0, 1, 2, 3, 4, 5, 6].filter(d => !excl.has(d)).map(i => DAY_RRULE[i]).join(',');
+          parts.push('FREQ=WEEKLY', `BYDAY=${allowed}`);
+        } else {
+          parts.push('FREQ=DAILY');
         }
+      } else if (entry.repeat === 'weekdays') {
+        const allowed = [1, 2, 3, 4, 5].filter(d => !excl.has(d)).map(i => DAY_RRULE[i]).join(',');
+        parts.push('FREQ=WEEKLY', `BYDAY=${allowed || 'MO,TU,WE,TH,FR'}`);
+      } else if (entry.repeat === 'weekends') {
+        const allowed = [6, 0].filter(d => !excl.has(d)).map(i => DAY_RRULE[i]).join(',');
+        parts.push('FREQ=WEEKLY', `BYDAY=${allowed || 'SA,SU'}`);
+      } else if (entry.repeat === 'weekly') {
+        const rawDays = (entry.repeatDays && entry.repeatDays.length ? entry.repeatDays : [start.getDay()]);
+        const filtered = rawDays.filter(d => !excl.has(d));
+        const days = (filtered.length ? filtered : rawDays).map(i => DAY_RRULE[i]).join(',');
+        parts.push('FREQ=WEEKLY', `BYDAY=${days}`);
       } else if (entry.repeat === 'monthly') {
         parts.push('FREQ=MONTHLY');
-        if (Array.isArray(entry.repeatMonthDays) && entry.repeatMonthDays.length) {
-          parts.push('BYMONTHDAY=' + entry.repeatMonthDays.join(','));
-        }
+        if (entry.repeatByDay) parts.push(`BYDAY=${entry.repeatByDay}`);
+        else if (entry.repeatMonthDays && entry.repeatMonthDays.length) parts.push(`BYMONTHDAY=${entry.repeatMonthDays.join(',')}`);
+        else parts.push(`BYMONTHDAY=${start.getDate()}`);
       } else if (entry.repeat === 'yearly') {
         parts.push('FREQ=YEARLY');
-      } else {
-        return '';
       }
-      if (iv > 1) parts.push(`INTERVAL=${iv}`);
-      if (entry.repeatCount && entry.repeatCount > 0) parts.push(`COUNT=${entry.repeatCount}`);
+      if (interval > 1) parts.push(`INTERVAL=${interval}`);
+      if (entry.repeatCount) parts.push(`COUNT=${entry.repeatCount}`);
       else if (entry.repeatUntil) {
-        const d = new Date(entry.repeatUntil);
-        if (!isNaN(d)) {
-          const pad = n => String(n).padStart(2, '0');
-          parts.push(`UNTIL=${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T235959Z`);
-        }
+        const u = new Date(entry.repeatUntil);
+        parts.push(`UNTIL=${u.getFullYear()}${pad(u.getMonth() + 1)}${pad(u.getDate())}T235959Z`);
       }
       return parts.join(';');
     }
 
-    async function syncEntryToNativeCalendar(entry) {
-      try {
-        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
-        if (!plugin || typeof plugin.upsertEvent !== 'function' || !entry) return false;
-        if (!db.settings || !db.settings.gcal || !db.settings.gcal.connected) return false;
-        const canUpdateArchived = !!(entry.archived && entry.gcalEventId);
-        if (!canUpdateArchived && (!isGCalSynced(entry) || entry.archived)) {
-          return false;
-        }
-        const perm = await plugin.checkCalendarPermission();
-        if (!perm || !perm.granted) return false;
-
-        const d = new Date(entry.timestamp);
-        if (isNaN(d)) return false;
-        const allDay = entry.hasTime === false;
-        let startMs, endMs;
-        if (allDay) {
-          startMs = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0);
-          endMs = startMs + 86400000;
-        } else {
-          startMs = d.getTime();
-          const durMin = Math.max(15, parseInt(entry.durationMinutes || 30, 10) || 30);
-          endMs = startMs + durMin * 60000;
-        }
-        const res = await plugin.upsertEvent({
-          eventId: entry.gcalEventId || '',
-          calendarId: entry.gcalCalendarId || (db.settings.gcal && db.settings.gcal.writeCalendarId) || '',
-          title: (entry.text || 'Alden entry').split('\n')[0].slice(0, 160),
-          description: entry.text || '',
-          startMs,
-          endMs,
-          allDay,
-          notify: !!entry.notify,
-          rrule: buildEntryRRULE(entry)
-        });
-        if (res && res.eventId && res.eventId !== entry.gcalEventId) {
-          entry.gcalEventId = String(res.eventId);
-          saveDB();
-        }
-        return !!(res && res.eventId);
-      } catch (e) {
-        return false;
-      }
+    // --- TALKING TO THE PHONE'S CALENDAR ---
+    // Google Calendar keeps a copy of its events on the phone and syncs it when it
+    // likes. Alden reads and writes that copy, and asks Google to sync now.
+    // Alden owns the events it made; events that came from the calendar
+    // (entry.fromCalendar) are never moved or deleted by completing or removing
+    // them here. Fields: gcalEventId (link), gcalSent (what was last written, so an
+    // unsent change shows), gcalOff (deleted in the calendar: don't write again),
+    // gcalEdited (changed here, not sent yet), keptLocal (changed in Alden only: the calendar won't take or overwrite it).
+    let calendarQueue = Promise.resolve();
+    let calendarBusy = 0;
+    // One at a time: two writes of the same new entry would make two events.
+    function calendarTurn(fn) {
+      calendarBusy++;
+      const run = calendarQueue.then(fn).finally(() => { calendarBusy--; });
+      calendarQueue = run.catch(() => {});
+      return run;
     }
 
-    async function deleteEntryFromNativeCalendar(entry) {
-      try {
-        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
-        if (!plugin || typeof plugin.deleteEvent !== 'function' || !entry || !entry.gcalEventId) return;
+    function calendarPlugin() {
+      const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
+      return plugin && db.settings && db.settings.gcal && db.settings.gcal.connected ? plugin : null;
+    }
+
+    async function calendarAllowed(plugin) {
+      const perm = await plugin.checkCalendarPermission();
+      const ok = !!(perm && perm.granted);
+      if (!ok) noteCalendarStatus('Alden is not allowed to use your calendar. Tap Sync now.');
+      return ok;
+    }
+
+    // Shown in Settings, so a sync that fails doesn't fail in silence.
+    function noteCalendarStatus(error = '') {
+      state.calendarStatus = { error, at: error ? null : Date.now() };
+      renderCalendarStatus();
+    }
+    function renderCalendarStatus() {
+      const el = document.getElementById('gcal-status-line'), st = state.calendarStatus;
+      if (!el) return;
+      el.textContent = !st ? '' : st.error || `Last checked ${formatTime(new Date(st.at).toISOString())}`;
+      el.style.color = st && st.error ? 'var(--error)' : '';
+    }
+
+    const calendarTitle = entry => (entry.text || 'Alden entry').split('\n')[0].trim().slice(0, 160);
+
+    function calendarEventFor(entry) {
+      const d = new Date(entry.timestamp);
+      const allDay = entry.hasTime === false;
+      const startMs = allDay ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) : d.getTime();
+      const minutes = Math.max(15, parseInt(entry.durationMinutes || 30, 10) || 30);
+      return {
+        title: calendarTitle(entry), description: entry.text || '', startMs,
+        endMs: startMs + (allDay ? 86400000 : minutes * 60000),
+        allDay, notify: !!entry.notify, rrule: buildEntryRRULE(entry)
+      };
+    }
+    const unsentToCalendar = e => !!e.gcalSent && e.gcalSent !== JSON.stringify(calendarEventFor(e));
+
+    function syncEntryToNativeCalendar(entry) {
+      if (!entry || !calendarPlugin()) return Promise.resolve(false);
+      // Until it is sent, a pull already under way must not overwrite the change.
+      if (entry.fromCalendar && !entry.archived && !entry.keptLocal) { entry.gcalEdited = true; saveDB(); }
+      return calendarTurn(() => sendToCalendar(entry.id)).catch(() => false);
+    }
+
+    async function sendToCalendar(id) {
+      const find = () => db.entries.find(e => e.id === id); // db may be reloaded while waiting
+      const plugin = calendarPlugin();
+      let entry = find();
+      if (!plugin || !entry || isNaN(new Date(entry.timestamp)) || entry.gcalOff) return false;
+      if (entry.fromCalendar ? (entry.archived || entry.keptLocal || !entry.gcalEventId)
+        : entry.gcalEventId ? !db.settings.gcal.syncFutureTodos : (entry.archived || !isGCalSynced(entry))) return false;
+      if (!(await calendarAllowed(plugin))) return false;
+      if (!entry.fromCalendar && entry.gcalEventId && entry.isDated === false) { // no date any more
         await plugin.deleteEvent({ eventId: String(entry.gcalEventId) });
-      } catch (e) {}
+        entry = find();
+        if (entry) { delete entry.gcalEventId; delete entry.gcalSent; saveDB(); }
+        return true;
+      }
+      const event = calendarEventFor(entry);
+      let sent = {};
+      try { sent = JSON.parse(entry.gcalSent || '{}'); } catch (e) {}
+      let res;
+      try {
+        res = await plugin.upsertEvent({
+          ...event,
+          eventId: entry.gcalEventId || '',
+          calendarId: entry.gcalCalendarId || db.settings.gcal.writeCalendarId || '',
+          fromCalendar: !!entry.fromCalendar,
+          sentTitle: sent.title || '', sentStartMs: sent.startMs || 0, sentDescription: sent.description || ''
+        });
+      } catch (err) {
+        noteCalendarStatus(`Not sent to the calendar: ${(err && err.message) || err}`);
+        return false;
+      }
+      entry = find();
+      if (!entry || !res) return false;
+      delete entry.gcalEdited;
+      if (res.refused) entry.keptLocal = true;
+      else if (res.gone) entry.gcalOff = true;
+      else {
+        entry.gcalEventId = String(res.eventId);
+        entry.gcalSent = JSON.stringify(event);
+      }
+      saveDB();
+      return !!res.eventId;
+    }
+
+    function deleteEntryFromNativeCalendar(entry) {
+      const plugin = calendarPlugin();
+      if (!plugin || !entry || !entry.gcalEventId || entry.fromCalendar || entry.gcalOff) return Promise.resolve();
+      return calendarTurn(() => plugin.deleteEvent({ eventId: String(entry.gcalEventId) })).catch(() => {});
+    }
+
+    // Removing an event of the calendar's own only hides it in Alden.
+    function hideCalendarEntry(entry, hidden = true) {
+      const list = (db.settings.gcalHidden || []).filter(k => k !== entry.gcalInstanceKey);
+      if (hidden && entry.gcalInstanceKey) list.push(entry.gcalInstanceKey);
+      db.settings.gcalHidden = list.slice(-500);
+    }
+
+    // Everything that should be on the calendar and isn't yet: saved while the
+    // widget was closing, without permission, or in an older version.
+    async function sendUnsent() {
+      const ids = db.entries.filter(e => !e.archived && !e.gcalOff
+        && (e.fromCalendar ? e.gcalEdited : e.gcalEventId ? unsentToCalendar(e) : isGCalSynced(e))).map(e => e.id);
+      let n = 0;
+      for (const id of ids) if (await sendToCalendar(id)) n++;
+      return n;
+    }
+
+    // On opening, coming back, and when the phone's calendar changes.
+    let calendarNudgedAt = 0;
+    function refreshCalendar(nudge = true) {
+      if (!calendarPlugin() || state.isOverlayOnly) return Promise.resolve();
+      return calendarTurn(async () => {
+        const plugin = calendarPlugin();
+        if (!plugin || !(await calendarAllowed(plugin))) return;
+        await sendUnsent();
+        if (nudge && typeof plugin.requestSync === 'function' && Date.now() - calendarNudgedAt > 60000) {
+          calendarNudgedAt = Date.now();
+          await plugin.requestSync();
+        }
+        await pullCalendar();
+      }).catch(() => {});
     }
 
     const DEMO_CALENDARS = [
@@ -168,104 +270,165 @@
       renderCalendarPickerList();
     }
 
-    async function pullNativeCalendarEvents() {
-      try {
-        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
-        if (!plugin || typeof plugin.pullFutureEvents !== 'function') return 0;
-        const g = db.settings && db.settings.gcal;
-        if (!g || !g.connected || g.pullFutureEvents === false) return 0;
-        const perm = await plugin.checkCalendarPermission();
-        if (!perm || !perm.granted) return 0;
-        const selected = Array.isArray(g.selectedCalendarIds) ? g.selectedCalendarIds : [];
-        const res = await plugin.pullFutureEvents({
-          calendarIds: JSON.stringify(selected),
-          daysAhead: 60
-        });
-        const events = (res && Array.isArray(res.events)) ? res.events : [];
-        if (!events.length) return 0;
+    function pullNativeCalendarEvents() {
+      return calendarTurn(pullCalendar).catch(() => 0);
+    }
 
-        let changedCount = 0;
-        for (const ev of events) {
-          const startMs = Number(ev.startMs || 0);
-          if (!startMs) continue;
-          const evId = String(ev.eventId || '');
-          const instKey = `${evId}_${startMs}`;
-          const existing = db.entries.find(e =>
-            (e.gcalInstanceKey && e.gcalInstanceKey === instKey) ||
-            (evId && e.gcalEventId === evId && Math.abs(new Date(e.timestamp).getTime() - startMs) < 60000)
-          );
-          const iso = new Date(startMs).toISOString();
-          const durMin = ev.endMs && ev.endMs > startMs ? Math.max(15, Math.round((ev.endMs - startMs) / 60000)) : null;
-          const text = ev.title || 'Calendar event';
-          if (existing) {
-            if (existing.text !== text || existing.timestamp !== iso || existing.hasTime === !!ev.allDay) {
-              existing.text = text;
-              existing.timestamp = iso;
-              existing.hasTime = !ev.allDay;
-              existing.isFuture = startMs > Date.now();
-              existing.durationMinutes = durMin;
-              existing.gcalInstanceKey = instKey;
-              existing.gcalCalendarId = String(ev.calendarId || '');
-              changedCount++;
-            }
-          } else {
-            db.entries.unshift({
-              id: 'gcal_' + evId + '_' + startMs,
-              type: 'todo',
-              text,
-              timestamp: iso,
-              hasTime: !ev.allDay,
-              isDated: true,
-              isFuture: startMs > Date.now(),
-              notify: !!ev.hasAlarm || !!db.settings.defaultNotify,
-              repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
-              repeatCount: null, repeatUntil: null, repeatExcludeDays: [],
-              durationMinutes: durMin,
-              reminderTimes: [],
-              archived: false,
-              photo: null,
-              fromCalendar: true,
-              gcalEventId: evId,
-              gcalCalendarId: String(ev.calendarId || ''),
-              gcalInstanceKey: instKey
-            });
-            changedCount++;
-          }
-        }
-        if (changedCount > 0) {
-          saveDB();
-          renderAll();
-        }
-        return changedCount;
-      } catch (e) {
+    // An all-day event starts at midnight UTC, which is the day before in America.
+    function calendarStart(ev) {
+      const at = new Date(Number(ev.startMs));
+      return ev.allDay ? new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), 9) : at;
+    }
+
+    // Puts what the calendar says into an entry. Returns whether anything changed.
+    function takeFromCalendar(entry, ev) {
+      const start = calendarStart(ev), timed = !ev.allDay;
+      const iso = start.toISOString();
+      const minutes = timed && ev.endMs > ev.startMs ? Math.max(15, Math.round((ev.endMs - ev.startMs) / 60000)) : null;
+      const before = JSON.stringify([entry.text, entry.timestamp, entry.hasTime, entry.durationMinutes]);
+      const title = String(ev.title || '').trim();
+      if (title && title !== calendarTitle(entry)) entry.text = [title, ...String(entry.text || '').split('\n').slice(1)].join('\n');
+      if (minutes !== (timed ? entry.durationMinutes || 30 : null)) entry.durationMinutes = minutes;
+      const sameTime = timed ? entry.timestamp === iso : toLocalDateKey(entry.timestamp) === toLocalDateKey(start);
+      if (!sameTime || entry.hasTime !== timed) {
+        entry.timestamp = iso;
+        entry.hasTime = timed;
+        entry.isFuture = start.getTime() > Date.now();
+        if ((entry.reminderTimes || []).length) entry.reminderTimes = timed ? [minutesToHHMM(start.getHours() * 60 + start.getMinutes())] : [];
+      }
+      return before !== JSON.stringify([entry.text, entry.timestamp, entry.hasTime, entry.durationMinutes]);
+    }
+
+    async function pullCalendar() {
+      const plugin = calendarPlugin();
+      const g = db.settings.gcal;
+      if (!plugin || typeof plugin.pullFutureEvents !== 'function') return 0;
+      if (!(await calendarAllowed(plugin))) return 0;
+      const isOwn = e => !e.fromCalendar && !!e.gcalEventId && !e.gcalOff;
+      const DAYS = 60;
+      let res;
+      try {
+        res = await plugin.pullFutureEvents({
+          calendarIds: JSON.stringify(Array.isArray(g.selectedCalendarIds) ? g.selectedCalendarIds : []),
+          daysAhead: DAYS,
+          check: JSON.stringify(db.entries.filter(e => isOwn(e) && !e.archived).map(e => String(e.gcalEventId)))
+        });
+      } catch (err) {
+        noteCalendarStatus(`Could not read the calendar: ${(err && err.message) || err}`);
         return 0;
       }
+      // Nothing below waits: db can't be swapped halfway.
+      const editing = [state.editingEntryId, state.overlayEditId];
+      const now = Date.now();
+      let changed = 0;
+
+      // 1. Alden's own events: moved, renamed or deleted in the calendar.
+      const own = new Map(((res && res.own) || []).map(ev => [String(ev.eventId), ev]));
+      db.entries.forEach(e => {
+        const ev = isOwn(e) && !e.archived && !editing.includes(e.id) && own.get(String(e.gcalEventId));
+        if (!ev) return;
+        if (ev.gone) { e.gcalOff = true; changed++; return; } // the to-do itself stays
+        if (unsentToCalendar(e) || (e.repeat && e.repeat !== 'none')) return;
+        let sent = null;
+        try { sent = JSON.parse(e.gcalSent || 'null'); } catch (err) {}
+        // Another event altogether (a backup from another phone): unlink.
+        if (sent && sent.title !== String(ev.title || '').trim() && sent.startMs !== ev.startMs
+          && sent.description !== (ev.description || '')) { delete e.gcalEventId; delete e.gcalSent; changed++; return; }
+        if (takeFromCalendar(e, ev)) changed++;
+        const sig = JSON.stringify(calendarEventFor(e));
+        if (e.gcalSent !== sig) { e.gcalSent = sig; changed++; }
+      });
+
+      const seen = new Set();
+      if (g.pullFutureEvents !== false) {
+        // 2. The calendar's other events.
+        const hidden = new Set(db.settings.gcalHidden || []);
+        const ownIds = new Set(db.entries.filter(isOwn).map(e => String(e.gcalEventId)));
+        for (const ev of (res && res.events) || []) {
+          const evId = String(ev.eventId || '');
+          if (!Number(ev.startMs) || ownIds.has(evId)) continue;
+          const instKey = `${evId}_${ev.startMs}`;
+          if (hidden.has(instKey)) continue;
+          const existing = db.entries.find(e => e.gcalInstanceKey && e.gcalInstanceKey === instKey)
+            || (ev.repeats ? null : db.entries.find(e => e.fromCalendar && String(e.gcalEventId) === evId));
+          if (existing) {
+            seen.add(existing.id);
+            if (existing.archived || existing.keptLocal || existing.gcalEdited || editing.includes(existing.id)) continue;
+            existing.gcalInstanceKey = instKey;
+            existing.gcalCalendarId = String(ev.calendarId || '');
+            if (takeFromCalendar(existing, ev)) changed++;
+            continue;
+          }
+          const start = calendarStart(ev), title = String(ev.title || 'Calendar event').trim();
+          // Alden's own, with the link lost: link it again instead of doubling it.
+          const lost = db.entries.find(e => e.type === 'todo' && !e.archived && !e.fromCalendar && (!e.gcalEventId || e.gcalOff)
+            && calendarTitle(e) === title && (e.hasTime === false) === !!ev.allDay
+            && (ev.allDay ? toLocalDateKey(e.timestamp) === toLocalDateKey(start) : e.timestamp === start.toISOString()));
+          if (lost) {
+            lost.gcalEventId = evId; lost.gcalCalendarId = String(ev.calendarId || ''); lost.gcalSent = JSON.stringify(calendarEventFor(lost));
+            delete lost.gcalOff;
+            ownIds.add(evId);
+            changed++;
+            continue;
+          }
+          const entry = {
+            id: 'gcal_' + evId + '_' + ev.startMs, type: 'todo', text: title,
+            timestamp: start.toISOString(), hasTime: !ev.allDay, isDated: true, isFuture: start.getTime() > now,
+            notify: !!ev.hasAlarm || !!db.settings.defaultNotify,
+            repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
+            repeatCount: null, repeatUntil: null, repeatExcludeDays: [],
+            durationMinutes: null, reminderTimes: [], archived: false, photo: null,
+            fromCalendar: true, gcalEventId: evId, gcalCalendarId: String(ev.calendarId || ''), gcalInstanceKey: instKey
+          };
+          takeFromCalendar(entry, ev);
+          seen.add(entry.id);
+          db.entries.unshift(entry);
+          changed++;
+        }
+
+        // 3. Pulled earlier and gone from the calendar now, or a copy of an event
+        // that is Alden's own (older versions made those).
+        const calendars = new Set(((res && res.calendars) || []).map(String));
+        const picked = new Set((g.selectedCalendarIds || []).map(String));
+        const count = db.entries.length;
+        db.entries = db.entries.filter(e => {
+          if (!e.fromCalendar || e.archived || e.photo || e.keptLocal || e.gcalEdited || seen.has(e.id) || editing.includes(e.id)) return true;
+          if (ownIds.has(String(e.gcalEventId))) return false;
+          const at = new Date(e.timestamp).getTime(), cal = String(e.gcalCalendarId || '');
+          return !(res && res.complete && calendars.has(cal) && (!picked.size || picked.has(cal))
+            && at > now + 60000 && at < now + (DAYS - 1) * 86400000);
+        });
+        changed += count - db.entries.length;
+      }
+      noteCalendarStatus();
+      if (changed) {
+        saveDB();
+        if (!state.editingEntryId) renderAll();
+      }
+      return changed;
     }
 
     async function syncAllNativeCalendarEvents() {
+      const plugin = calendarPlugin();
+      if (!plugin || typeof plugin.upsertEvent !== 'function') return;
       try {
-        const plugin = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenCalendar;
-        if (!plugin || typeof plugin.upsertEvent !== 'function') return;
-        if (!db.settings || !db.settings.gcal || !db.settings.gcal.connected) return;
         const perm = await plugin.requestCalendarPermission();
         if (!perm || !perm.granted) {
+          noteCalendarStatus('Alden is not allowed to use your calendar. Allow it in the phone\'s settings for Alden.');
           showToast('Calendar permission denied');
           return;
         }
         await loadDeviceCalendars();
-        let pushed = 0;
-        for (const e of db.entries) {
-          if (e.isFuture && !e.archived && !e.fromCalendar && isGCalSynced(e)) {
-            if (await syncEntryToNativeCalendar(e)) pushed++;
-          }
-        }
-        const pulled = await pullNativeCalendarEvents();
-        if (pushed > 0 || pulled > 0) {
-          showToast(`Calendar synced (${pushed} sent · ${pulled} pulled)`);
-        } else {
-          showToast('Calendar is up to date');
-        }
-      } catch (e) {}
+        const [pushed, pulled] = await calendarTurn(async () => {
+          const sent = await sendUnsent();
+          if (typeof plugin.requestSync === 'function') await plugin.requestSync();
+          return [sent, await pullCalendar()];
+        });
+        if (state.calendarStatus && state.calendarStatus.error) showToast(state.calendarStatus.error, null, { duration: 5000 });
+        else showToast(pushed || pulled ? `Calendar synced (${pushed} sent · ${pulled} updated)` : 'Calendar is up to date');
+      } catch (e) {
+        noteCalendarStatus(`Sync failed: ${(e && e.message) || e}`);
+      }
     }
 
     async function syncNowGoogleCalendar() {
