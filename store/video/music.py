@@ -40,10 +40,10 @@ for b,c in enumerate(bars):
         for i,n in enumerate(ch[::-1] if up else ch): put(pluck(n,2.2 if last else .75),t0+sw(k)+i*(.03 if last else .011),.115*g,-.35,.25)
     if b>=2 and not last:
         for k,n in((0,ro),(3,ro+7 if ro<43 else ro-5),(4,ro),(6,ro+12 if ro<40 else ro)): put(bass(n),t0+sw(k),.27,0,.03)
-        for k in(0,4): put(kick(),t0+k*E,.36,0,.02)
-        for k in range(8): put(sh,t0+sw(k),.055 if k%2 else .03,.4,.1)
+        for k in(0,4): put(kick(),t0+k*E,.26,0,.02)
+        for k in range(8): put(sh,t0+sw(k),.028 if k%2 else .016,.4,.1)
     if not last:
-        for k in(2,6): put(snap,t0+k*E,.15 if b>=2 else .11,.12,.35)
+        for k in(2,6): put(snap,t0+k*E,.08 if b>=2 else .07,.12,.35)
 put(bass(36,1.6),28,.3)
 _=None
 M=[[76,_,79,_,81,_,79,_],[74,_,79,_,74,_,_,_],
@@ -58,24 +58,24 @@ for b,l in enumerate(M):
         if n and 8<=b<14 and k%4==0: put(mal(n-(3 if CH[bars[b]][1]==45 else 5)),b*2+sw(k),.08,.35,.4)
 for i,n in enumerate([72,76,79,84,88,91]): put(bell(n,2),28+i*.06,.07,-.2+i*.1,.5)
 # sounds that match the picture
-put(slide(180,620,.28),.4,.2,.3)                                             # pop up
-for t in(4,10,14,18,22,26): put(noise(.35,500,3000,9)*np.minimum(1,np.arange(int(.35*R))/(.12*R)),t,.07,0,.3)
+put(slide(180,620,.28),.4,.11,.3)                                             # pop up
+for t in(4,10,14,18,22,26): put(noise(.35,500,3000,9)*np.minimum(1,np.arange(int(.35*R))/(.12*R)),t,.035,0,.3)
 tick=noise(.018,1800,6000,240)
 for a,s in((4.7,'Slept really well'),(6.95,'Dentist Friday 3pm')):
     for i,c in enumerate(s):
-        if c!=' ': put(tick,a+(i+1)*.05,.085+.02*(i%3),-.1,.05)
-for t,n in((5.65,84),(7.95,86)): put(bell(n,.8),t,.09,.2,.4);put(bell(n+5,.9),t+.08,.09,.2,.4)
-put(slide(300,900,.2,12),14.7,.14,.3)
-for i,n in enumerate((84,86,91)): put(slide(500,1100,.09,20),19+i,.15,.2);put(bell(n,.9),19+i+.04,.1,.2,.4)
-for i in range(3): put(slide(350+90*i,900+160*i,.13,15),22.5+i*.25,.15,.1+i*.2)
-for t in(26.3,26.8): put(slide(180,620,.26),t,.17,.2)
+        if c!=' ': put(tick,a+(i+1)*.05,.035+.008*(i%3),-.1,.05)
+for t,n in((5.65,84),(7.95,86)): put(bell(n,.8),t,.055,.2,.4);put(bell(n+5,.9),t+.08,.055,.2,.4)
+put(slide(300,900,.2,12),14.7,.08,.3)
+for i,n in enumerate((84,86,91)): put(slide(500,1100,.09,20),19+i,.07,.2);put(bell(n,.9),19+i+.04,.06,.2,.4)
+for i in range(3): put(slide(350+90*i,900+160*i,.13,15),22.5+i*.25,.08,.1+i*.2)
+for t in(26.3,26.8): put(slide(180,620,.26),t,.1,.2)
 ir=rng.normal(size=(2,int(1.1*R)))*np.exp(-5.5*np.arange(int(1.1*R))/R);ir[:,:200]=0
 L=1<<int(np.ceil(np.log2(dry.shape[1]+ir.shape[1])))
 mix=dry.copy()
 for c in(0,1):
     y=np.fft.irfft(np.fft.rfft(wet[c],L)*np.fft.rfft(ir[c],L),L)[:mix.shape[1]];mix[c]+=y/np.sqrt((ir[c]**2).sum())*.55
 mix=mix[:,:N];t=np.arange(N)/R;mix*=np.minimum(1,(D-t)/.6);mix-=mix.mean(1,keepdims=True)
-mix=np.tanh(mix/np.percentile(np.abs(mix),99.9)*.95);mix*=.89/np.abs(mix).max()
+mix*=.7/np.abs(mix).max() # make.sh sets the final loudness
 w=wave.open(sys.argv[1],'wb');w.setnchannels(2);w.setsampwidth(2);w.setframerate(R);w.writeframes((mix.T*32767).astype('<i2').tobytes());w.close()
 r=[np.sqrt((mix[:,int(a*R):int((a+2)*R)]**2).mean()) for a in range(0,30,2)];print('level per bar',np.round(r,3))
 # tuning check: the plucked string against the note asked for
