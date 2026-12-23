@@ -191,3 +191,35 @@ test('date words stay underlined when the entry holds its date, without leaving 
   assert.match(getEl('rowedit-hl-backdrop').innerHTML, /<mark class="ql-parsed-tok">today<\/mark>/);
   assert.strictEqual(parsedNow('rowedit').cleanText, 'Call bank today');
 });
+
+test('"today" in a log is not a date: the log keeps the time it was written', () => {
+  for (const t of ['Finally slept a little more today', 'today I went to the gym']) {
+    fresh(t);
+    const r = parsedNow();
+    assert.deepStrictEqual([r.type, r.dateDetected, r.matchedRanges, r.cleanText.length], ['log', false, [], t.length], t);
+  }
+  fresh('call bank today');
+  assert.strictEqual(parsedNow().dateDetected, true, 'a to-do for today is one');
+  fresh('woke up today at 7am');
+  assert.strictEqual(parsedNow().hasTime, true);
+});
+
+test('Clear in a log goes to Now, also for a saved one', () => {
+  fresh('Went to the gym yesterday at 3pm');
+  run("openWhenSheet('inline'); whenClear()");
+  assert.strictEqual(parsedNow().dateDetected, false);
+  edit('Went to the gym yesterday at 3pm', { type: 'log', hasTime: true, reminderTimes: ['15:00'] });
+  run("openWhenSheet('rowedit'); whenClear()");
+  assert.strictEqual(getEl('rowedit-date-text').textContent, 'Now');
+  run("saveInlineEdit('e1')");
+  assert.strictEqual(run('db.entries[0].hasTime'), true);
+  assert.ok(Math.abs(new Date(run('db.entries[0].timestamp')) - Date.now()) < 5000);
+});
+
+test('Clear in a to-do: first what was picked by hand, then the date in the text', () => {
+  fresh('call bank tomorrow');
+  run("openWhenSheet('inline'); whenPickDay(2027, 0, 15); whenClear()");
+  assert.strictEqual(parsedNow().dateDetected, true);
+  run('whenClear()');
+  assert.strictEqual(parsedNow().dateDetected, false);
+});

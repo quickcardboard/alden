@@ -438,9 +438,22 @@
       return out;
     }
 
+    // "Finally slept a little more today": in a log, "today" adds nothing, and
+    // reading it as a date would throw away the time it was written.
     function parseEntry(rawText, composer) {
+      const parsed = readEntry(rawText, composer);
+      if (parsed.type !== 'log' || !parsed.dayInText || parsed.hasTime || parsed.repeat !== 'none'
+        || toLocalDateKey(parsed.timestamp) !== toLocalDateKey(new Date())) return parsed;
+      const words = [...rawText.matchAll(/\b(?:earlier\s+|later\s+)?today\b/gi)]
+        .map(m => ({ start: m.index, end: m.index + m[0].length, i: PROSE_MASK }));
+      return words.length ? readEntry(rawText, { ...composer, mode: 'log' }, words) : parsed;
+    }
+
+    function readEntry(rawText, composer, alsoHide = []) {
       const dismissed = dismissedRangesIn(rawText, composer.dismissedParse);
-      const prose = composer.mode === 'notes' ? [] : proseRangesIn(rawText)
+      const found = composer.mode === 'notes' ? [] : proseRangesIn(rawText);
+      alsoHide.forEach(w => { if (!found.some(p => w.start < p.end && w.end > p.start)) found.push(w); });
+      const prose = found
         .filter(p => !dismissed.some(d => p.start < d.end && p.end > d.start));
       const hidden = [...dismissed, ...prose].sort((a, b) => a.start - b.start);
       if (!hidden.length) return parseEntryText(rawText, composer);

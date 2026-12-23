@@ -446,16 +446,26 @@
       return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() - ws + 7) % 7));
     }
 
-    // Back to whatever the text says (or Now).
+    // Back to whatever the text says (or Now). A log goes to Now, and so does a
+    // to-do with nothing picked by hand: the date words in the text are turned
+    // off, as if each had been tapped.
     function whenClear() {
       if (!isWhenSheetOpen()) return;
       const c = state.composers[state.when.scope];
+      const picked = !!(c.manualDateISO || c.noTime);
       c.manualDateISO = null;
       c.manualHasTime = false;
       c.reminderTimes = [];
       c.remindBefore = null;
       c.noTime = null;
       c.picked.day = c.picked.time = false;
+      const text = document.getElementById(`${state.when.scope}-input`)?.value || '';
+      const said = parseEntry(text, c);
+      if (said.dateDetected && (said.type === 'log' || !picked)) {
+        const words = said.matchedRanges.map(r => text.slice(r.start, r.end).trim().toLowerCase());
+        const dates = words.filter(w => parseEntry(w, makeComposerState('todo')).dateDetected);
+        c.dismissedParse = [...new Set([...(c.dismissedParse || []), ...(dates.length ? dates : words)])];
+      }
       const cur = whenCurrent(state.when.scope);
       state.when.cal = false;
       state.when.calY = cur.day.getFullYear();
