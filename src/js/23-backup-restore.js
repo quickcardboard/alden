@@ -462,7 +462,7 @@
         ? (raw.isFuture && type === 'todo')
         : (type === 'todo' && !raw.archived && new Date(ts).getTime() > nowMs + 60000);
       const arr = v => Array.isArray(v) ? v : [];
-      return makeDemoEntry(Object.assign({}, raw, {
+      return fixOldAllDay(makeDemoEntry(Object.assign({}, raw, {
         id: raw.id ? String(raw.id) : ('res_' + nowMs + '_' + i),
         type,
         text: String(raw.text || ''),
@@ -489,7 +489,7 @@
         ...(raw.completedLogId ? { completedLogId: String(raw.completedLogId) } : {}),
         ...(raw.doneFrom && raw.doneFrom.timestamp ? { doneFrom: { timestamp: String(raw.doneFrom.timestamp), repeatCount: Number(raw.doneFrom.repeatCount) || null } } : {}),
         photo: (typeof raw.photo === 'string' && raw.photo && !raw.photo.startsWith('file:')) ? raw.photo : null
-      }));
+      })));
     }
 
     // Same type + same minute + same text = the same entry. Used to match

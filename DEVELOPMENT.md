@@ -105,7 +105,7 @@ db = {
 | `type` | `'log'`, `'notes'` or `'todo'` |
 | `text` | raw text, may contain `#hashtags` and (notes) `**bold**`/`*italic*` |
 | `timestamp` | ISO string. For future to-dos, the due time. |
-| `hasTime` | false = all-day / date only |
+| `hasTime` | false = all-day / date only. Stored as 9:00 local time; calendars give midnight UTC (`calendarStart()`), and copies saved that way before 17.15 are put right on load and restore (`fixOldAllDay()`) |
 | `isDated` | false = undated to-do (pinned list) |
 | `isFuture` | to-do due in the future (shown in "Upcoming") |
 | `archived`, `completedAt` | completed to-dos |

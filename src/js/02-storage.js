@@ -31,6 +31,7 @@
           e.isDated = true;
           if (e.hasTime === false) e.hasTime = true;
         }
+        fixOldAllDay(e);
       });
       return parsed;
     }

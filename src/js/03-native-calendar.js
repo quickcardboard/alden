@@ -280,6 +280,19 @@
       return ev.allDay ? new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), 9) : at;
     }
 
+    // Versions before 17.15 kept that midnight UTC as the time, so west of Greenwich
+    // a holiday sat on the day before until a sync put it right. Alden's own all-day
+    // time is 9:00 here, so only those old copies change.
+    function fixOldAllDay(e) {
+      const at = new Date(e.timestamp);
+      if (!e.fromCalendar || e.hasTime !== false || isNaN(at) || at.getTime() % 86400000 !== 0) return e;
+      const day = calendarStart({ startMs: at.getTime(), allDay: true });
+      if (day.getTime() === at.getTime()) return e;
+      e.timestamp = day.toISOString();
+      if (!e.archived) e.isFuture = toLocalDateKey(day) >= toLocalDateKey(new Date());
+      return e;
+    }
+
     // Puts what the calendar says into an entry. Returns whether anything changed.
     function takeFromCalendar(entry, ev) {
       const start = calendarStart(ev), timed = !ev.allDay;
