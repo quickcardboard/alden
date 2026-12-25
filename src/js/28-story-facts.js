@@ -4,7 +4,9 @@
     //
     // db.settings.story (in settings, so backups carry it):
     //   cards: newest first, { id, type, subject, at, seen, data }
-    //   moods: { <cardId>: 0..4 }      fewer: { <type>: true }
+    //   days: { 'YYYY-MM-DD': 0..4 }   the daily mood, only ever set by the person
+    //   moods: { <cardId>: 0..4 }      answers to the weekly question older versions asked
+    //   fewer: { <type>: true }
     const STORY_TYPES = ['mentions', 'busiest', 'streak', 'idea', 'comeback', 'mood'];
     const STORY_KEEP = 24;
     const DAY_MS = 86400000;
@@ -43,6 +45,7 @@
       const obj = v => v && typeof v === 'object' && !Array.isArray(v);
       s.cards = (Array.isArray(s.cards) ? s.cards : []).filter(c => obj(c) && c.id && STORY_TYPES.includes(c.type) && obj(c.data) && !isNaN(new Date(c.at)));
       if (!obj(s.moods)) s.moods = {};
+      if (!obj(s.days)) s.days = {};
       if (!obj(s.fewer)) s.fewer = {};
       return s;
     }
@@ -65,6 +68,7 @@
         ...b, ...a,
         cards: [...byId.values()].sort((x, y) => new Date(y.at) - new Date(x.at)).slice(0, STORY_KEEP),
         moods: { ...b.moods, ...a.moods },
+        days: { ...b.days, ...a.days },
         fewer: { ...b.fewer, ...a.fewer }
       };
     }
@@ -92,7 +96,8 @@
       moments.forEach(m => {
         const text = m.text.replace(/#\S+|https?:\S+/g, ' ');
         const words = text.match(/[\p{L}'’]+/gu) || [];
-        const titleCase = words.length > 2 && words.filter(w => /^\p{Lu}/u.test(w)).length > words.length * .6;
+        // "Team Architecture Review" is a title; "Dinner with Maya" is not. The first word says nothing.
+        const rest = words.slice(1), titleCase = rest.length > 1 && rest.filter(w => /^\p{Lu}/u.test(w)).length > rest.length * .7;
         for (const x of text.matchAll(/[\p{L}]+/gu)) {
           const w = x[0], key = w.toLowerCase();
           if (/^\p{Ll}/u.test(w)) { lower.add(key); continue; }
@@ -224,9 +229,29 @@
       }).filter(Boolean);
     }
 
+    // The mood of a day, or undefined when none was logged.
+    function dayMood(key) {
+      const m = storyState().days[key];
+      return Number.isInteger(m) && m >= 0 && m <= 4 ? m : undefined;
+    }
+
+    // The last seven days, oldest first: [{ key, d: 'M', mood }]
+    function moodWeek(now = new Date()) {
+      const today = toLocalDateKey(now);
+      return [6, 5, 4, 3, 2, 1, 0].map(back => {
+        const key = addDaysToDateKey(today, -back), [y, m, d] = key.split('-').map(Number);
+        return { key, d: storyDay(new Date(y, m - 1, d, 12), { weekday: 'long' }), mood: dayMood(key) };
+      });
+    }
+
+    // Sums up moods that were logged. Alden never asks for them.
     function factMood(moments, now) {
-      if (moments.filter(m => m.at > now - 7 * DAY_MS).length < 3) return [];
-      return [{ type: 'mood', subject: '', score: 34, data: {} }];
+      const week = moodWeek(new Date(now)), logged = week.filter(x => x.mood !== undefined);
+      if (logged.length < 4) return [];
+      const average = Math.round(logged.reduce((s, x) => s + x.mood, 0) / logged.length);
+      const best = logged.reduce((a, b) => b.mood > a.mood ? b : a), low = Math.min(...logged.map(x => x.mood));
+      return [{ type: 'mood', subject: week[6].key, score: 38 + logged.length * 2,
+        data: { week: week.map(x => ({ d: x.d[0], m: x.mood === undefined ? null : x.mood })), average, best: best.mood > low ? best.d : '' } }];
     }
 
     // The best card for right now, or null. Recent kinds and subjects wait
@@ -239,14 +264,14 @@
       const weigh = c => {
         const ago = recent.indexOf(c.type);
         let k = ago === 0 ? .3 : ago === 1 ? .6 : ago === 2 ? .85 : 1.1;
-        if (c.type === 'mood' && ago === -1 && recent.length < 2) k = .8; // facts first, questions later
         if (s.fewer[c.type]) k *= .25;
         return c.score * k;
       };
       const ms = now.getTime();
       const all = [factMentions, factBusiest, factStreak, factIdea, factComeback, factMood].flatMap(f => f(moments, f === factStreak || f === factBusiest ? now : ms));
       const ranked = all
-        .filter(c => c.type === 'mood' || !s.cards.slice(0, 8).some(o => o.type === c.type && o.subject === c.subject))
+        // The same subject may come back after six weeks (its numbers have moved on); a quoted idea may not.
+        .filter(c => !s.cards.some(o => o.type === c.type && o.subject === c.subject && (c.type === 'idea' || ms - new Date(o.at) < 42 * DAY_MS)))
         .map(c => ({ c, w: weigh(c) })).filter(x => x.w >= 8).sort((a, b) => b.w - a.w);
       return ranked.length ? ranked[0].c : null;
     }

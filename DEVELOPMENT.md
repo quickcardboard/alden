@@ -465,12 +465,20 @@ These exist because past changes repeatedly fixed one thing and broke another.
   tapping a day goes there.
 * Alden's cards (`28`-`30-story*.js`). `checkStory()` runs when the app opens
   or comes back: at most one card per calendar week, on a day that varies, at
-  least four days apart, and only when a fact is worth it. A card stores its
+  least four days apart, and only when a fact is worth it (the same subject again
+  after six weeks at the earliest). A card stores its
   facts when it is made (`card.data`), so later edits don't change it; a card
   quoting an entry disappears with that entry. New kind of card = one
   `fact...()` function, one `STORY_CARDS` entry and a test in
   `tests/story.test.js`. Everything stays on the phone; sharing goes through
   `AldenWidgetPlugin.shareImage`, with names hidden by default.
+* Daily mood: the panel on top of Alden's screen (`moodPanelHTML()`), stored in
+  `db.settings.story.days`. It never asks: no dot, no reminder, and a missed day
+  stays an empty ring. With four or more days logged, `factMood()` can sum the week up.
+* Save to Alden: `ShareActivity` (the only part open to other apps) passes text, title
+  and one picture to `QuickCaptureActivity` as the action `share`; `openShared()` in
+  `04-native-bridge.js` makes a note tagged `#saved`, without tracking codes in links.
+  Nothing is parsed from it and Alden's cards skip it. No page is ever fetched.
 * The widget's button is the one place the logo follows the settings: the chosen
   character on a light tone of the accent (`aldenTones`; Alden is dark, so never
   the accent itself). `alden_widget.xml` stacks sky, ground and

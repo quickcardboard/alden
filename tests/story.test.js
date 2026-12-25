@@ -22,6 +22,12 @@ test('mentions: counts a name once per entry and knows it is a name', () => {
   assert.strictEqual(f.data.around, 'food');
 });
 
+test('mentions: a name in a three-word entry counts, a title does not', () => {
+  const [f] = facts(app([1, 2, 3, 4].map(d => log('Dinner with Maya', d))), 'factMentions', true);
+  assert.strictEqual(f.data.who, 'Maya');
+  assert.deepStrictEqual(facts(app([1, 2, 3, 4].map(d => log('Team Architecture Review', d))), 'factMentions', true), []);
+});
+
 test('mentions: ordinary words and sentence starts are not names', () => {
   const list = [1, 2, 3, 4, 5].map(d => log('Coffee before standup. Email sent on Monday', d));
   assert.deepStrictEqual(facts(app(list), 'factMentions', true), []);
@@ -73,14 +79,17 @@ test('open to-dos, calendar events and the future never count', () => {
   assert.strictEqual(a.run(`storyMoments(new Date('${NOW}')).length`), 1);
 });
 
-test('at most one card a week, at least four days apart, on varying days', () => {
-  const list = []; // two years of steady logging
-  for (let d = 0; d < 400; d++) list.push(log(d % 3 ? 'Run by the river' : 'Dinner with Maya', d));
-  const a = app(list);
-  const days = JSON.parse(a.run(`JSON.stringify((() => {
+// The days a card came, over the last 201 days of steady logging about these things.
+function cardDays(topics) {
+  const a = app(Array.from({ length: 400 }, (_, d) => log(topics[d % topics.length], d)));
+  return JSON.parse(a.run(`JSON.stringify((() => {
     db.settings.story = { cards: [] }; const out = [];
     for (let i = 200; i >= 0; i--) { const t = new Date('${NOW}'); t.setDate(t.getDate() - i); const c = checkStory(t); if (c) out.push(c.at); }
     return out; })())`)).map(x => new Date(x));
+}
+
+test('at most one card a week, at least four days apart, on varying days', () => {
+  const days = cardDays(['Ran 5k', 'Dinner with Maya', 'Yoga class', 'Long call with Sam #family', 'Baked bread']);
   assert.ok(days.length >= 24 && days.length <= 30, `got ${days.length} cards in 201 days`);
   const week = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x.getTime(); };
   assert.strictEqual(new Set(days.map(week)).size, days.length);
@@ -88,12 +97,18 @@ test('at most one card a week, at least four days apart, on varying days', () =>
   assert.ok(new Set(days.map(d => d.getDay())).size >= 4, 'not always the same weekday');
 });
 
+test('with only two things to talk about, cards are fewer but do not dry up', () => {
+  const days = cardDays(['Dinner with Maya', 'Coffee']);
+  assert.ok(days.length >= 8, `got ${days.length} cards in 201 days`);
+  assert.ok(new Date(NOW) - days[days.length - 1] < 45 * 864e5);
+});
+
 test('no card without enough to go on', () => {
   assert.strictEqual(app([log('Hi', 1)]).run(`checkStory(new Date('${NOW}'))`), null);
 });
 
 test('a new card shows the dot until it is opened', () => {
-  const a = app(Array.from({ length: 9 }, (_, i) => ({ ...log('Busy', 0), timestamp: new Date(Date.now() - (i + 1) * 36e5).toISOString() })));
+  const a = app(Array.from({ length: 9 }, (_, i) => ({ ...log('Tea with Maya', 0), timestamp: new Date(Date.now() - (i + 1) * 36e5).toISOString() })));
   a.run('bootFullApp()');
   assert.strictEqual(a.run('storyCards().length'), 1);
   assert.match(a.getEl('app-story-btn').innerHTML, /ql-story-dot/);

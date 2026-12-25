@@ -1,5 +1,5 @@
     // --- ALDEN'S CARDS: THE BUTTON, THE SCREEN, SHARING ---
-    const storyUI = { cardId: null, view: 'report', hide: true, busy: false };
+    const storyUI = { cardId: null, moodDay: null, view: 'report', hide: true, busy: false };
 
     // Bottom right: Alden peeks over the rim, with a dot when a card is new.
     function renderAldenButton() {
@@ -28,6 +28,7 @@
       const top = storyCards()[0];
       storyUI.cardId = top ? top.id : null;
       storyUI.view = 'report';
+      storyUI.moodDay = null;
       if (top && !top.seen) { top.seen = true; saveDB(); }
       renderAldenButton();
       renderStory();
@@ -71,7 +72,7 @@
 
     function setStoryMood(mood) {
       const card = currentStory();
-      if (!card || card.type !== 'mood') return;
+      if (!card || card.type !== 'mood' || card.data.week) return;
       triggerHaptic('light');
       storyState().moods[card.id] = mood;
       saveDB();
@@ -92,18 +93,44 @@
       return `<button type="button" aria-label="${name}" aria-pressed="${on}" class="${on ? 'is-on' : ''}" onclick="setStoryMood(${i})"><svg viewBox="-58 -68 116 88" aria-hidden="true">${alHead(eyes)}</svg></button>`;
     }).join('')}</div>`;
 
+    // Today's mood: always here, never asked for. No dot, no reminder, and a day
+    // without one stays an empty ring. A tap saves; the same face again clears it.
+    function setDayMood(mood) {
+      const days = storyState().days, key = storyUI.moodDay || toLocalDateKey(new Date());
+      triggerHaptic('light');
+      if (dayMood(key) === mood) delete days[key]; else days[key] = mood;
+      saveDB();
+      renderStory();
+    }
+
+    function pickMoodDay(key) {
+      triggerHaptic('light');
+      storyUI.moodDay = key;
+      renderStory();
+    }
+
+    function moodPanelHTML() {
+      const week = moodWeek(), today = week[6].key;
+      if (!week.some(x => x.key === storyUI.moodDay)) storyUI.moodDay = null; // the day changed while open
+      const key = storyUI.moodDay || today, picked = week.find(x => x.key === key), mood = picked.mood;
+      const face = eyes => `<svg viewBox="-58 -68 116 88" aria-hidden="true">${alHead(eyes)}</svg>`;
+      return `<section class="ql-mood" aria-label="Mood"><div class="ql-mood-head"><b>Mood</b><span>${key === today ? 'Today' : picked.d}${mood === undefined ? '' : ` · ${STORY_MOODS[mood][0]}`}</span></div>
+        <div class="ql-mood-faces">${STORY_MOODS.map(([name, eyes], i) => `<button type="button" aria-label="${name}" aria-pressed="${mood === i}" class="${mood === i ? 'is-on' : ''}" onclick="setDayMood(${i})">${face(eyes)}</button>`).join('')}</div>
+        <div class="ql-mood-week">${week.map(x => `<button type="button" onclick="pickMoodDay('${x.key}')" aria-pressed="${x.key === key}" aria-label="${x.key === today ? 'Today' : x.d}: ${x.mood === undefined ? 'nothing logged' : STORY_MOODS[x.mood][0]}" class="${x.key === key ? 'is-on' : ''}">${x.mood === undefined ? '<i></i>' : face(STORY_MOODS[x.mood][1])}<span>${x.d[0]}</span></button>`).join('')}</div></section>`;
+    }
+
     function renderStory(pop = false) {
       const modal = document.getElementById('story-modal');
       if (!modal) return;
       const card = currentStory();
       const close = `<button type="button" onclick="closeStory()" class="ql-icon-btn" aria-label="Close"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
       if (!card) {
-        modal.innerHTML = `<div class="ql-story-page"><div class="ql-story-top"><h2>Alden’s cards</h2>${close}</div>
+        modal.innerHTML = `<div class="ql-story-page"><div class="ql-story-top"><h2>Alden</h2>${close}</div>${moodPanelHTML()}
           <div class="ql-story-empty"><svg class="al" viewBox="-70 -110 140 134" aria-hidden="true"><circle cx="0" cy="-42" r="62" fill="#8fd8bb"/>${alNap()}<path d="M-66 1H66" stroke="#1d2a28" stroke-width="5" stroke-linecap="round"/></svg>
           <p>Nothing to show yet.</p><p class="ql-story-note">Keep logging. When something stands out, Alden makes a card of it, at most one a week.</p></div></div>`;
         return;
       }
-      const picture = hide => `<div class="ql-story-card${pop ? ' is-pop' : ''}">${storyCardSVG(card, { hide })}${card.type === 'mood' && storyUI.view === 'report' ? storyMoodButtons(card) : ''}</div>`;
+      const picture = hide => `<div class="ql-story-card${pop ? ' is-pop' : ''}">${storyCardSVG(card, { hide })}${card.type === 'mood' && !card.data.week && storyUI.view === 'report' ? storyMoodButtons(card) : ''}</div>`;
       if (storyUI.view === 'share') {
         const names = storyHasNames(card);
         modal.innerHTML = `<div class="ql-story-page"><div class="ql-story-top"><h2>Share this card</h2></div>${picture(names && storyUI.hide)}
@@ -114,7 +141,7 @@
       }
       const past = storyCards().filter(c => c.id !== card.id).slice(0, 3);
       const day = c => storyDay(c.at, { weekday: 'short', month: 'short', day: 'numeric' });
-      modal.innerHTML = `<div class="ql-story-page"><div class="ql-story-top"><h2>${day(card)}</h2>${close}</div>${picture(false)}
+      modal.innerHTML = `<div class="ql-story-page"><div class="ql-story-top"><h2>Alden</h2>${close}</div>${moodPanelHTML()}<h3>Card of ${day(card)}</h3>${picture(false)}
         <div class="ql-story-actions"><button type="button" onclick="openStoryShare()" class="ql-btn ql-btn-primary">Share</button><button type="button" onclick="toggleStoryFewer()" aria-pressed="${!!storyState().fewer[card.type]}" class="ql-btn ql-btn-quiet">${storyState().fewer[card.type] ? 'Got it, fewer' : 'Fewer like this'}</button></div>
         ${past.length ? `<h3>Other cards</h3><div class="ql-story-past">${past.map(c => `<button type="button" onclick="showStory(${jsArg(c.id)})" style="background:${STORY_CARDS[c.type].bg}"><b>${escapeHTML(STORY_CARDS[c.type].short(c.data))}</b>${storyThumbSVG(c)}<span>${day(c)}</span></button>`).join('')}</div>` : ''}</div>`;
     }

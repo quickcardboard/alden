@@ -290,10 +290,21 @@
 
       mood: {
         bg: '#ff9c82',
-        title: () => 'How was this week?',
-        sub: (d, hide, mood) => mood === undefined ? 'Tap the face that fits.' : ['Noted. Next week is a fresh line.', 'They can’t all be winners.', 'Fine is underrated.', 'Good. Keep whatever that was.', 'Look at you go!'][mood],
+        title: d => d.week ? `A mostly ${STORY_MOODS[alNum(d.average, 0, 4)][0].toLowerCase()} week.` : 'How was this week?',
+        sub: (d, hide, mood) => d.week ? (d.best ? `${d.best} was the best of it.` : 'Steady all the way through.') : mood === undefined ? 'Tap the face that fits.' : ['Noted. Next week is a fresh line.', 'They can’t all be winners.', 'Fine is underrated.', 'Good. Keep whatever that was.', 'Look at you go!'][mood],
         short: () => 'Your week',
         scene(d, hide, mood, past) {
+          if (Array.isArray(d.week)) {
+            const px = i => 39 + i * 44, py = m => 372 - alNum(m, 0, 4) * 32;
+            const got = d.week.slice(0, 7).map((x, i) => ({ i, m: x && x.m })).filter(x => Number.isInteger(x.m));
+            if (!got.length) return '';
+            const last = got[got.length - 1];
+            let from = { x: -5, y: py(got[0].m) }, line = `M-5 ${from.y}`;
+            [...got.map(p => ({ x: px(p.i), y: py(p.m) })), { x: 347, y: py(last.m) }].forEach(p => { const c = (from.x + p.x) / 2; line += `C${c} ${from.y} ${c} ${p.y} ${p.x} ${p.y}`; from = p; });
+            return alLine(line) + got.slice(0, -1).map(p => `<circle cx="${px(p.i)}" cy="${py(p.m)}" r="8" fill="${AL_EYE}" stroke="${AL_INK}" stroke-width="4"/>`).join('')
+              + alAt(px(last.i), py(last.m), .62, alSit(STORY_MOODS[last.m][1], { tail: last.i < 6 }))
+              + d.week.slice(0, 7).map((x, i) => alText(px(i), 420, 16, 700, String((x && x.d) || ''), 'text-anchor="middle"')).join('');
+          }
           const y = m => 318 - m * 34;
           const dots = past.map((m, i) => ({ x: 270 - (past.length - i) * 48, y: y(m) }));
           const end = { x: 284, y: y(mood === undefined ? 2 : mood) };
@@ -302,7 +313,7 @@
           return alLine(path) + dots.map(p => `<circle cx="${p.x}" cy="${p.y}" r="7" fill="${AL_EYE}" stroke="${AL_INK}" stroke-width="4"/>`).join('')
             + alAt(end.x, end.y, .74, alSit(mood === undefined ? 'side' : STORY_MOODS[mood][1]));
         },
-        thumb: (d, mood) => alLine('M0 44C20 44 20 56 38 52S58 45 107 45', 3) + alAt(72, 44, .36, alSit(mood === undefined ? 'side' : STORY_MOODS[mood][1]))
+        thumb: (d, given, mood = d.week ? alNum(d.average, 0, 4) : given) => alLine('M0 44C20 44 20 56 38 52S58 45 107 45', 3) + alAt(72, 44, .36, alSit(mood === undefined ? 'side' : STORY_MOODS[mood][1]))
       }
     };
     const STORY_MOODS = [['Rough', 'worried'], ['Meh', 'half'], ['Fine', 'round'], ['Good', 'happy'], ['Great', 'star']];
