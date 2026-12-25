@@ -521,6 +521,10 @@ These exist because past changes repeatedly fixed one thing and broke another.
   `undoCompletion(item)` reverses it. Used by swipe right on a "Completed:"
   log, the Done section in To-Do, and the widget. For a repeating to-do only the
   latest completion can be undone.
+* Past or planned: `detectPastTense()` (verb first) and `tellsWhatHappened()` (a date
+  first, any subject: "On Dec 21, plumber came"). A month and day without a year or
+  tense that went by in the last 30 days is taken as past (`isJustPast()`), except for
+  tasks and birthdays. Cases: `tests/tense.test.js`.
 * Auto type: `classifyEntryScores()` scores log / to-do / notes and
   `classifyEntryType()` picks. Add a case to `tests/classify.test.js` before
   changing a rule.

@@ -7,8 +7,71 @@
     function detectPastTense(raw) {
       const cleaned = String(raw || '').trim().replace(STT_OPENER_RE, '');
       if (!cleaned) return false;
-      if (FUTURE_INTENT_RE.test(cleaned)) return false;
-      return PAST_TENSE_VERBS.test(cleaned);
+      if (!FUTURE_INTENT_RE.test(cleaned) && PAST_TENSE_VERBS.test(cleaned)) return true;
+      return tellsWhatHappened(cleaned);
+    }
+
+    // "On Dec 21, plumber came to fix the valve": a date may come first, and anyone
+    // or anything can be the subject. Stricter than the check above, because many
+    // plans hold a word that looks past ("Flight booked for Dec 28", "Get car fixed").
+    const PAST_DAY = '(?:sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?';
+    const PAST_MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+    const PAST_DATE = `(?:${PAST_MONTH}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?|\\d{1,2}(?:st|nd|rd|th)?\\s+(?:of\\s+)?${PAST_MONTH}(?:,?\\s+\\d{4})?|\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|${PAST_DAY}|the\\s+\\d{1,2}(?:st|nd|rd|th)|(?:christmas|new\\s+year'?s)(?:\\s+(?:eve|day))?|thanksgiving|halloween)`;
+    const DATE_HEAD_RE = new RegExp(`^(?:(?:(?:on|last|this)\\s+)?${PAST_DATE}(?:\\s+(?:morning|afternoon|evening|night))?|(?:at\\s+|around\\s+)?\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)|today|yesterday|this\\s+(?:morning|afternoon|evening)|last\\s+(?:night|week|month|year))(?=[\\s,:;-])[\\s,:;-]*`, 'i');
+    const HAS_DATE_RE = new RegExp(`\\b${PAST_DATE}\\b|\\b(?:today|tomorrow|yesterday)\\b|\\d\\s*(?:am|pm)\\b`, 'i');
+    // Only ever a past tense, whatever follows.
+    const PAST_SURE_RE = /^(?:came|went|was|were|did|didn['’]?t|wasn['’]?t|weren['’]?t|couldn['’]?t|wouldn['’]?t|hadn['’]?t|had|took|gave|told|said|ate|drank|drove|flew|began|broke|fell|felt|forgot|knew|grew|wrote|spoke|woke|stole|swam|sang|rang|ran|threw|wore|chose|slept|spent|became|tore|froze|got|thought|snowed|rained)$/i;
+    // Past tense or a description ("fixed the valve", "fixed price"): the next word tells.
+    const PAST_MAYBE_RE = /^(?:saw|left|lost|made|met|paid|sent|sold|bought|brought|built|caught|found|held|kept|heard|won|taught|led|bit|blew|drew|stood|sat|hung|[a-z]{2,}ed)$/i;
+    const NOT_PAST_RE = /^(?:[fjtn]ed|fred|ahmed|mohamm?ed|muhamm?ad|syed|bed|red|shed|sled|need|feed|seed|weed|speed|breed|deed|reed|greed|indeed|exceed|proceed|succeed|bleed|hundred|sacred|naked|wicked|embed|moped|expected|supposed|scheduled|rescheduled|booked|reserved|planned|postponed|arranged|required|needed)$/i;
+    const AFTER_PAST_RE = new RegExp(`^(?:$|[.,!?;:]|(?:the|an?|my|our|his|her|their|your|its|some|all|both|it|him|them|me|us|that|this|to|for|with|in|into|at|on|from|off|out|up|down|over|around|through|about|and|but|when|while|after|again|late|early|today|yesterday|last|home|well|new|old|another|more|two|three|\\d+|${PAST_DAY}|${PAST_MONTH})\\b)`, 'i');
+    const MOVED_TO_DATE_RE = new RegExp(`\\b(?:moved|pushed|postponed|delayed|changed|scheduled|rescheduled|booked|planned|set|reserved|arranged|invited)\\s+(?:back\\s+)?(?:to|for|until|till|on)\\s+(?:next\\s+)?${PAST_DATE}\\b`, 'i');
+
+    function tellsWhatHappened(cleaned) {
+      let text = cleaned;
+      const first = text.split(/[.!?]\s+(?=[A-Z])|\n/)[0];
+      if (first.length < text.length) {
+        if (HAS_DATE_RE.test(text) && !HAS_DATE_RE.test(first)) return false; // the date is about something else
+        text = first;
+      }
+      if (MOVED_TO_DATE_RE.test(text)) return false;
+      const plan = text.match(FUTURE_INTENT_RE);
+      if (plan) { // "came on Dec 21 and will be back": still past, unless the plan has the date
+        const rest = text.slice(plan.index);
+        if (/^(?:tomorrow|next)/i.test(rest) || HAS_DATE_RE.test(rest)) return false;
+        text = text.slice(0, plan.index).trim();
+      }
+      for (let i = 0; i < 3 && DATE_HEAD_RE.test(text); i++) text = text.replace(DATE_HEAD_RE, '');
+      text = text.replace(/^then\s+/i, '');
+      if (!/^(?:read|put|set|cut|quit|shut|let|hit|cost|spread)\b/i.test(text) && text !== cleaned && PAST_TENSE_VERBS.test(text)) return true;
+      // "Water heater leaked", "Order arrived": a thing here, not an instruction.
+      const thing = /^(?:water|book|call|file|order|plan|paint|test|check|walk|run|swim|watch|update|review|design|charge|print|return|text|email|mail|visit|practice|research|exercise|budget|draft|iron|release|repair|study)\b/i.test(text);
+      if ((ACTION_VERBS.test(text) && !thing) || /^(?:have|having|make\s+sure|let|go|if|when|by)\b/i.test(text)) return false;
+      // "Plumber came, pay him Monday": the date belongs to the task.
+      const clauses = text.split(/[,;]\s*|\s+(?:so|but|and)\s+/);
+      if (clauses.slice(1).some(c => ACTION_VERBS.test(c) && HAS_DATE_RE.test(c))) return false;
+      const words = text.split(/\s+/);
+      for (let i = 0; i < Math.min(words.length, thing ? 4 : 7); i++) {
+        const w = words[i].replace(/[.,!?;:]+$/, ''), before = words.slice(0, i).join(' ');
+        if (/^(?:if|who|whom|whose|which|whether|that|until|till|once)$/i.test(w)) return false; // "the plumber who came"
+        if (thing && i && /^(?:the|an?|my|our|his|her|their|your|about|to|back)$/i.test(w)) return false; // "Call the ..."
+        if (PAST_SURE_RE.test(w)) return true;
+        if (i && /^(?:stopped|started|finished|kept)$/i.test(w) && /ing\b/i.test(words[i + 1] || '')) return true;
+        if (i && PAST_MAYBE_RE.test(w) && !NOT_PAST_RE.test(w) && !/\b(?:be|being|is|are|gets?|getting)\b/i.test(before)
+          && AFTER_PAST_RE.test(w === words[i] ? words.slice(i + 1).join(' ') : '')) return true;
+      }
+      return false;
+    }
+
+    // No year and no tense: "Dec 21 movie night", typed on the 25th, is four days
+    // ago rather than a year away. Not for tasks, nor for days that come every year.
+    const EVERY_YEAR_RE = /\b(?:birthday|b-?day|anniversary|every|yearly|annual(?:ly)?|next|upcoming)\b/i;
+    function isJustPast(date, now, words, mode) {
+      const days = (now.getTime() - date.getTime()) / 86400000;
+      const text = words.replace(STT_OPENER_RE, '').replace(DATE_HEAD_RE, '');
+      return mode !== 'todo' && days > 0 && days <= 30 && !EVERY_YEAR_RE.test(text) && !/\b(?:by|until|till|before)\s/i.test(text)
+        && !ACTION_VERBS.test(text) && !TODO_ANYWHERE_RE.test(text) && !FUTURE_INTENT_RE.test(text) && !TODO_LIST_RE.test(text)
+        && !/\b(?:is|are|will\s+be)\s+\w+ing\b|\bcoming\b/i.test(text);
     }
 
     const ACTION_VERBS = /^(?:(?:hey|okay|ok)\s+alden[,:\s]+|(?:um|uh)[,\s]+|note\s+to\s+self[,:\s]+)*(remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to|need\s+to|have\s+to|gotta|todo:?|task:?|\[\]|-\s*\[\s*\]|walk|feed|water|wash|clean|tidy|vacuum|mop|sweep|mow|trim|cook|bake|defrost|pack|unpack|pick\s+up|drop\s+off|return|renew|cancel|confirm|follow\s+up|reply|respond|prep|prepare|plan|organize|sort|file|back\s*up|update|upgrade|install|set\s*up|charge|refill|restock|grab|get|bring|take\s+out|take|put\s+away|move|hang|fold|iron|paint|sign|print|scan|mail|ship|deliver|donate|recycle|replace|swap|register|apply|submit|upload|download|export|sync|archive|delete|clear|reset|check|verify|test|debug|deploy|release|merge|study|practice|read|watch|listen|stretch|meditate|book|reserve|schedule|reschedule|invite|ask|tell|remind|ping|dm|text|email|call|visit|meet|pay|transfer|deposit|withdraw|budget|invoice|order|buy|shop|sell|repair|fix|wrap|lock|unlock|turn\s+off|turn\s+on|unplug|plug\s+in|start|stop|finish|complete|draft|edit|proofread|design|build|make|create|write|send|review|research|look\s+up|find|compare|decide|choose|exercise|work\s+out|run|jog|swim)\b/i;
@@ -45,7 +108,10 @@
       // "read", "put", "set" ... look the same in both tenses: at the start, with
       // no subject and no past-time cue, they are an instruction ("Read ch. 4").
       const sameForm = /^(?:read|put|set|cut|quit|shut|let|hit|cost|spread)\b/i.test(text) && !PAST_CUE_RE.test(text);
-      if (detectPastTense(text) && !sameForm) sc.log += 4;
+      if (detectPastTense(text) && !sameForm) {
+        // A sentence with its own subject counts a little less, so notes stay notes.
+        sc.log += PAST_TENSE_VERBS.test(text) ? 4 : ctx.dateDetected || ctx.hasTime ? 3 : 1;
+      }
       if (PAST_ANYWHERE_RE.test(text) && !FUTURE_INTENT_RE.test(text)) sc.log += 2;
       if (PAST_CUE_RE.test(text) && !FUTURE_INTENT_RE.test(text)) sc.log += 3;
       if (LOG_STATE_RE.test(text)) sc.log += 2;
@@ -1176,7 +1242,7 @@
                 targetDate = new Date(yy, mm - 1, dd, 9, 0, 0, 0);
                 if (!slashDate[3]) {
                   if (isPastTense && targetDate.getTime() > todayMid) targetDate.setFullYear(targetDate.getFullYear() - 1);
-                  else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000) targetDate.setFullYear(targetDate.getFullYear() + 1);
+                  else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000 && !isJustPast(targetDate, now, words, composer.mode)) targetDate.setFullYear(targetDate.getFullYear() + 1);
                 }
                 if (targetDate.getTime() < todayMid) isPastExplicit = true;
                 dateDetected = true;
@@ -1187,7 +1253,7 @@
               targetDate = new Date(explicitYear !== null ? explicitYear : now.getFullYear(), parseMonthToken(monthDay[1]), parseInt(monthDay[2], 10), 9, 0, 0, 0);
               if (explicitYear === null) {
                 if (isPastTense && targetDate.getTime() > todayMid) targetDate.setFullYear(targetDate.getFullYear() - 1);
-                else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000) targetDate.setFullYear(targetDate.getFullYear() + 1);
+                else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000 && !isJustPast(targetDate, now, words, composer.mode)) targetDate.setFullYear(targetDate.getFullYear() + 1);
               }
               if (targetDate.getTime() < todayMid) isPastExplicit = true;
               dateDetected = true;
@@ -1197,7 +1263,7 @@
               targetDate = new Date(explicitYear !== null ? explicitYear : now.getFullYear(), parseMonthToken(dayMonth[2]), parseInt(dayMonth[1], 10), 9, 0, 0, 0);
               if (explicitYear === null) {
                 if (isPastTense && targetDate.getTime() > todayMid) targetDate.setFullYear(targetDate.getFullYear() - 1);
-                else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000) targetDate.setFullYear(targetDate.getFullYear() + 1);
+                else if (!isPastTense && targetDate.getTime() < now.getTime() - 86400000 && !isJustPast(targetDate, now, words, composer.mode)) targetDate.setFullYear(targetDate.getFullYear() + 1);
               }
               if (targetDate.getTime() < todayMid) isPastExplicit = true;
               dateDetected = true;
@@ -1552,7 +1618,7 @@
           .replace(/^\s*(?:remind\s+me\s+to|remember\s+to|don'?t\s+forget\s+to)\s+/i, '')
           .replace(/\b(?:on|at|by|from|for|around|about|duration:?)\s+(?=#|$)/gi, ' ')
           .replace(/\s+/g, ' ')
-          .replace(/^[\s,.\-]+|[\s,.\-]+$/g, '');
+          .replace(/^[\s,.:;\-]+|[\s,.\-]+$/g, '');
         // The date was part of the sentence ("Yesterday was hard"): keep it all.
         if ((/^(?:['’]s|was|is|were|are|had|has|felt|feels|flew|of|or|but)\b/i.test(cleanText) && !text.toLowerCase().startsWith(cleanText.slice(0, 3).toLowerCase()))
           || /\b(?:the|an?|my|our|his|her|their|every|each|of|or|moved\s+to|pushed\s+to)$|\b(?:the|a|my)\s+(?:was|is|were|felt)\b/i.test(cleanText)) cleanText = text;
