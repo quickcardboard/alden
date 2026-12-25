@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.ImageDecoder;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricPrompt;
 import android.net.Uri;
@@ -482,6 +483,36 @@ public class AldenWidgetPlugin extends Plugin {
         } catch (Exception ignored) {
         }
         return "";
+    }
+
+    /** A picture from another app, at most 1080 px and the right way up; "" when it can't be read. */
+    static String decodeSharedPicture(Context ctx, Uri uri) {
+        final int max = 1080;
+        try {
+            Bitmap bmp;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.getContentResolver(), uri), (d, info, src) -> {
+                    int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+                    float k = Math.min(1f, (float) max / Math.max(w, h));
+                    d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    d.setTargetSize(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
+                });
+            } else {
+                BitmapFactory.Options o = new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                try (InputStream is = ctx.getContentResolver().openInputStream(uri)) { BitmapFactory.decodeStream(is, null, o); }
+                o.inSampleSize = 1;
+                while (Math.max(o.outWidth, o.outHeight) / o.inSampleSize > max * 1.5) o.inSampleSize *= 2;
+                o.inJustDecodeBounds = false;
+                try (InputStream is = ctx.getContentResolver().openInputStream(uri)) { bmp = BitmapFactory.decodeStream(is, null, o); }
+            }
+            if (bmp == null) return "";
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            bmp.compress(Bitmap.CompressFormat.JPEG, 82, out);
+            return "data:image/jpeg;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+        } catch (Exception | OutOfMemoryError e) {
+            return "";
+        }
     }
 
     @PluginMethod

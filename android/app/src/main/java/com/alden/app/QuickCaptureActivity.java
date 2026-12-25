@@ -1,9 +1,11 @@
 package com.alden.app;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
@@ -62,12 +64,19 @@ public class QuickCaptureActivity extends BridgeActivity {
             AldenWidgetPlugin.setPendingLaunch("voice_wait", initialMode, "", "", true);
         } else if ("camera".equals(initialAction)) {
             AldenWidgetPlugin.setPendingLaunch("photo_wait", initialMode, "", "", true);
+        } else if ("share".equals(initialAction)) {
+            // Text is ready at once; a picture is read first (see openShared).
+            AldenWidgetPlugin.setPendingLaunch(sharedPicture(launchIntent) != null ? "photo_wait" : "share",
+                    initialMode, "", sharedText(launchIntent), true);
         } else {
             AldenWidgetPlugin.setPendingLaunch(initialAction, initialMode, initialEntryId, "", true);
         }
 
+        final Uri initialPicture = "share".equals(initialAction) ? sharedPicture(launchIntent) : null;
+        final String initialShared = sharedText(launchIntent);
         if (launchIntent != null) {
             launchIntent.removeExtra("alden_action");
+            launchIntent.removeExtra("alden_shared");
             launchIntent.removeExtra("alden_mode");
             launchIntent.removeExtra("alden_entry_id");
         }
@@ -120,6 +129,8 @@ public class QuickCaptureActivity extends BridgeActivity {
             getWindow().getDecorView().post(() -> launchDirectSpeech(modeToRun));
         } else if ("camera".equals(actToRun)) {
             getWindow().getDecorView().post(() -> launchDirectPhotoChooser(modeToRun));
+        } else if (initialPicture != null) {
+            openShared(initialShared, initialPicture);
         }
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
@@ -251,6 +262,36 @@ public class QuickCaptureActivity extends BridgeActivity {
         }
     }
 
+    private static String sharedText(Intent intent) {
+        String s = intent != null ? intent.getStringExtra("alden_shared") : null;
+        return s != null ? s : "{}";
+    }
+
+    private static Uri sharedPicture(Intent intent) {
+        ClipData clip = intent != null ? intent.getClipData() : null;
+        return clip != null && clip.getItemCount() > 0 ? clip.getItemAt(0).getUri() : null;
+    }
+
+    /** What another app shared (ShareActivity). The picture may come from the cloud: read it off the main thread. */
+    private void openShared(String shared, Uri picture) {
+        if (picture == null) {
+            dispatchOverlayPayload("share", "notes", "", shared, true);
+            return;
+        }
+        new Thread(() -> {
+            String payload = shared;
+            try {
+                String dataUrl = AldenWidgetPlugin.decodeSharedPicture(getApplicationContext(), picture);
+                payload = new JSONObject(shared).put("image", dataUrl).put("failed", dataUrl.isEmpty()).toString();
+            } catch (Exception ignored) {
+            }
+            final String ready = payload;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) dispatchOverlayPayloadWithRetry("share", "notes", "", ready);
+            });
+        }).start();
+    }
+
     private void cleanupPendingPhoto() {
         if (pendingPhotoPath != null) {
             try {
@@ -318,6 +359,12 @@ public class QuickCaptureActivity extends BridgeActivity {
         intent.removeExtra("alden_mode");
         intent.removeExtra("alden_entry_id");
 
+        if ("share".equals(action)) {
+            String shared = sharedText(intent);
+            intent.removeExtra("alden_shared");
+            openShared(shared, sharedPicture(intent));
+            return;
+        }
         if ("voice".equals(action)) {
             getWindow().getDecorView().post(() -> launchDirectSpeech(modeFinal));
             return;

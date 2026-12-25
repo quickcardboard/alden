@@ -252,6 +252,49 @@
       } catch (e) {}
     }
 
+    // --- SAVED FROM ANOTHER APP (the phone's Share menu, ShareActivity) ---
+    // Kept as a note: nothing is read out of a stranger's words, no dates and no
+    // tasks. #saved makes them easy to find and keeps them out of Alden's cards.
+    const SAVED_RE = /(?:^|\s)#saved\b/i;
+    const TRACKING_RE = /^(?:utm_\w+|fbclid|gclid|dclid|msclkid|igsh|igshid|mc_cid|mc_eid|si|ref_src|ref_url|share_id|_r|_t)=/i;
+    function cleanLink(url) {
+      const [, base, query, hash] = url.match(/^([^?#]*)(?:\?([^#]*))?(#.*)?$/);
+      const kept = (query || '').split('&').filter(p => p && !TRACKING_RE.test(p));
+      return base + (kept.length ? `?${kept.join('&')}` : '') + (hash || '').replace(/:~:text=.*$/, '').replace(/^#$/, '');
+    }
+    function sharedNoteText({ title, text } = {}) {
+      const links = [];
+      const body = String(text || '').slice(0, 8000).replace(/https?:\/\/[^\s<>"]+/gi, u => {
+        const link = cleanLink(u);
+        if (!links.includes(link)) links.push(link);
+        return ' ';
+      }).split('\n').map(l => l.replace(/[^\S\n]+/g, ' ').trim()).filter(Boolean).join('\n');
+      let head = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      if (/^https?:/i.test(head) || body.toLowerCase().includes(head.toLowerCase())) head = '';
+      if (!head && !body && links.length) head = `Saved from ${links[0].replace(/^https?:\/\/(?:www\.|m\.)?/i, '').split(/[/?#:]/)[0]}`;
+      const parts = [head, body, ...links].filter(Boolean);
+      return parts.length ? `${parts.join('\n')}\n#saved` : '';
+    }
+    function openShared(detail) {
+      let shared = {};
+      try { shared = JSON.parse(detail.transcript || '{}') || {}; } catch (e) {}
+      const text = sharedNoteText(shared), photo = /^data:image\//.test(shared.image || '') ? shared.image : '';
+      const input = document.getElementById('overlay-input'), ov = document.getElementById('capture-overlay');
+      // Something is still being written in the pop-up: add to it, never replace it.
+      const adding = ov.classList.contains('is-open') && (input.value.trim() || (state.composers.overlay && state.composers.overlay.photo));
+      if (!adding) openOverlay(text ? 'notes' : 'log', { skipKbd: true });
+      if (text) input.value = adding && input.value.trim() ? `${input.value.trimEnd()}\n${text}` : text;
+      if (photo && !state.composers.overlay.photo) showOverlayPhoto(photo);
+      if (text) updateComposerLive('overlay');
+      if (shared.failed) showToast('That picture could not be opened');
+    }
+    function showOverlayPhoto(dataUrl) {
+      state.composers.overlay.photo = dataUrl;
+      document.getElementById('overlay-photo-img').src = dataUrl;
+      document.getElementById('overlay-photo-label').textContent = 'Photo attached';
+      document.getElementById('overlay-photo-preview').classList.remove('hidden');
+    }
+
     function handleWidgetLaunchAction(detail) {
       if (!detail || !detail.action) return;
       const sig = `${detail.action}|${detail.mode || ''}|${detail.entryId || ''}|${detail.transcript || ''}`;
@@ -284,19 +327,15 @@
           openOverlayForEdit(detail.entryId);
           return;
         }
+        if (action === 'share') {
+          openShared(detail);
+          return;
+        }
         if (action === 'photo_result') {
           const camMode = detail.mode === 'auto' ? 'log' : (['log', 'notes', 'todo'].includes(detail.mode) ? detail.mode : 'log');
           const dataUrl = String(detail.transcript || '').trim();
           openOverlay(camMode);
-          if (dataUrl && state.composers.overlay) {
-            state.composers.overlay.photo = dataUrl;
-            const img = document.getElementById('overlay-photo-img');
-            const lbl = document.getElementById('overlay-photo-label');
-            const prev = document.getElementById('overlay-photo-preview');
-            if (img) img.src = dataUrl;
-            if (lbl) lbl.textContent = 'Photo attached';
-            if (prev) prev.classList.remove('hidden');
-          }
+          if (dataUrl && state.composers.overlay) showOverlayPhoto(dataUrl);
           return;
         }
         if (action === 'voice_result') {

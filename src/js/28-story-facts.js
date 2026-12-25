@@ -73,7 +73,7 @@
     function storyMoments(now) {
       const end = now.getTime();
       return db.entries.map(e => {
-        if (!e || e.fromCalendar || typeof e.text !== 'string') return null;
+        if (!e || e.fromCalendar || typeof e.text !== 'string' || SAVED_RE.test(e.text)) return null; // someone else's words
         const isTodo = e.type === 'todo';
         if (isTodo && (!e.completedAt || e.completedLogId)) return null; // its "Completed:" log counts instead
         const at = new Date(isTodo ? e.completedAt : e.timestamp).getTime();

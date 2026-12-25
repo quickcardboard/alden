@@ -6,6 +6,7 @@
     <string name="custom_url_scheme">com.alden.app</string>
     <string name="widget_label">Alden Quick Capture</string>
     <string name="widget_description">Quick capture &amp; timeline widget for Alden</string>
+    <string name="share_label">Save to Alden</string>
     <string name="dictation_listening">Listening…</string>
     <string name="dictation_hint">Still listening. Take your time.</string>
     <string name="dictation_cancel">Cancel</string>
