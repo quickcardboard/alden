@@ -106,7 +106,8 @@
             </div>
             <div id="rail-search-wrap" class="ql-search relative flex-1 min-w-[150px]">
               <svg class="ql-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="timeline-search" type="search" enterkeyhint="search" autocomplete="off" oninput="renderRailFeed(); renderSearchDates('timeline')" onkeydown="onSearchKeydown(event, 'timeline')" placeholder="Search, #tag or a date" class="ql-search-input" />
+              <div id="timeline-search-marks" class="ql-search-input ql-search-marks" aria-hidden="true"></div>
+              <input id="timeline-search" type="search" enterkeyhint="search" autocomplete="off" oninput="renderRailFeed()" onscroll="syncSearchMarks('timeline')" onkeydown="onSearchKeydown(event, 'timeline')" placeholder="Search, #tag or a date" class="ql-search-input" />
               <button type="button" id="timeline-search-clear" onclick="clearSearchInput('timeline')" aria-label="Clear search" class="ql-search-clear hidden">✕</button>
             </div>
             <div id="timeline-search-dates" class="ql-search-dates hidden"></div>
@@ -132,7 +133,8 @@
             </div>
             <div id="todo-search-wrap" class="ql-search relative flex-1 min-w-[150px]">
               <svg class="ql-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7.5"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-              <input id="todo-search" type="search" enterkeyhint="search" autocomplete="off" oninput="renderTodos(); renderSearchDates('todo')" onkeydown="onSearchKeydown(event, 'todo')" placeholder="Search, #tag or a date" class="ql-search-input" />
+              <div id="todo-search-marks" class="ql-search-input ql-search-marks" aria-hidden="true"></div>
+              <input id="todo-search" type="search" enterkeyhint="search" autocomplete="off" oninput="renderTodos()" onscroll="syncSearchMarks('todo')" onkeydown="onSearchKeydown(event, 'todo')" placeholder="Search, #tag or a date" class="ql-search-input" />
               <button type="button" id="todo-search-clear" onclick="clearSearchInput('todo')" aria-label="Clear search" class="ql-search-clear hidden">✕</button>
             </div>
             <div id="todo-search-dates" class="ql-search-dates hidden"></div>

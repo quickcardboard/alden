@@ -388,8 +388,9 @@
       const inp = document.getElementById(`${which}-search`);
       if (!host || !inp) return;
       const keys = searchDateKeys(inp.value, which !== 'todo');
-      host.classList.toggle('hidden', !keys.length);
-      host.innerHTML = keys.map((key, i) => {
+      const said = (state.searchSaid || {})[which];
+      host.classList.toggle('hidden', !keys.length && !said);
+      host.innerHTML = (said ? `<p class="ql-search-said" role="status"><span><b>${escapeHTML(said[0])}</b>${escapeHTML(said[1])}</span><button type="button" onclick="searchExactly('${which}')">Exact words</button></p>` : '') + keys.map((key, i) => {
         const [y, m, d] = key.split('-').map(Number);
         const label = new Date(y, m - 1, d).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: y !== new Date().getFullYear() ? 'numeric' : undefined });
         return `<button type="button" onclick="goToSearchDate('${which}', '${key}')" class="ql-btn ${i ? 'ql-btn-quiet' : 'ql-btn-soft'} ql-btn-sm">Go to ${escapeHTML(label)}</button>`;

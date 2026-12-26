@@ -282,6 +282,7 @@ Add any new sheet of that kind to the list.
 | 24-export | export + clear data |
 | 25-render-rows | row rendering, `escapeHTML`, `jsArg`, hashtags |
 | 26-goto-date | full-screen calendar, year drum |
+| 26-search | search in words: `readSearch(raw, entries)` gives the lists their test, the tints and the line below the field. Falls back to the plain search when it understands nothing, or would find nothing where the plain one does |
 | 27-render-feeds | `renderRailFeed`, `renderTodos`, `renderAll` |
 | 28-story-facts | Alden's cards: finds what to say, when a card is due, `db.settings.story` |
 | 29-story-draw | draws the cards and Alden (cat / puppy) as SVG |

@@ -498,6 +498,19 @@
     /* Holidays and birthdays beside the date (dayEventsHTML) */
     .ql-day-events { min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted-foreground); padding: 6px 0; margin: -6px 0; }
 
+    /* What a search understood (26-search.js): tints behind the words of the field. */
+    .ql-search { isolation: isolate; border-radius: 999px; background: var(--card); }
+    .ql-search-marks { position: absolute; inset: 0; z-index: 0; background: transparent; border-color: transparent; clip-path: inset(0 2.4rem 0 2.2rem); display: flex; align-items: center; overflow: hidden; white-space: pre; color: transparent; pointer-events: none; }
+    .ql-search-marks > span { flex-shrink: 0; }
+    .ql-search-marks + input { background: transparent; position: relative; }
+    .ql-search-marks mark { --c: var(--ql-col-log); color: transparent; border-radius: 4px; background: color-mix(in srgb, var(--c) 22%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 22%, transparent); }
+    .ql-search-marks mark.is-word { --c: var(--ql-col-notes); }
+    .ql-search-marks mark.is-date { --c: var(--ql-col-todo); }
+    .ql-search-marks mark.is-mood { --c: var(--ql-accent); }
+    .ql-search-said { flex-basis: 100%; display: flex; align-items: flex-start; gap: 10px; justify-content: space-between; margin: 0; padding: 2px 4px; font-size: 12.5px; line-height: 1.45; color: var(--muted-foreground); }
+    .ql-search-said b { color: var(--foreground); font-weight: 700; }
+    .ql-search-said button { flex-shrink: 0; padding: 6px 2px; margin-block: -6px; font-weight: 600; color: color-mix(in srgb, var(--ql-accent) 72%, var(--foreground)); }
+
     /* The card after saving in Auto (30-saved-card.js), above the + button */
     #saved-card {
       position: fixed; z-index: 79; left: 50%; width: min(calc(100vw - 24px), 420px); box-sizing: border-box;

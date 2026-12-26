@@ -27,6 +27,8 @@
       const filterByTag = (e) => !state.hashtagFilter || e.text.toLowerCase().includes(state.hashtagFilter.toLowerCase());
       const filterByDate = (e) => !dateFilter || toLocalDateKey(e.timestamp) === dateFilter;
 
+      const search = readSearch(document.getElementById('timeline-search').value, db.entries.filter(e => !e.archived && filterByTab(e) && filterByTag(e) && filterByDate(e)));
+
       // Active hashtag pill
       const tagPill = document.getElementById('active-hashtag-pill');
       if (state.hashtagFilter) {
@@ -49,7 +51,7 @@
 
       const futures = db.entries
         .filter(e => e.isFuture && !e.archived && filterByTab(e) && filterByTag(e) && filterByDate(e))
-        .filter(e => !q || e.text.toLowerCase().includes(q))
+        .filter(e => !search || search.test(e))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
       railDayEvents = new Map();
       const beside = tab === 'notes' || dateFilter || q || state.hashtagFilter ? () => false : isBesideDate;
@@ -77,15 +79,17 @@
       const rollOverdue = db.settings.autoRollMissedTodos !== false && tab === 'timeline' && !dateFilter;
       const rolledMissed = rollOverdue
         ? db.entries
-            .filter(e => isOverdueTodo(e) && filterByTag(e) && (!q || e.text.toLowerCase().includes(q)))
+            .filter(e => isOverdueTodo(e) && filterByTag(e) && (!search || search.test(e)))
             .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))
         : [];
       const rolledIds = new Set(rolledMissed.map(e => e.id));
 
       const past = db.entries
         .filter(e => !e.isFuture && !e.archived && !isTucked(e) && !pinnedIds.has(e.id) && !rolledIds.has(e.id) && filterByTab(e) && filterByTag(e) && filterByDate(e))
-        .filter(e => !q || e.text.toLowerCase().includes(q))
+        .filter(e => !search || search.test(e))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+      showSearchRead('timeline', search, futures.length + rolledMissed.length + past.length);
 
       const el = document.getElementById('timeline-list');
       if (!futures.length && !rolledMissed.length && !pinnedTodos.length && !past.length && !jumpedKey) {
@@ -239,7 +243,8 @@
           html += `</div>`;
         }
 
-        html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
+        const todayIn = !q || rolledMissed.length || past.some(e => toLocalDateKey(e.timestamp) >= todayKey);
+        if (todayIn) html += renderDateDividerHTML(todayKey, 'TODAY', true, jumpedKey === todayKey);
 
         if (rolledMissed.length) {
           html += `<div data-overdue-rolled="1" class="mb-1.5 pb-1.5 border-b" style="border-color: var(--ql-overdue-border);">`;
@@ -383,9 +388,10 @@
     function updateTodoTabCount() {
       const dateFilter = state.activeDateFilter;
       const q = ((document.getElementById('todo-search') && document.getElementById('todo-search').value) || '').toLowerCase().trim();
+      const search = readSearch(q, db.entries.filter(e => e.type === 'todo'));
       const n = db.entries.filter(e => e.type === 'todo' && !e.isFuture && !e.archived
         && (!dateFilter || toLocalDateKey(e.timestamp) === dateFilter)
-        && (!q || (e.text || '').toLowerCase().includes(q))).length;
+        && (!search || search.test(e))).length;
       const el = document.getElementById('tab-todo-count');
       if (el) el.textContent = n ? `${n}` : '';
     }
@@ -398,7 +404,8 @@
       const tdClear = document.getElementById('todo-search-clear');
       if (tdClear) tdClear.classList.toggle('hidden', q.length === 0);
       const filterByDate = (e, useCompleted = false) => !dateFilter || toLocalDateKey(useCompleted ? (e.completedAt || e.timestamp) : e.timestamp) === dateFilter;
-      const filterByQ = (e) => !q || (e.text || '').toLowerCase().includes(q);
+      const search = readSearch(q && document.getElementById('todo-search').value, db.entries.filter(e => e.type === 'todo' && filterByDate(e, e.archived)));
+      const filterByQ = (e) => !search || search.test(e);
 
       const todoDatePill = document.getElementById('todo-date-pill');
       if (todoDatePill) {
@@ -438,6 +445,7 @@
       const finished = db.entries
         .filter(e => e.type === 'todo' && e.archived && filterByDate(e, true) && filterByQ(e))
         .sort((a, b) => new Date(b.completedAt || b.timestamp) - new Date(a.completedAt || a.timestamp));
+      showSearchRead('todo', search, allFuture.length + allActive.length + finished.length);
       const done = finished.filter(e => !e.hiddenFromTodoArchive);
       const archived = finished.filter(e => e.hiddenFromTodoArchive);
 
