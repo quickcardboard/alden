@@ -811,7 +811,7 @@ test('v13: clickable date/time ONLY when isGCalSynced(e) is true (accent color)'
   run('db.settings.gcal.connected = true;');
   const syncedRow = run('renderRailRow(' + JSON.stringify(fut) + ', 0, 1, { compact: false, isFuture: true })');
   assert.ok(syncedRow.includes('openInGoogleCalendar'), 'synced future todo date should be clickable');
-  assert.ok(syncedRow.includes('color: var(--ql-accent);'), 'synced date should use accent color');
+  assert.ok(syncedRow.includes('color: var(--ql-accent-text);'), 'synced date should use accent color');
   // Disconnected => NOT clickable
   run('db.settings.gcal.connected = false;');
   const unsyncedRow = run('renderRailRow(' + JSON.stringify(fut) + ', 0, 1, { compact: false, isFuture: true })');
