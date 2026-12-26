@@ -130,6 +130,18 @@
       return sc;
     }
 
+    // --- EVENTS: something that will happen, kept as a log with a date to come ---
+    // Only when what is left without its date opens with the event itself ("Dentist",
+    // "Hockey game with Sam"). Anything that asks for doing something, and anything
+    // unsure, stays a to-do: a forgotten to-do is worse than a needless checkbox.
+    const EVENT_WORDS = "appointments?|appt|dentist|doctor|physio|therapy|check-?up|haircut|massage|surgery|scan|vet|meeting|standup|interview|conference|webinar|workshop|class|lecture|lesson|exam|midterm|seminar|training|orientation|graduation|party|birthday|bday|wedding|anniversary|funeral|shower|reunion|baptism|bbq|barbecue|picnic|potluck|breakfast|brunch|lunch|dinner|supper|drinks|coffee|date\\s+night|game\\s+night|movie\\s+night|movie|concert|show|recital|play|musical|festival|parade|fair|exhibition|game|match|tournament|race|marathon|practice|rehearsal|tryouts?|yoga|pilates|gym|hike|camping|flight|train|ferry|cruise|trip|vacation|holiday|sleepover|playdate|field\\s+trip|service|mass|gala|fundraiser|open\\s+house|book\\s+club";
+    const EVENT_RE = new RegExp(`^(?:[\\p{L}\\p{N}'’&.-]+\\s+){0,3}(?:${EVENT_WORDS})(?=$|\\s*[-–—,.!:(@&#]|\\s+(?:with|w|at|in|on|to|from|for|and|by|near|@|#)(?:\\s|$|\\/|#))`, 'iu');
+    const ERRAND_RE = /\b(?:call|email|text|buy|get|book|confirm|cancel|pay|send|prep|prepare|order|bring|remind|remember|reschedule|schedule|rsvp|pack|plan|find|pick|print|submit|sign|register|return|review|write|finish|make|wrap|clean|ask|tell|check|need|needs|must|should|todo|due|deadline)\b/i;
+    function looksLikeEvent(words, clean) {
+      return !TODO_LIST_RE.test(words) && !TODO_ANYWHERE_RE.test(words) && !ERRAND_RE.test(words)
+        && !ACTION_VERBS.test(clean) && clean.length <= 120 && !clean.includes('\n') && EVENT_RE.test(clean);
+    }
+
     function classifyEntryType(raw, ctx = {}) {
       const sc = classifyEntryScores(raw, ctx);
       const best = Math.max(sc.log, sc.todo, sc.notes);
@@ -1653,9 +1665,11 @@
       const lead = rawText.length - rawText.trimStart().length;
       if (lead) mergedRanges.forEach(r => { r.start += lead; r.end += lead; });
 
-      // Strictly enforce: Logs are ALWAYS current or past; ONLY To-Dos are future entries.
-      if (isFuture && type === 'log') {
-        type = 'todo';
+      // A log can have a date to come when it was chosen, or when it is clearly an
+      // event. What repeats is always a to-do: its next date is set by finishing it.
+      if (isFuture && type !== 'notes') {
+        const event = repeat === 'none' && (composer.mode === 'log' || (composer.mode === 'auto' && looksLikeEvent(words, cleanText)));
+        type = event ? 'log' : 'todo';
       }
 
       return {
@@ -1664,7 +1678,7 @@
         matchedRanges: mergedRanges,
         timestamp: targetDate.toISOString(),
         hasTime: hasTime,
-        isFuture: isFuture && type === 'todo',
+        isFuture: isFuture && type !== 'notes',
         dateDetected: dateDetected || hasTime,
         dayInText,
         repeat,

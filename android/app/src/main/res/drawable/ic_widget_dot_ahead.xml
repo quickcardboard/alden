@@ -1,0 +1,11 @@
+<!-- An event to come: the log's dot, hollow. Tinted by AldenWidgetService. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="20dp"
+    android:height="20dp"
+    android:viewportWidth="20"
+    android:viewportHeight="20">
+    <path
+        android:pathData="M10,5.5a4.5,4.5 0,1 1,0 9a4.5,4.5 0,1 1,0 -9z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2" />
+</vector>

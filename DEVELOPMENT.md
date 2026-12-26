@@ -104,10 +104,11 @@ db = {
 | `id` | unique string. New ids come from `nextEntryId(prefix)`. Never reuse. |
 | `type` | `'log'`, `'notes'` or `'todo'` |
 | `text` | raw text, may contain `#hashtags` and (notes) `**bold**`/`*italic*` |
-| `timestamp` | ISO string. For future to-dos, the due time. |
+| `timestamp` | ISO string. For future entries, when it is due or happens. |
 | `hasTime` | false = all-day / date only. Stored as 9:00 local time; calendars give midnight UTC (`calendarStart()`), and copies saved that way before 17.15 are put right on load and restore (`fixOldAllDay()`) |
 | `isDated` | false = undated to-do (pinned list) |
-| `isFuture` | to-do due in the future (shown in "Upcoming") |
+| `isFuture` | still to come: a to-do that is due later, or an event (a `log` with a date ahead). Never on notes |
+| `madeTodo` | a calendar event the person turned into a to-do: `eventsToLogs()` leaves it alone |
 | `archived`, `completedAt` | completed to-dos |
 | `hiddenFromTodoArchive` | completed and archived off the Done section |
 | `dismissedParse` | words the user tapped to keep as plain text |
@@ -115,6 +116,17 @@ db = {
 | `remindBefore` | minutes the alert comes before the entry's time ("remind me 30 minutes before …"), or null |
 | `photo` | `null`, a `data:` URL, or `idb:<key>` (see storage) |
 | `gcal*`, `fromCalendar` | link to a device calendar event — must be preserved |
+
+### Events are logs with a date to come
+
+There is no event type. "Dentist Tuesday 2pm" and everything pulled from the
+calendar is a `log` with `isFuture`: a hollow dot, no checkbox. When its time
+passes, `settleDueTodos()` clears `isFuture` and it is an ordinary log, never
+overdue. What the parser takes for an event is decided by `looksLikeEvent()`
+(`12-parser.js`); anything it isn't sure of stays a to-do, and so does anything
+that repeats. All-day calendar events (holidays, birthdays) have no row of their
+own: `isBesideDate()` puts them next to the date, and a tap opens them as rows.
+The widget does the same from its stored rows (`AldenWidgetProvider.byDay`).
 
 ### The change cycle
 

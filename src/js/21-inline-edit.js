@@ -262,6 +262,7 @@
       const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
 
       item.type = parsed.type;
+      if (item.fromCalendar) item.madeTodo = item.type === 'todo'; // see eventsToLogs
       item.text = finalText;
       item.timestamp = parsed.timestamp;
       item.hasTime = entryHasTime;
@@ -318,14 +319,7 @@
       item.timestamp = dt.toISOString();
       item.hasTime = true;
       const nowFuture = dt.getTime() > Date.now();
-      if (nowFuture && item.type === 'log') {
-        item.type = 'todo';
-        item.isFuture = true;
-        saveDB(); renderAll();
-        showToast('Moved to Upcoming To-Do');
-        return;
-      }
-      item.isFuture = nowFuture && item.type === 'todo';
+      item.isFuture = nowFuture && item.type !== 'notes';
       saveDB(); renderAll(); showToast('Timestamp updated');
     }
 

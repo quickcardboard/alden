@@ -100,6 +100,12 @@
 
     function syncEntryToNativeCalendar(entry) {
       if (!entry || !calendarPlugin()) return Promise.resolve(false);
+      if (entry.type === 'notes' && entry.gcalEventId && !entry.fromCalendar) return unlinkNoteFromCalendar(entry.id);
+      // Once it has happened it is part of the journal: what is written there stays here.
+      if (entry.type === 'log' && !entry.isFuture) {
+        if (entry.fromCalendar && !entry.keptLocal) { entry.keptLocal = true; saveDB(); }
+        return Promise.resolve(false);
+      }
       // Until it is sent, a pull already under way must not overwrite the change.
       if (entry.fromCalendar && !entry.archived && !entry.keptLocal) { entry.gcalEdited = true; saveDB(); }
       return calendarTurn(() => sendToCalendar(entry.id)).catch(() => false);
@@ -154,6 +160,20 @@
       return calendarTurn(() => plugin.deleteEvent({ eventId: String(entry.gcalEventId) })).catch(() => {});
     }
 
+    // Made a note after all: Alden's own event for it goes.
+    function unlinkNoteFromCalendar(id) {
+      const plugin = calendarPlugin();
+      if (!plugin) return Promise.resolve();
+      return calendarTurn(async () => {
+        const e = db.entries.find(x => x.id === id);
+        if (!e || e.type !== 'notes' || !e.gcalEventId || e.fromCalendar) return;
+        const eventId = String(e.gcalEventId);
+        delete e.gcalEventId; delete e.gcalSent;
+        saveDB();
+        if (!e.gcalOff) await plugin.deleteEvent({ eventId });
+      }).catch(() => {});
+    }
+
     // Removing an event of the calendar's own only hides it in Alden.
     function hideCalendarEntry(entry, hidden = true) {
       const list = (db.settings.gcalHidden || []).filter(k => k !== entry.gcalInstanceKey);
@@ -164,7 +184,7 @@
     // Everything that should be on the calendar and isn't yet: saved while the
     // widget was closing, without permission, or in an older version.
     async function sendUnsent() {
-      const ids = db.entries.filter(e => !e.archived && !e.gcalOff
+      const ids = db.entries.filter(e => !e.archived && !e.gcalOff && !(e.type === 'log' && !e.isFuture)
         && (e.fromCalendar ? e.gcalEdited : e.gcalEventId ? unsentToCalendar(e) : isGCalSynced(e))).map(e => e.id);
       let n = 0;
       for (const id of ids) if (await sendToCalendar(id)) n++;
@@ -298,6 +318,18 @@
       return e;
     }
 
+    // Calendar events are logs, with no checkbox and never overdue. Before 1.0.6 they
+    // were to-dos; one the person made a to-do (madeTodo) stays one.
+    function eventsToLogs(e) {
+      if (e.fromCalendar && e.type === 'todo' && !e.archived && !e.madeTodo) { e.type = 'log'; e.isDated = true; }
+      return e;
+    }
+    // Holidays, birthdays: shown beside the date instead of in a row of their own,
+    // until the person changes one or adds a photo to it.
+    function isBesideDate(e) {
+      return !!e.fromCalendar && e.type === 'log' && e.hasTime === false && !e.photo && !e.gcalEdited && !e.keptLocal;
+    }
+
     // Puts what the calendar says into an entry. Returns whether anything changed.
     function takeFromCalendar(entry, ev) {
       const start = calendarStart(ev), timed = !ev.allDay;
@@ -379,7 +411,7 @@
           }
           const start = calendarStart(ev), title = String(ev.title || 'Calendar event').trim();
           // Alden's own, with the link lost: link it again instead of doubling it.
-          const lost = db.entries.find(e => e.type === 'todo' && !e.archived && !e.fromCalendar && (!e.gcalEventId || e.gcalOff)
+          const lost = db.entries.find(e => (e.type === 'todo' || (e.type === 'log' && e.isFuture)) && !e.archived && !e.fromCalendar && (!e.gcalEventId || e.gcalOff)
             && calendarTitle(e) === title && (e.hasTime === false) === !!ev.allDay
             && (ev.allDay ? toLocalDateKey(e.timestamp) === toLocalDateKey(start) : e.timestamp === start.toISOString()));
           if (lost) {
@@ -390,7 +422,7 @@
             continue;
           }
           const entry = {
-            id: 'gcal_' + evId + '_' + ev.startMs, type: 'todo', text: title,
+            id: 'gcal_' + evId + '_' + ev.startMs, type: 'log', text: title,
             timestamp: start.toISOString(), hasTime: !ev.allDay, isDated: true, isFuture: isUpcoming(start, !!ev.allDay),
             notify: !!ev.hasAlarm || !!db.settings.defaultNotify,
             repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,

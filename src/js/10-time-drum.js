@@ -461,7 +461,7 @@
       c.picked.day = c.picked.time = false;
       const text = document.getElementById(`${state.when.scope}-input`)?.value || '';
       const said = parseEntry(text, c);
-      if (said.dateDetected && (said.type === 'log' || !picked)) {
+      if (said.dateDetected && ((said.type === 'log' && !said.isFuture) || !picked)) {
         const words = said.matchedRanges.map(r => text.slice(r.start, r.end).trim().toLowerCase());
         const dates = words.filter(w => parseEntry(w, makeComposerState('todo')).dateDetected);
         c.dismissedParse = [...new Set([...(c.dismissedParse || []), ...(dates.length ? dates : words)])];

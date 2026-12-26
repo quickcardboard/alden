@@ -74,6 +74,7 @@
       if (entry.type === 'notes') {
         return `<span class="w-2.5 h-2.5 rounded-full block shrink-0" style="background: var(--ql-col-notes);"></span>`;
       }
+      if (isFuture) return `<span class="ql-dot-ahead" aria-label="Upcoming"></span>`; // hollow until it happens
       return `<span class="w-2.5 h-2.5 rounded-full block shrink-0" style="background: var(--ql-col-log);"></span>`;
     }
 
@@ -303,11 +304,11 @@
       const yesterdayKey = toLocalDateKey(yDate);
 
       let futureTodos = [];
-      if (mode === 'auto' || mode === 'todo') {
+      if (mode !== 'notes') {
         const futureLimit = Math.max(0, Math.min(10, db.settings.widgetFutureCount ?? 3));
         if (futureLimit > 0) {
           futureTodos = db.entries
-            .filter(e => e.type === 'todo' && e.isFuture && !e.archived)
+            .filter(e => e.type !== 'notes' && e.isFuture && !e.archived && (mode === 'auto' || e.type === mode))
             .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
             .slice(0, futureLimit)
             .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
@@ -338,7 +339,7 @@
         .filter(e => mode === 'auto' || e.type === mode)
         .filter(e => {
           const dk = toLocalDateKey(e.timestamp);
-          return dk === todayKey || dk === yesterdayKey;
+          return dk === todayKey || (dk === yesterdayKey && !isBesideDate(e));
         })
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 

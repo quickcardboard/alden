@@ -66,31 +66,7 @@ public class AldenWidgetService extends RemoteViewsService {
                 JSONArray finished = AldenWidgetProvider.finishDone(arr, prefs, now);
                 if (finished != null) arr = finished;
                 arr = AldenWidgetProvider.byDay(arr, now);
-                for (int i = 0; i < arr.length(); i++) {
-                    JSONObject obj = arr.optJSONObject(i);
-                    if (obj == null) continue;
-                    boolean isDivider = obj.optBoolean("isDivider", false) || "divider".equals(obj.optString("type", ""));
-                    if (isDivider) {
-                        // A separator with nothing under it (other tab, or its
-                        // rows were checked off) gives way to the next one.
-                        if (!items.isEmpty() && AldenWidgetProvider.isDivider(items.get(items.size() - 1))) {
-                            items.remove(items.size() - 1);
-                        }
-                        items.add(obj);
-                        continue;
-                    }
-                    String type = obj.optString("type", "log");
-                    if (!"auto".equals(mode) && !mode.equals(type)) continue;
-                    items.add(obj);
-                }
-                while (!items.isEmpty()) {
-                    JSONObject last = items.get(items.size() - 1);
-                    if (last.optBoolean("isDivider", false) || "divider".equals(last.optString("type", ""))) {
-                        items.remove(items.size() - 1);
-                    } else {
-                        break;
-                    }
-                }
+                items.addAll(AldenWidgetProvider.visible(arr, mode));
             } catch (Exception ignored) {
             }
         }
@@ -166,7 +142,7 @@ public class AldenWidgetService extends RemoteViewsService {
             // Drawn shapes, not text symbols, so they match the app's check boxes:
             // ring = open, dashed ring = upcoming, filled ring with a tick = done.
             rv.setImageViewResource(R.id.widget_item_glyph, justDone ? R.drawable.ic_widget_done
-                    : !"todo".equals(type) ? R.drawable.ic_widget_dot
+                    : !"todo".equals(type) ? (isFuture ? R.drawable.ic_widget_dot_ahead : R.drawable.ic_widget_dot)
                     : isFuture ? R.drawable.ic_widget_todo_future : R.drawable.ic_widget_todo);
             rv.setInt(R.id.widget_item_glyph, "setColorFilter", justDone ? accentColor : (isOverdue ? overdueColor : parsedColor));
             rv.setContentDescription(R.id.widget_item_glyph, !"todo".equals(type) ? null : (justDone ? "Mark as not done" : "Mark as done"));

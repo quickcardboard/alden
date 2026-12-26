@@ -46,7 +46,7 @@ test('a new, empty install gets the intro once; one with entries never', async (
 test('the examples are read by the real parser as the intro says', async () => {
   const p = await open();
   const seen = JSON.parse(p.run(`JSON.stringify(WELCOME_TRIES.map(t => { welcomeUI.text = t; welcomeUI.shown = t.length; renderWelcomeTyped(); return document.getElementById('welcome-typed').innerHTML + '|' + document.getElementById('welcome-read').innerHTML; }))`));
-  assert.match(seen[0], /Dentist <u>Friday 3pm<\/u>\|<b>To-do<\/b> .*3:00/);
+  assert.match(seen[0], /Dentist <u>Friday 3pm<\/u>\|<b>Log<\/b> .*3:00/);
   assert.match(seen[1], /<b>To-do<\/b> No date/);
   assert.match(seen[2], /<b>Log<\/b> Now/);
 });

@@ -28,7 +28,7 @@
       return toLocalDateKey(entry.timestamp) === toLocalDateKey(new Date()) ? formatShortTime(entry.timestamp) : formatShortMonthDay(entry.timestamp);
     }
 
-    // An upcoming to-do whose time has come is no longer upcoming (all-day ones
+    // An upcoming entry whose time has come is no longer upcoming (all-day ones
     // when the day is over). Returns whether anything changed.
     function settleDueTodos(entries, now = Date.now()) {
       const today = toLocalDateKey(new Date(now));

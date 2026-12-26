@@ -63,6 +63,7 @@
         return map[k];
       };
       for (const e of db.entries) {
+        if (isBesideDate(e)) continue;
         if (e.type === 'todo' && e.archived) {
           const k = toLocalDateKey(e.completedAt || e.timestamp);
           ensure(k).done += 1;
@@ -415,12 +416,14 @@
       const idPrefix = opts.idPrefix || 'day-anchor-';
       const isEmpty = !!opts.isEmpty;
       const plusSvg = `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+      const events = opts.idPrefix || opts.noEvents ? '' : dayEventsHTML(dayKey);
       const addBtn = `<button type="button" onclick="openInlineForDate('${jsArg(dayKey)}')" title="Add entry for ${escapeHTML(label)}" aria-label="Add entry for ${escapeHTML(label)}" class="date-add-btn tap-feel shrink-0">${plusSvg}</button>`;
       if (isToday) {
         const todayId = opts.idPrefix === 'todo-day-anchor-' ? 'todo-today-anchor' : 'today-anchor';
         return `
         <div id="${todayId}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none ${isJumped ? 'day-jump-flash' : ''}">
           <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent);">TODAY</span>
+          ${events}
           <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
           ${addBtn}
         </div>
@@ -430,6 +433,7 @@
       return `
               <div id="${idPrefix}${dayKey}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 ${quietCls} select-none ${isJumped ? 'day-jump-flash' : ''}">
                 <span class="font-mono text-[11px] font-semibold shrink-0" style="color: var(--ql-accent);">${escapeHTML(label)}</span>
+                ${events}
                 <div class="flex-1 h-[2px] rounded-full" style="background: var(--card-border);"></div>
                 ${addBtn}
               </div>

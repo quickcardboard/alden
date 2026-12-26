@@ -1,3 +1,19 @@
+    // The holidays and birthdays of each day drawn (see isBesideDate). A tap on them
+    // opens them as rows, to change or remove.
+    let railDayEvents = new Map();
+    function toggleDayEvents(dayKey) {
+      state.openDays = state.openDays || {};
+      state.openDays[dayKey] = !state.openDays[dayKey];
+      triggerHaptic('light');
+      renderRailFeed();
+    }
+    function dayEventsHTML(dayKey) {
+      const names = railDayEvents.get(dayKey);
+      if (!names) return '';
+      const text = names.join(' · ');
+      return `<button type="button" onclick="toggleDayEvents('${jsArg(dayKey)}')" class="ql-day-events" aria-label="${escapeHTML(text)}. Show">${escapeHTML(text)}</button>`;
+    }
+
     function renderRailFeed() {
       beginRowRender('rail');
       const q = (document.getElementById('timeline-search').value || '').toLowerCase().trim();
@@ -35,6 +51,14 @@
         .filter(e => e.isFuture && !e.archived && filterByTab(e) && filterByTag(e) && filterByDate(e))
         .filter(e => !q || e.text.toLowerCase().includes(q))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+      railDayEvents = new Map();
+      const beside = tab === 'notes' || dateFilter || q || state.hashtagFilter ? () => false : isBesideDate;
+      const isTucked = e => beside(e) && !(state.openDays && state.openDays[toLocalDateKey(e.timestamp)]);
+      db.entries.forEach(e => {
+        if (!beside(e) || e.archived) return;
+        const k = toLocalDateKey(e.timestamp);
+        railDayEvents.set(k, [...(railDayEvents.get(k) || []), calendarTitle(e)]);
+      });
 
       // Pinned non-dated active To-Dos (only on Timeline tab when unfiltered)
       let pinnedTodos = [];
@@ -59,7 +83,7 @@
       const rolledIds = new Set(rolledMissed.map(e => e.id));
 
       const past = db.entries
-        .filter(e => !e.isFuture && !e.archived && !pinnedIds.has(e.id) && !rolledIds.has(e.id) && filterByTab(e) && filterByTag(e) && filterByDate(e))
+        .filter(e => !e.isFuture && !e.archived && !isTucked(e) && !pinnedIds.has(e.id) && !rolledIds.has(e.id) && filterByTab(e) && filterByTag(e) && filterByDate(e))
         .filter(e => !q || e.text.toLowerCase().includes(q))
         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
@@ -91,9 +115,10 @@
 
         const futureByDay = new Map();
         for (const e of visibleFutures) {
-          const k = toLocalDateKey(e.timestamp);
+          const k = toLocalDateKey(e.timestamp), tucked = isTucked(e);
+          if (tucked && k === todayKey) continue; // stands beside TODAY
           if (!futureByDay.has(k)) futureByDay.set(k, []);
-          futureByDay.get(k).push(e);
+          if (!tucked) futureByDay.get(k).push(e);
         }
         const pastByDay = new Map();
         for (const e of past) {
@@ -119,7 +144,7 @@
           html += `<div class="future-zone py-1 mb-1">`;
           for (const dayKey of futureDayKeys) {
             const dayEntries = futureByDay.get(dayKey) || [];
-            html += renderDateDividerHTML(dayKey, formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length });
+            html += renderDateDividerHTML(dayKey, dayKey === todayKey ? 'Later today' : formatDateKeyLabel(dayKey), false, dayKey === jumpedKey, { isEmpty: !dayEntries.length, noEvents: dayKey === todayKey });
             dayEntries.forEach((e, i) => {
               html += renderRailRow(e, i, dayEntries.length, {
                 isFuture: true,

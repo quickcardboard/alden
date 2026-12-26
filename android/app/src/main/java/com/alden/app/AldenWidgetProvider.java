@@ -145,7 +145,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
                 else rest.add(o);
             }
             if (row == null) return;
-            row.put("isFuture", false).put("isOverdue", true);
+            row.put("isFuture", false).put("isOverdue", "todo".equals(row.optString("type"))); // an event just happens
             int at = 0;
             for (int i = 0; i < rest.size(); i++) if (rest.get(i).optBoolean("isToday")) at = i + 1;
             rest.add(at, row);
@@ -358,8 +358,8 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         views.setPendingIntentTemplate(R.id.widget_list, templatePi);
 
         int futureCount = prefs.getInt(KEY_FUTURE_COUNT, 0);
-        if (("auto".equals(mode) || "todo".equals(mode)) && futureCount > 0) {
-            int today = todayPosition(prefs.getString(KEY_ENTRIES, "[]"), System.currentTimeMillis());
+        if (futureCount > 0) {
+            int today = todayPosition(prefs.getString(KEY_ENTRIES, "[]"), mode, System.currentTimeMillis());
             if (today > 0) views.setScrollPosition(R.id.widget_list, today + 1);
         }
 
@@ -393,6 +393,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         String yesterday = key.format(cal.getTime());
 
         java.util.ArrayList<org.json.JSONObject> upcoming = new java.util.ArrayList<>(), open = new java.util.ArrayList<>(), past = new java.util.ArrayList<>();
+        StringBuilder beside = new StringBuilder(); // today's holidays and birthdays
         for (int i = 0; i < arr.length(); i++) {
             org.json.JSONObject o = arr.optJSONObject(i);
             if (o == null || isDivider(o)) continue;
@@ -412,8 +413,14 @@ public class AldenWidgetProvider extends AppWidgetProvider {
                 key.setTimeZone(java.util.TimeZone.getDefault());
                 o.put("dayKey", day);
             }
-            boolean isToday = day.equals(today);
-            if (allDay && isToday) {
+            boolean isToday = day.equals(today), isTodo = "todo".equals(o.optString("type"));
+            if (o.optBoolean("besideDate", false) && day.compareTo(today) <= 0) {
+                if (isToday) beside.append(" · ").append(o.optString("text"));
+            } else if (!isTodo && day.compareTo(today) <= 0 && !(allDay && isToday) && at <= now) {
+                int spot = 0; // it has happened: among the other logs, newest first
+                while (spot < past.size() && timeOf(past.get(spot).optString("ts", "")) > at) spot++;
+                past.add(spot, o.put("isFuture", false));
+            } else if (allDay && isToday) {
                 open.add(0, o.put("time", "All day"));
             } else if (day.compareTo(today) < 0 || (isToday && at > 0 && at <= now)) {
                 if (!isToday) o.put("time", dayLabel(day, "MMMd"));
@@ -431,7 +438,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
             last = day;
             out.put(o);
         }
-        out.put(heading("Today").put("isToday", true));
+        out.put(heading("Today" + beside).put("isToday", true).put("keep", beside.length() > 0));
         for (org.json.JSONObject o : open) out.put(o);
         last = today;
         for (org.json.JSONObject o : past) {
@@ -442,6 +449,21 @@ public class AldenWidgetProvider extends AppWidgetProvider {
             out.put(o);
         }
         return out;
+    }
+
+    /** What the widget lists in this mode, without headings that have nothing under them. */
+    static java.util.ArrayList<org.json.JSONObject> visible(org.json.JSONArray arr, String mode) {
+        java.util.ArrayList<org.json.JSONObject> items = new java.util.ArrayList<>();
+        for (int i = 0; i <= arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            if (i < arr.length() && (o == null || (!isDivider(o) && !"auto".equals(mode) && !mode.equals(o.optString("type", "log"))))) continue;
+            if (o == null || isDivider(o)) {
+                int last = items.size() - 1;
+                if (last >= 0 && isDivider(items.get(last)) && !items.get(last).optBoolean("keep", false)) items.remove(last);
+            }
+            if (o != null) items.add(o);
+        }
+        return items;
     }
 
     private static org.json.JSONObject heading(String label) throws org.json.JSONException {
@@ -467,12 +489,12 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     }
 
     /** Row of the "Today" separator: past the upcoming rows and their dates. */
-    private static int todayPosition(String rawEntries, long now) {
+    private static int todayPosition(String rawEntries, String mode, long now) {
         try {
-            org.json.JSONArray arr = byDay(new org.json.JSONArray(rawEntries), now);
-            for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject obj = arr.optJSONObject(i);
-                if (obj != null && isDivider(obj) && obj.optBoolean("isToday", false)) return i;
+            java.util.ArrayList<org.json.JSONObject> rows = visible(byDay(new org.json.JSONArray(rawEntries), now), mode);
+            for (int i = 0; i < rows.size(); i++) {
+                org.json.JSONObject obj = rows.get(i);
+                if (isDivider(obj) && obj.optBoolean("isToday", false)) return i;
             }
         } catch (Exception ignored) {
         }

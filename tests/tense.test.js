@@ -135,7 +135,11 @@ const PLANNED = [
 const wrong = (cases, type) => cases.map(([t, day]) => [t, `${type} ${day}`, read(t).got]).filter(([, want, got]) => want !== got);
 
 test('what happened is a log, on the day it happened', () => assert.deepStrictEqual(wrong(HAPPENED, 'log'), []));
-test('plans stay to-dos, on the day to come', () => assert.deepStrictEqual(wrong(PLANNED, 'todo'), []));
+// An event is a log to come (tests/events.test.js); every other plan is a to-do.
+const EVENTS = new Set(["Dec 21 Mum's birthday", 'Jan 5 dentist', 'Monday dinner with Ted', 'Advanced yoga class Monday', 'Movie night with Fred on Monday', 'Mom called. Dentist on Monday',
+  'Lunch with retired colleagues Monday', 'Lunch with Ned Monday', 'March 3 concert', 'Dec 21 anniversary dinner', 'Movie with Sam on Monday']);
+test('plans stay to-dos, on the day to come', () => assert.deepStrictEqual(wrong(PLANNED.filter(([t]) => !EVENTS.has(t)), 'todo'), []));
+test('events are logs, on the day to come', () => assert.deepStrictEqual(wrong(PLANNED.filter(([t]) => EVENTS.has(t)), 'log'), []));
 test('the title keeps the sentence and loses the date', () => {
   assert.strictEqual(read('On Dec 21, plumber came to fix hot water valve').cleanText, 'Plumber came to fix hot water valve');
   assert.strictEqual(read('Dec 22: car broke down on the highway').cleanText, 'Car broke down on the highway');

@@ -210,7 +210,7 @@
           ]
         },
         entries: [
-          // --- FUTURE (Strictly To-Dos only!) ---
+          // --- FUTURE ---
           makeDemoEntry({ id: 'f6', type: 'todo', text: 'Weekend cabin trip prep #personal', timestamp: dayOffsetISO(12, 10, 0), isFuture: true, notify: true, durationMinutes: 60, reminderTimes: ['10:00'] }),
           makeDemoEntry({ id: 'f5', type: 'todo', text: 'Pay rent #finance', timestamp: nextMonth1st.toISOString(), hasTime: false, isFuture: true, notify: true, repeat: 'monthly', repeatMonthDays: [1] }),
           makeDemoEntry({ id: 'f4', type: 'todo', text: 'Team architecture review #work', timestamp: dayOffsetISO(6, 14, 0), isFuture: true, notify: true, durationMinutes: 90, reminderTimes: ['14:00'] }),

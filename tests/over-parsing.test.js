@@ -36,10 +36,10 @@ const READ = [
   ['went to bed at 11', 'log', '12-21 23:00', 'Went to bed'],
   ['water plants every 3 days starting Sunday', 'todo', '12-27', 'Water plants', 'daily'],
   ['weekly review every Friday at 4', 'todo', '12-25 16:00', 'Weekly review', 'weekly'],
-  ['Christmas dinner at 6', 'todo', '12-25 18:00', 'Christmas dinner'],
+  ['Christmas dinner at 6', 'log', '12-25 18:00', 'Christmas dinner'],
   ['three days from now call Jo', 'todo', '12-25', 'Call Jo'],
   ['remind me to check the oven in 3 minutes', 'todo', '12-22 11:03', 'Check the oven'],
-  ['dinner tomorrow at 7', 'todo', '12-23 19:00', 'Dinner'],
+  ['dinner tomorrow at 7', 'log', '12-23 19:00', 'Dinner'],
   ['take meds daily', 'todo', '12-23', 'Take meds', 'daily'],
   ['see grandma on Christmas', 'todo', '12-25', 'See grandma'],
 ];
@@ -47,7 +47,7 @@ for (const [text, type, when, title, repeat = 'none'] of READ) {
   test(`reads: ${text}`, () => {
     const r = day(text);
     assert.deepStrictEqual([r.type, r.when, r.cleanText, r.repeat], [type, when, title, repeat]);
-    assert.strictEqual(r.isFuture, type === 'todo');
+    assert.strictEqual(r.isFuture, type === 'todo' || /dinner/i.test(title), 'a dinner is an event: a log to come');
   });
 }
 

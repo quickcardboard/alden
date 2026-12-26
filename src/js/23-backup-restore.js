@@ -459,10 +459,10 @@
       const type = raw.type === 'notes' ? 'notes' : (raw.type === 'todo' ? 'todo' : 'log');
       const ts = raw.timestamp && !isNaN(new Date(raw.timestamp).getTime()) ? raw.timestamp : new Date().toISOString();
       const isFuture = typeof raw.isFuture === 'boolean'
-        ? (raw.isFuture && type === 'todo')
+        ? (raw.isFuture && type !== 'notes')
         : (type === 'todo' && !raw.archived && new Date(ts).getTime() > nowMs + 60000);
       const arr = v => Array.isArray(v) ? v : [];
-      return fixOldAllDay(makeDemoEntry(Object.assign({}, raw, {
+      return eventsToLogs(fixOldAllDay(makeDemoEntry(Object.assign({}, raw, {
         id: raw.id ? String(raw.id) : ('res_' + nowMs + '_' + i),
         type,
         text: String(raw.text || ''),
@@ -489,7 +489,7 @@
         ...(raw.completedLogId ? { completedLogId: String(raw.completedLogId) } : {}),
         ...(raw.doneFrom && raw.doneFrom.timestamp ? { doneFrom: { timestamp: String(raw.doneFrom.timestamp), repeatCount: Number(raw.doneFrom.repeatCount) || null } } : {}),
         photo: (typeof raw.photo === 'string' && raw.photo && !raw.photo.startsWith('file:')) ? raw.photo : null
-      })));
+      }))));
     }
 
     // Same type + same minute + same text = the same entry. Used to match

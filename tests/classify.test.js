@@ -5,7 +5,7 @@ const { loadApp } = require('./harness');
 // Auto mode: log vs to-do vs notes. Each case is (text, expected type).
 const cases = [
  ['Buy milk', 'todo'], ['Call mom', 'todo'], ['Need to renew passport', 'todo'], ['Passport renewal due friday', 'todo'],
- ['dentist tomorrow 3pm', 'todo'], ['[ ] email Sam', 'todo'], ['Remember to water plants', 'todo'],
+ ['dentist tomorrow 3pm', 'log'], ['[ ] email Sam', 'todo'], ['Remember to water plants', 'todo'],
  ['Walked the dog', 'log'], ['Ran 5k this morning', 'log'], ['Coffee with Sam', 'log'], ['Feeling tired today', 'log'],
  ['Slept 7 hours', 'log'], ['Lunch at the new ramen place was great', 'log'], ['Reading Dune', 'log'],
  ['Had a long call with the bank about the mortgage', 'log'], ['Finally fixed the leaky tap', 'log'],

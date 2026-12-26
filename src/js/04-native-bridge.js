@@ -76,7 +76,7 @@
         const yestKey = toLocalDateKey(new Date(Date.now() - 86400000));
         const futureLimit = Math.max(0, Math.min(10, (db.settings && db.settings.widgetFutureCount != null) ? db.settings.widgetFutureCount : 3));
         const futureTodos = db.entries
-          .filter(e => e.type === 'todo' && !e.archived && e.isFuture)
+          .filter(e => e.type !== 'notes' && !e.archived && e.isFuture)
           .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
           .slice(0, futureLimit)
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
@@ -97,7 +97,7 @@
           .filter(e => !e.isFuture && !e.archived && !undatedIds.has(e.id) && !rolledIds.has(e.id))
           .filter(e => {
             const dk = toLocalDateKey(e.timestamp);
-            return dk === todayKey || dk === yestKey;
+            return dk === todayKey || (dk === yestKey && !isBesideDate(e));
           })
           .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
         const mapWidgetItem = e => {
@@ -120,6 +120,7 @@
             archived: !!e.archived,
             isFuture: isFut,
             allDay: isFut && e.hasTime === false,
+            besideDate: isBesideDate(e), // the widget puts it in the Today heading
             isOverdue: isOverdue,
             hasPhoto: !!e.photo,
             color: color || accentHex

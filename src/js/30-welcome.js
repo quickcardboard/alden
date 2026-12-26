@@ -112,7 +112,7 @@
       }, []);
       ranges.forEach(r => { html += escapeHTML(text.slice(at, r.start)) + `<u>${escapeHTML(text.slice(r.start, r.end))}</u>`; at = r.end; });
       line.innerHTML = html + escapeHTML(text.slice(at));
-      const when = p.type === 'todo' ? (p.dateDetected ? `${formatDate(p.timestamp)}${p.hasTime ? ` · ${formatTime(p.timestamp)}` : ''}` : 'No date') : `Now · ${formatTime(new Date().toISOString())}`;
+      const when = p.type === 'todo' || p.isFuture ? (p.dateDetected ? `${formatDate(p.timestamp)}${p.hasTime ? ` · ${formatTime(p.timestamp)}` : ''}` : 'No date') : `Now · ${formatTime(new Date().toISOString())}`;
       read.innerHTML = `<b>${p.type === 'todo' ? 'To-do' : 'Log'}</b> ${escapeHTML(when)}`;
     }
 

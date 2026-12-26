@@ -443,6 +443,7 @@
         const item = db.entries.find(e => e.id === state.overlayEditId);
         if (item) {
           item.type = parsed.type;
+          if (item.fromCalendar) item.madeTodo = item.type === 'todo'; // see eventsToLogs
           item.text = finalText;
           item.timestamp = parsed.timestamp;
           item.hasTime = entryHasTime;

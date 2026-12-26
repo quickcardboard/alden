@@ -160,7 +160,7 @@
 
     function isGCalSynced(entry) {
       const g = db.settings.gcal;
-      if (!g || !g.connected || !entry.isFuture || entry.type !== 'todo') return false;
+      if (!g || !g.connected || !entry.isFuture || entry.type === 'notes') return false;
       if (!g.syncFutureTodos) return false;
       const rawFilter = (g.hashtagFilter || '').trim();
       if (!rawFilter) return true;
