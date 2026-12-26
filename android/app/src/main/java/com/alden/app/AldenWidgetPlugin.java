@@ -285,6 +285,7 @@ public class AldenWidgetPlugin extends Plugin {
             Context ctx = getContext();
             JSObject ret = JSObject.fromJSONObject(Reminders.status(ctx));
             ret.put("version", ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionName);
+            ret.put("phone", Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE);
             ret.put("notifications", notificationPermission());
             ret.put("microphone", ctx.checkCallingOrSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                     == android.content.pm.PackageManager.PERMISSION_GRANTED);
@@ -294,6 +295,19 @@ public class AldenWidgetPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** Opens the email app with a draft; sending it is up to the person. */
+    @PluginMethod
+    public void writeEmail(PluginCall call) {
+        android.net.Uri to = android.net.Uri.parse("mailto:" + android.net.Uri.encode(call.getString("to", ""), "@")
+                + "?subject=" + android.net.Uri.encode(call.getString("subject", "")) + "&body=" + android.net.Uri.encode(call.getString("body", "")));
+        try {
+            getActivity().startActivity(new Intent(Intent.ACTION_SENDTO, to));
+            call.resolve();
+        } catch (ActivityNotFoundException e) {
+            call.reject("No email app");
         }
     }
 

@@ -108,6 +108,27 @@
       showToast(`Exported ${filename}`);
     }
 
+    // Opens a draft in the email app. It holds the version and phone model, never
+    // entries, and the person reads it before sending.
+    const FEEDBACK_EMAIL = 'tlioudevelop@gmail.com';
+    async function sendFeedback() {
+      const plugin = isNativeApp() && window.Capacitor.Plugins && window.Capacitor.Plugins.AldenWidget;
+      let about = '';
+      try {
+        const s = await plugin.phoneStatus();
+        about = `Alden ${s.version}, ${s.phone}`;
+      } catch (e) {} // in the browser, or no answer: write without it
+      const draft = { to: FEEDBACK_EMAIL, subject: 'Alden feedback', body: `\n\n\n${about ? `--\n${about}` : ''}` };
+      try {
+        if (plugin) await plugin.writeEmail(draft);
+        else window.location.href = `mailto:${draft.to}?subject=${encodeURIComponent(draft.subject)}`;
+      } catch (e) {
+        showToast(`No email app here. Write to ${FEEDBACK_EMAIL}`, () => {
+          navigator.clipboard?.writeText(FEEDBACK_EMAIL).then(() => showToast('Address copied')).catch(() => showToast(FEEDBACK_EMAIL, null, { duration: 6000 }));
+        }, { action: 'Copy', duration: 8000 });
+      }
+    }
+
     function copyExportText() {
       const txt = document.getElementById('export-preview-content').textContent;
       navigator.clipboard?.writeText(txt).then(() => showToast('Copied')).catch(() => showToast('Select text to copy'));
