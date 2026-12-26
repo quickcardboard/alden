@@ -177,7 +177,7 @@
     // One tip per opening, each only ever once.
     function aldenTip(id, arg) {
       const tip = ALDEN_TIPS[id], box = document.getElementById('alden-tip'), seen = db.settings.tipsSeen || {};
-      if (!tip || !box || aldenTipUsed || seen[id] || state.isOverlayOnly || storageProblem || isWelcomeOpen() || isStoryOpen()) return false;
+      if (!tip || !box || savedCard || aldenTipUsed || seen[id] || state.isOverlayOnly || storageProblem || isWelcomeOpen() || isStoryOpen()) return false;
       aldenTipUsed = true;
       aldenTipShown = id;
       db.settings.tipsSeen = { ...seen, [id]: true };

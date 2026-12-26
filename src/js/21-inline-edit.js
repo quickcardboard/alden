@@ -244,19 +244,7 @@
       if (!rawText && !c.photo) { showToast('Entry text cannot be empty'); inp.focus(); return; }
 
       const parsed = parseEntry(rawText || 'Captured photo', c);
-      let finalText = (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected)
-        ? parsed.cleanText
-        : (rawText || 'Captured photo');
-      if (rawText) {
-        const dismissed = Array.isArray(c.dismissedAutoTags) ? c.dismissedAutoTags : [];
-        const autoTags = matchAutoTagRules(rawText, parsed.type).filter(t => !dismissed.includes(t));
-        const lowerFinal = finalText.toLowerCase();
-        const toAppend = autoTags.filter(t => {
-          const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          return !new RegExp(`(?:^|\\s)${esc}(?:\\b|$)`, 'i').test(lowerFinal);
-        });
-        if (toAppend.length) finalText = `${finalText} ${toAppend.join(' ')}`;
-      }
+      const finalText = entryTextFrom(parsed, rawText, c);
 
       const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
       const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);

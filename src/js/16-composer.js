@@ -422,19 +422,7 @@
       if (!rawText && !c.photo) { showToast('Write, dictate, or snap a photo first'); return; }
 
       const parsed = parseEntry(rawText || 'Captured photo', c);
-      let finalText = (db.settings.stripTitle && parsed.type !== 'notes' && parsed.dateDetected)
-        ? parsed.cleanText
-        : (rawText || 'Captured photo');
-      if (rawText) {
-        const dismissed = Array.isArray(c.dismissedAutoTags) ? c.dismissedAutoTags : [];
-        const autoTags = matchAutoTagRules(rawText, parsed.type).filter(t => !dismissed.includes(t));
-        const lowerFinal = finalText.toLowerCase();
-        const toAppend = autoTags.filter(t => {
-          const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          return !new RegExp(`(?:^|\\s)${esc}(?:\\b|$)`, 'i').test(lowerFinal);
-        });
-        if (toAppend.length) finalText = `${finalText} ${toAppend.join(' ')}`;
-      }
+      const finalText = entryTextFrom(parsed, rawText, c);
 
       const entryIsDated = parsed.type === 'todo' ? !!parsed.dateDetected : true;
       const entryHasTime = parsed.type === 'todo' ? parsed.hasTime : (parsed.dateDetected ? parsed.hasTime : true);
@@ -475,28 +463,12 @@
 
       const entry = {
         id: nextEntryId('id'),
-        type: parsed.type,
-        text: finalText,
-        timestamp: parsed.timestamp,
-        hasTime: entryHasTime,
-        isFuture: parsed.isFuture,
-        isDated: entryIsDated,
-        notify: parsed.isFuture && !!db.settings.defaultNotify,
-        repeat: parsed.repeat,
-        repeatDays: parsed.repeatDays,
-        repeatMonthDays: parsed.repeatMonthDays,
-        repeatInterval: parsed.repeatInterval,
-        repeatByDay: parsed.repeatByDay,
-        repeatCount: parsed.repeatCount,
-        repeatUntil: parsed.repeatUntil,
-        repeatExcludeDays: parsed.repeatExcludeDays || [],
-        durationMinutes: parsed.durationMinutes || null,
-        reminderTimes: parsed.reminderTimes,
-        remindBefore: parsed.remindBefore,
+        ...entryFieldsFrom(rawText, c),
         archived: false,
         photo: c.photo,
         dismissedParse: [...(c.dismissedParse || [])]
       };
+      const guessed = c.mode === 'auto' ? { ...c } : null; // closing the editor empties it
 
       state.lastAddedId = entry.id;
       db.entries.unshift(entry);
@@ -509,8 +481,9 @@
 
       renderAll();
       if (!entry.isFuture) revealEntry(entry.id);
+      if (entry.isFuture) scrollToFuture();
+      if (guessed && showSavedCard(entry, rawText, guessed)) return;
       if (entry.isFuture) {
-        scrollToFuture();
         showToast(entry.repeat !== 'none' ? `Scheduled ${repeatSummary(entry)}` : `Scheduled for ${formatDate(entry.timestamp)}`);
       } else {
         showToast(`Saved to ${MODE_LABELS[entry.type]}`);

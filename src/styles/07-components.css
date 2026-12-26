@@ -497,3 +497,33 @@
     .ql-dot-ahead { display: block; flex-shrink: 0; width: 11px; height: 11px; border-radius: 999px; border: 2px solid var(--ql-col-log); background: var(--card); }
     /* Holidays and birthdays beside the date (dayEventsHTML) */
     .ql-day-events { min-width: 0; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted-foreground); padding: 6px 0; margin: -6px 0; }
+
+    /* The card after saving in Auto (30-saved-card.js), above the + button */
+    #saved-card {
+      position: fixed; z-index: 79; left: 50%; width: min(calc(100vw - 24px), 420px); box-sizing: border-box;
+      bottom: calc(max(var(--alden-safe-bottom, 0px), env(safe-area-inset-bottom)) + 136px);
+      padding: 14px 14px 15px; overflow: hidden; border-radius: 22px; color: var(--foreground);
+      background: var(--card); border: 1px solid var(--card-border); box-shadow: 0 16px 40px -14px rgba(0, 0, 0, .4), 0 2px 6px rgba(0, 0, 0, .06);
+      opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 18px) scale(.97);
+      transition: opacity .2s ease, transform .32s var(--spring), visibility 0s .32s;
+    }
+    #saved-card.is-shown { opacity: 1; visibility: visible; pointer-events: auto; transform: translate(-50%, 0); transition-delay: 0s; }
+    #saved-card.is-shown ~ #toast { bottom: calc(max(var(--alden-safe-bottom, 0px), env(safe-area-inset-bottom)) + 290px); }
+    .ql-saved-top { display: flex; align-items: center; gap: 10px; }
+    .ql-saved-top > svg { width: 40px; height: 51px; flex-shrink: 0; }
+    [data-color-mode="dark"] .ql-saved-top > svg { padding: 4px 0 0; border-radius: 12px; background: var(--tone); }
+    .ql-saved-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .ql-saved-words > b { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ql-saved-words > span { font-size: 12.5px; color: var(--muted-foreground); }
+    .ql-saved-undo { flex-shrink: 0; padding: 12px 8px; margin: -6px -4px -6px 0; font-size: 13px; font-weight: 700; color: color-mix(in srgb, var(--ql-accent) 72%, var(--foreground)); }
+    .ql-saved-types { display: flex; margin-top: 12px; padding: 4px; border-radius: 999px; background: var(--ql-accent-soft); }
+    .ql-saved-types > button { flex: 1; min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted-foreground); transition: background-color .18s ease, color .18s ease, transform .14s var(--spring); }
+    .ql-saved-types > button:active { transform: scale(.97); }
+    .ql-saved-types > button.is-active { background: var(--card); color: var(--foreground); box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+    .ql-saved-types > button:disabled { opacity: .4; }
+    .ql-saved-types i { width: 11px; height: 11px; border-radius: 999px; background: var(--ql-col-log); box-sizing: border-box; }
+    .ql-saved-types i.is-ahead { background: transparent; border: 2px solid var(--ql-col-log); }
+    .ql-saved-types i.is-todo { background: transparent; border: 2px dashed var(--ql-col-todo); }
+    .ql-saved-types i.is-notes { background: var(--ql-col-notes); }
+    .ql-saved-time { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--ql-accent); transform-origin: left; animation: ql-saved-time linear forwards; }
+    @keyframes ql-saved-time { to { transform: scaleX(0); } }

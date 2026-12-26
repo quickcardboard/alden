@@ -5,6 +5,8 @@
     setInterval(updateClock, 30000);
     setInterval(settleDueTodosNow, 10000);
 
+    document.addEventListener('click', onTapWithSavedCard, true); // before the tap does its work
+
     // Boot
     if (isNativeApp()) {
       document.body.classList.add('is-native-app');

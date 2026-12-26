@@ -286,6 +286,7 @@ Add any new sheet of that kind to the list.
 | 28-story-facts | Alden's cards: finds what to say, when a card is due, `db.settings.story` |
 | 29-story-draw | draws the cards and Alden (cat / puppy) as SVG |
 | 30-story | the Alden button, the card screen, sharing, hold + to speak |
+| 30-saved-card | the card after saving in Auto: `showSavedCard()`, one tap reads the words again as another type (`savedAs`). A type picked by hand gets the ordinary toast |
 | 30-welcome | Alden's intro (`maybeWelcome`: new, empty installs only; `settings.welcomeDone`) and tips (`ALDEN_TIPS`: one per opening, each once; `settings.tipsSeen`) |
 | 31-boot | startup; must stay last |
 
