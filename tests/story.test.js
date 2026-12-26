@@ -148,10 +148,17 @@ test('text from entries and backups is escaped on every kind of card', () => {
   const a = app(maya());
   const bad = '<img src=x onerror=1>';
   const data = { who: bad, count: 4, isName: true, words: [{ t: bad }], around: bad, day: bad, total: bad, days: [{ d: bad, n: bad }], big: bad, noun: bad, ing: bad, since: at(9), last: at(90), text: bad, at: at(1), names: [bad], unit: 'week' };
-  for (const type of ['mentions', 'busiest', 'streak', 'idea', 'comeback', 'mood']) {
+  Object.assign(data, { rest: [{ t: bad }], site: bad, weeks: bad, month: bad, numbers: [{ n: bad, t: bad }], fullest: bad, years: bad, good: bad, entryId: bad });
+  for (const type of JSON.parse(a.run('JSON.stringify(STORY_TYPES)'))) {
     a.run(`globalThis.C = { id: 'a', type: '${type}', at: '${at(0)}', data: ${JSON.stringify(data)} }`);
-    for (const h of [true, false]) assert.doesNotMatch(a.run(`storyCardSVG(C, { hide: ${h} })`), /<img/, type);
+    for (const h of [true, false]) assert.doesNotMatch(a.run(`storyCardSVG(C, { hide: ${h} }) + storyThumbSVG(C)`), /<img/, type);
   }
+});
+
+test('a word after "the" is a place or a thing, not a person; a family still is', () => {
+  const a = app(maya());
+  a.ctx.__m = [{ text: 'Hiked up the Chief with Maya' }, { text: 'Dinner with the Smiths' }];
+  assert.deepStrictEqual(JSON.parse(a.run('JSON.stringify([...storyNames(__m).values()])')), ['Maya', 'Smiths']);
 });
 
 test('Alden is a cat unless the puppy is chosen, and unknown values fall back', () => {

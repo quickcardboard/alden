@@ -177,7 +177,121 @@
     const alNum = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || 0));
     const alWaves = y => `M0 ${y}` + 'q28.5 -20 57 0t57 0'.repeat(5);
 
+    const alRect = (x, y, w, h, fill, r = 10, s = 4.5) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${fill}" stroke="${AL_INK}" stroke-width="${s}"/>`;
+    const alMid = 'text-anchor="middle"';
+    const alHide = (d, hide) => { // the quoted words, with names swapped out for sharing
+      let t = String(d.text || '');
+      if (hide) (Array.isArray(d.names) ? d.names : []).forEach(n => { t = t.replace(storyNameRe(String(n)), 'someone'); });
+      return t;
+    };
+    const alQuote = (t, x, y, size, max, n, extra = '') => alWrap(t, size, 700, max, n).map((l, i) => alText(x, y + i * Math.round(size * 1.18), size, 700, l, extra)).join('');
+    const alMonth = key => MONTH_FULL[alNum(String(key || '').slice(5, 7), 1, 12) - 1];
+    const alHasNames = d => Array.isArray(d.names) && d.names.length > 0;
+    function alFlower(x, h, r, fill, label) {
+      const y = 372 - h, petals = Array.from({ length: 8 }, (_, i) => i * Math.PI / 4)
+        .map(a => `<circle cx="${(x + Math.cos(a) * r).toFixed(1)}" cy="${(y + Math.sin(a) * r).toFixed(1)}" r="${(r * .46).toFixed(1)}" fill="${fill}" stroke="${AL_INK}" stroke-width="4"/>`).join('');
+      const size = Math.min(17, 17 * r * 1.7 / Math.max(1, alWidth(label, 17, 800)));
+      return alLine(`M${x} 380V${y}`) + `<path d="M${x} ${(y + h * .62).toFixed(1)}q20 -20 30 -4q-12 16 -30 4" fill="#5fbd99" stroke="${AL_INK}" stroke-width="4"/>${petals}`
+        + `<circle cx="${x}" cy="${y}" r="${r}" fill="${AL_EYE}" stroke="${AL_INK}" stroke-width="4"/>` + alText(x, y + 6, size.toFixed(1), 800, label, alMid);
+    }
+    // The picture of an entry, only ever as data that is already on the phone.
+    function storyPhotoSrc(id) {
+      const src = getEntryPhotoSrc(db.entries.find(e => e.id === id));
+      return /^data:image\/(?:jpe?g|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(src) ? src : '';
+    }
+
     const STORY_CARDS = {
+      thisday: {
+        bg: '#8fd9f2',
+        title: d => alNum(d.years, 0, 99) ? `${d.years === 1 ? 'A year' : `${capFirst(storyNumber(alNum(d.years, 1, 99)))} years`} ago today.` : 'A month ago today.',
+        sub: d => `You wrote this on a ${storyDay(d.at, { weekday: 'long' })}.`,
+        short: d => ['A month ago', 'A year ago'][alNum(d.years, 0, 99)] || 'Years ago',
+        hasNames: alHasNames,
+        scene(d, hide) {
+          const quote = `“${alHide(d, hide)}”`, size = quote.length > 78 ? 16 : 20, step = Math.round(size * 1.18), max = size === 16 ? 6 : 4;
+          const lines = alWrap(quote, size, 700, 214, max);
+          return alLine('M-5 424H347') + alAt(171, 234, .74, alSit('round', { tail: false, dy: 3 })) + alRect(46, 232, 250, 172, AL_EYE, 16)
+            + `<path d="M46 268V248a16 16 0 0 1 16-16H280a16 16 0 0 1 16 16V268Z" fill="#ff7a59" stroke="${AL_INK}" stroke-width="4.5"/>`
+            + alText(171, 258, 17, 800, storyDay(d.at, { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase(), alMid) + alLine('M157 228v11M185 228v11', 9)
+            + lines.map((l, i) => alText(171, Math.round(342 - (lines.length - 1) * step / 2) + i * step, size, 700, l, alMid)).join('') + alLine('M84 406v16M258 406v16');
+        },
+        thumb: () => alAt(53, 25, .32, alSit('round', { tail: false })) + alRect(26, 24, 55, 34, AL_EYE, 5, 3) + alLine('M28 34H79', 3)
+      },
+
+      gooddays: {
+        bg: '#ffe08a',
+        title: (d, hide) => `Good days tend to have ${d.isName ? (hide ? 'a certain someone' : d.who) : `a ${d.noun}`} in them.`,
+        sub: d => `${capFirst(storyNumber(alNum(d.count, 0, 99)))} of your ${storyNumber(alNum(d.good, 0, 99))} good days lately.`,
+        short: () => 'Good days',
+        hasNames: d => !!d.isName || (Array.isArray(d.rest) ? d.rest : []).some(x => x && x.name),
+        scene(d, hide) {
+          const hill = 'M-5 384Q171 350 347 384';
+          const rest = (Array.isArray(d.rest) ? d.rest : []).filter(x => x && x.t && !(hide && x.name)).slice(0, 2);
+          return alFlower(80, 146, 37, '#ff9c82', d.isName && hide ? '?' : String(d.who)) + (rest[0] ? alFlower(280, 96, 28, '#a9b4ff', String(rest[0].t)) : '') + (rest[1] ? alFlower(214, 56, 21, '#8fd9f2', String(rest[1].t)) : '')
+            + `<path d="${hill}V445H-5Z" fill="#5fbd99"/>${alLine(hill)}${alAt(rest[1] ? 145 : 178, 374, rest[1] && aldenKind() === 'puppy' ? .7 : .8, alSit('happy', { tail: false }))}`;
+        },
+        thumb: () => `<g transform="translate(-4 -62) scale(.31)">${alFlower(80, 130, 34, '#ff9c82', '')}</g>` + alLine('M0 56Q53 48 107 56', 3) + alAt(66, 53, .36, alSit('happy', { tail: false }))
+      },
+
+      saved: {
+        bg: '#a9b4ff',
+        title: () => 'Remember this one?',
+        sub: d => { const w = alNum(d.weeks, 1, 60); return `You saved it ${w >= 9 ? `${storyNumber(Math.round(w / 4.35))} months` : w === 1 ? 'a week' : `${storyNumber(w)} weeks`} ago.`; },
+        short: () => 'Saved pile',
+        scene: d => alLine('M-5 424H347')
+          + `<g transform="rotate(-14 96 250)">${alRect(72, 206, 56, 80, '#ffe08a', 6, 4)}</g><g transform="rotate(13 250 250)">${alRect(222, 200, 56, 86, '#8fd9f2', 6, 4)}</g><g transform="rotate(5 218 250)">${alRect(196, 214, 44, 70, '#ff9c82', 6, 4)}</g>`
+          + alAt(160, 322, 1, alSit('wide', { tail: false })) + alRect(48, 290, 246, 132, '#e0b37a', 6) + alLine('M48 290l-22 22M294 290l22 22')
+          + `<g transform="rotate(-2.5 171 352)">${alRect(66, 312, 210, 88, AL_EYE, 10, 4)}${alQuote(String(d.text || ''), 82, 340, 18, 180, 2)}${alText(82, 387, 14, 500, String(d.site || ''))}</g>`,
+        thumb: () => alAt(53, 46, .4, alSit('wide', { tail: false })) + alRect(27, 34, 52, 24, '#e0b37a', 3, 3) + alLine('M27 34l-7 7M79 34l7 7', 3)
+      },
+
+      done: {
+        bg: '#8fd8bb',
+        title: () => 'Done. At last!',
+        sub: d => `It waited ${alNum(d.days, 0, 9999)} days for this.`,
+        short: () => 'Done at last',
+        hasNames: alHasNames,
+        scene(d, hide) {
+          const fills = ['#ff7a59', '#ffc24b', '#a9b4ff', AL_EYE, '#ffe08a'];
+          const bits = [[40, 186], [84, 222], [62, 262], [118, 178], [300, 184], [262, 220], [312, 250], [226, 176], [284, 278], [34, 300]]
+            .map(([x, y], i) => `<rect x="${x - 6}" y="${y - 4}" width="13" height="8" rx="2" transform="rotate(${i * 47} ${x} ${y})" fill="${fills[i % 5]}" stroke="${AL_INK}" stroke-width="3"/>`).join('');
+          const text = alHide(d, hide), one = alWrap(text, 21, 700, 190, 2).length === 1;
+          return `<g class="al-bob">${bits}</g>` + alAt(171, 322, .96, alSit('squeeze', { tail: false })) + alRect(30, 318, 282, 86, AL_EYE, 18) + alRect(48, 340, 42, 42, '#5fbd99', 12) + alLine('M58 361l9 9 15-18', 6)
+            + alQuote(text, 106, one ? 368 : 356, 21, 190, 2) + alLine('M-5 424H347') + alLine('M70 406v16M272 406v16');
+        },
+        thumb: () => alAt(70, 41, .36, alSit('squeeze', { tail: false })) + alRect(12, 38, 83, 20, AL_EYE, 6, 3) + alLine('M22 48l4 4 7-8', 3.5)
+      },
+
+      month: {
+        bg: '#ffc24b',
+        title: d => `${alMonth(d.month)}, counted.`,
+        sub: d => d.fullest ? (d.fullest === 'yet' ? 'Your fullest month yet.' : `Your fullest month since ${alMonth(d.fullest)}.`) : `You wrote on ${alNum(d.days, 0, 31)} of its ${alNum(d.of, 28, 31)} days.`,
+        short: d => alMonth(d.month),
+        scene(d) {
+          const block = (x, y, w, h, fill, v) => alRect(x, y, w, h, fill, 12) + alText(x + w / 2, y + h / 2 + 4, 34, 800, alNum(v.n, 0, 99999), alMid) + alText(x + w / 2, y + h / 2 + 24, 15, 600, String(v.t || ''), alMid);
+          const v = (Array.isArray(d.numbers) ? d.numbers : []).filter(Boolean).slice(0, 4), top = v.length > 2 ? 258 : 342;
+          const spots = [[26, 342, 150, 80, '#ff9c82'], [180, 342, 136, 80, '#8fd9f2'], v.length === 3 ? [104, 258, 134, 80, '#8fd8bb'] : [48, 258, 118, 80, '#8fd8bb'], [170, 258, 124, 80, AL_EYE]];
+          return alLine('M-5 424H347') + v.map((x, i) => block(...spots[i], x)).join('') + alAt(171, top, .8, alSit('round', { tail: false, dy: 2 }));
+        },
+        thumb: () => alRect(20, 36, 32, 21, '#ff9c82', 4, 3) + alRect(54, 36, 32, 21, '#8fd9f2', 4, 3) + alAt(53, 35, .34, alSit('round', { tail: false }))
+      },
+
+      photo: {
+        bg: '#ff9c82',
+        title: () => 'Photo of the month.',
+        sub: d => `From ${storyDay(d.at, { month: 'long', day: 'numeric' })}.`,
+        short: d => `${alMonth(d.month)}’s photo`,
+        hasNames: alHasNames,
+        scene(d, hide) {
+          const src = storyPhotoSrc(d.entryId), text = alHide(d, hide);
+          return alLine('M-5 424H347') + alAt(171, 244, .92, alSit('happy', { tail: false }))
+            + `<g transform="rotate(-2 171 320)">${alRect(58, 216, 226, 198, AL_EYE, 8)}<clipPath id="al-photo"><rect x="72" y="230" width="198" height="${text ? 146 : 170}" rx="3"/></clipPath><rect x="72" y="230" width="198" height="${text ? 146 : 170}" fill="#8fd9f2"/>`
+            + (src ? `<image href="${src}" x="72" y="230" width="198" height="${text ? 146 : 170}" preserveAspectRatio="xMidYMid slice" clip-path="url(#al-photo)"/>` : '')
+            + `<rect x="72" y="230" width="198" height="${text ? 146 : 170}" rx="3" fill="none" stroke="${AL_INK}" stroke-width="3.5"/>${text ? alQuote(text, 171, 401, 17, 196, 1, alMid) : ''}</g>${alLine('M112 222v13M232 218v13', 15)}`;
+        },
+        thumb: () => alAt(53, 25, .34, alSit('happy', { tail: false })) + alRect(27, 24, 52, 34, AL_EYE, 4, 3) + '<path d="M33 30H73V50H33Z" fill="#8fd9f2"/>' + alLine('M33 50l12 -12 8 7 8 -9 12 14', 3)
+      },
+
       mentions: {
         bg: '#a9b4ff',
         title: (d, hide) => `${hide && d.isName ? 'Someone' : d.who} came up ${storyNumber(d.count)} times.`,

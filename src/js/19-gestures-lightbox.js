@@ -296,6 +296,7 @@
         saveDB();
         syncEntryToNativeCalendar(back);
         renderAll();
+        if (isStoryOpen()) renderStory(); // removed from one of Alden's cards
       });
     }
 

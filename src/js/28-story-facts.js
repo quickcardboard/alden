@@ -7,7 +7,10 @@
     //   days: { 'YYYY-MM-DD': 0..4 }   the daily mood, only ever set by the person
     //   moods: { <cardId>: 0..4 }      answers to the weekly question older versions asked
     //   fewer: { <type>: true }
-    const STORY_TYPES = ['mentions', 'busiest', 'streak', 'idea', 'comeback', 'mood'];
+    const STORY_TYPES = ['mentions', 'busiest', 'streak', 'idea', 'comeback', 'mood', 'thisday', 'gooddays', 'saved', 'done', 'month', 'photo'];
+    const STORY_ONCE = ['idea', 'thisday', 'saved', 'done']; // about one entry: never twice
+    // Never brought back by a cheerful cat.
+    const HEAVY_RE = /\b(?:died|dead|death|dying|funeral|passed away|hospital|cancer|tumou?r|chemo|surgery|miscarr\w*|divorc\w*|broke up|break-?up|accident|laid off|layoffs?|fired|depress\w*|suicid\w*|grie(?:f|ving)|panic attack|abus\w+|assault\w*)\b/i;
     const STORY_KEEP = 24;
     const DAY_MS = 86400000;
 
@@ -50,10 +53,15 @@
       return s;
     }
 
-    // Cards that can be shown. A card quoting an entry goes when the entry goes.
+    // Cards that can be shown. A card about an entry goes when the entry goes
+    // (or its photo, or when a finished to-do is put back on the list).
     function storyCards() {
-      const ids = new Set(db.entries.map(e => e.id));
-      return storyState().cards.filter(c => c.type !== 'idea' || ids.has(c.data.entryId));
+      const byId = new Map(db.entries.map(e => [e.id, e]));
+      return storyState().cards.filter(c => {
+        if (!STORY_ONCE.includes(c.type) && c.type !== 'photo') return true;
+        const e = byId.get(c.data.entryId);
+        return !!e && (c.type !== 'photo' || !!e.photo) && (c.type !== 'done' || !!e.completedAt);
+      });
     }
 
     // Restoring a backup must not lose cards or moods from either side.
@@ -82,7 +90,7 @@
         if (isTodo && (!e.completedAt || e.completedLogId)) return null; // its "Completed:" log counts instead
         const at = new Date(isTodo ? e.completedAt : e.timestamp).getTime();
         if (isNaN(at) || at > end) return null;
-        return { id: e.id, type: e.type, at, hasTime: e.hasTime !== false, text: e.text.replace(/^Completed: /, '') };
+        return { id: e.id, type: e.type, at, done: isTodo || /^Completed: /.test(e.text), hasTime: e.hasTime !== false, text: e.text.replace(/^Completed: /, '') };
       }).filter(Boolean).sort((a, b) => b.at - a.at);
     }
 
@@ -103,6 +111,7 @@
           if (/^\p{Ll}/u.test(w)) { lower.add(key); continue; }
           if (titleCase || !/^\p{Lu}\p{Ll}{1,13}$/u.test(w) || STORY_STOP.has(key) || STORY_NOT_NAMES.has(key)) continue;
           const before = text.slice(0, x.index).trimEnd();
+          if (/\bthe$/i.test(before) && !w.endsWith('s')) continue; // "the Chief" is a place; "the Smiths" are people
           if (before && !/[.!?:;\n•*\-–—"“(]$/.test(before)) add(key, w);
         }
       });
@@ -254,6 +263,126 @@
         data: { week: week.map(x => ({ d: x.d[0], m: x.mood === undefined ? null : x.mood })), average, best: best.mood > low ? best.d : '' } }];
     }
 
+    // An entry's first line without tags and marks, as a card quotes it.
+    const storyLine = text => (String(text || '').split('\n').map(l => l.trim()).find(Boolean) || '')
+      .replace(/#[\p{L}\p{N}_-]+/gu, '').replace(/[*_`]+/g, '').replace(/^[-•]\s*/, '').replace(/\s+/g, ' ').trim();
+    const namesIn = (text, moments) => [...storyNames(moments).values()].filter(n => storyNameRe(n).test(text));
+    const roughDay = at => { const m = dayMood(toLocalDateKey(new Date(at))); return m !== undefined && m <= 1; };
+
+    // Something written on this date a month, or some years, ago.
+    function factThisDay(moments, now) {
+      const today = new Date(now), month = new Date(today.getFullYear(), today.getMonth() - 1, today.getDate());
+      const monthKey = month.getDate() === today.getDate() ? toLocalDateKey(month) : ''; // no February 30
+      return moments.map(m => {
+        const at = new Date(m.at), text = storyLine(m.text);
+        const years = at.getMonth() === today.getMonth() && at.getDate() === today.getDate() ? today.getFullYear() - at.getFullYear() : 0;
+        if (m.done || !(years > 0 || toLocalDateKey(at) === monthKey)) return null;
+        if (text.length < 16 || text.length > 130 || /https?:/.test(text) || HEAVY_RE.test(m.text) || roughDay(m.at)) return null;
+        return { type: 'thisday', subject: m.id, score: (years ? 72 : 42) + Math.min(10, text.length / 10),
+          data: { entryId: m.id, text: capFirst(text), at: at.toISOString(), years, names: namesIn(text, moments) } };
+      }).filter(Boolean);
+    }
+
+    // Who or what the good days of the last six weeks have in common, when it
+    // is clearly rarer on the other days. Needs about three weeks of moods.
+    function factGoodDays(moments, now) {
+      const days = new Map(), today = toLocalDateKey(new Date(now));
+      for (let back = 0; back < 42; back++) {
+        const key = addDaysToDateKey(today, -back), mood = dayMood(key);
+        if (mood !== undefined) days.set(key, { good: mood >= 3, texts: [] });
+      }
+      const all = [...days.values()], good = all.filter(d => d.good).length, other = all.length - good;
+      if (all.length < 18 || good < 5 || other < 4) return [];
+      const recent = moments.filter(m => m.at > now - 43 * DAY_MS);
+      recent.forEach(m => { const d = days.get(toLocalDateKey(new Date(m.at))); if (d) d.texts.push(m.text); });
+      const subjects = [...storyNames(recent).values()].map(n => ({ t: n, name: true, test: x => storyNameRe(n).test(x) }))
+        .concat(STORY_ACTIVITIES.map(a => ({ t: a.id, noun: a.noun, test: x => a.re.test(x) })));
+      const found = subjects.map(s => {
+        const on = all.filter(d => d.texts.some(s.test)), n = on.filter(d => d.good).length;
+        return { ...s, n, lift: n / good - (on.length - n) / other };
+      }).filter(s => s.n >= 2 && s.lift > .1).sort((a, b) => b.lift - a.lift);
+      const top = found[0];
+      if (!top || top.n < 4 || top.n < good / 2 || top.lift < .3) return [];
+      return [{ type: 'gooddays', subject: top.t.toLowerCase(), score: 60 + Math.round(top.lift * 25),
+        data: { who: top.t, isName: !!top.name, noun: top.noun || '', count: top.n, good, rest: found.slice(1, 3).map(s => ({ t: s.t, name: !!s.name })) } }];
+    }
+
+    // One thing kept with "Save to Alden" that has been lying there a while.
+    function factSaved(moments, now) {
+      return db.entries.map(e => {
+        if (!e || typeof e.text !== 'string' || e.archived || !SAVED_RE.test(e.text)) return null;
+        const link = (e.text.match(/https?:\/\/[^\s<>"]+/i) || [])[0], age = (now - new Date(e.timestamp).getTime()) / DAY_MS;
+        const text = storyLine(e.text);
+        if (!link || !(age >= 14 && age <= 120) || !text || /^https?:/i.test(text)) return null;
+        return { type: 'saved', subject: e.id, score: 50 - Math.min(12, Math.abs(age - 21) / 4),
+          data: { entryId: e.id, text: text.slice(0, 160), site: link.replace(/^https?:\/\/(?:www\.|m\.)?/i, '').split(/[/?#:]/)[0].slice(0, 40), weeks: Math.round(age / 7) } };
+      }).filter(Boolean);
+    }
+
+    // When a to-do was written: its id says so, and survives edits and backups.
+    const entryMadeAt = e => { const m = /^id_(\d{13})_/.exec(String(e.id)); return m ? Number(m[1]) : NaN; };
+
+    // A to-do finished lately after a month or more: without a date, since it was
+    // written; with one, since that date (something planned far ahead didn't wait).
+    function factDone(moments, now) {
+      return db.entries.map(e => {
+        if (!e || e.type !== 'todo' || e.fromCalendar || !e.completedAt || (e.repeat && e.repeat !== 'none')) return null;
+        const at = new Date(e.completedAt).getTime(), text = storyLine(e.text);
+        const from = e.isDated === false ? entryMadeAt(e) : new Date((e.doneFrom && e.doneFrom.timestamp) || NaN).getTime();
+        const days = Math.floor((at - from) / DAY_MS);
+        if (!(at <= now && at > now - 10 * DAY_MS && days >= 30) || !text || HEAVY_RE.test(e.text)) return null;
+        return { type: 'done', subject: e.id, score: 52 + Math.min(28, days / 5), data: { entryId: e.id, text: capFirst(text).slice(0, 160), days, names: namesIn(text, moments) } };
+      }).filter(Boolean);
+    }
+
+    // The two monthly cards look back in the first two weeks of the next month,
+    // and share one place: a month gets one or the other, taking turns.
+    const isMonthly = type => type === 'month' || type === 'photo';
+    const monthKeyOf = at => toLocalDateKey(new Date(at)).slice(0, 7);
+    function lastMonth(now) {
+      const d = new Date(now);
+      return d.getDate() > 14 ? null : new Date(d.getFullYear(), d.getMonth() - 1, 1, 12);
+    }
+    const hasOwnPhoto = e => !!e && !!e.photo && !e.isFuture && !SAVED_RE.test(e.text || '');
+
+    function factMonth(moments, now) {
+      const first = lastMonth(now);
+      if (!first) return [];
+      const month = monthKeyOf(first), written = moments.filter(m => !m.done), count = new Map();
+      written.forEach(m => { const k = monthKeyOf(m.at); count.set(k, (count.get(k) || 0) + 1); });
+      const entries = count.get(month) || 0;
+      if (entries < 12) return [];
+      const numbers = [
+        { n: entries, t: 'entries' },
+        { n: moments.filter(m => m.done && monthKeyOf(m.at) === month).length, t: 'to-dos done' },
+        { n: db.entries.filter(e => hasOwnPhoto(e) && monthKeyOf(e.timestamp) === month).length, t: 'photos' },
+        { n: Object.keys(storyState().days).filter(k => k.startsWith(month) && dayMood(k) >= 3).length, t: 'good days' }
+      ].filter(x => x.n > 0).map(x => x.n === 1 ? { n: 1, t: x.t.replace('to-dos', 'to-do').replace('entries', 'entry').replace(/s$/, '') } : x);
+      if (numbers.length < 2) return [];
+      const before = [...count.keys()].filter(k => k < month).sort(), fuller = before.filter(k => count.get(k) >= entries).pop();
+      const since = before.filter(k => k > (fuller || '')).length;
+      const days = new Set(written.filter(m => monthKeyOf(m.at) === month).map(m => toLocalDateKey(new Date(m.at)))).size;
+      return [{ type: 'month', subject: month, score: 80, data: {
+        month, numbers, fullest: since >= 2 ? fuller || 'yet' : '', days, of: new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate() } }];
+    }
+
+    // Last month's own photos, best first: good days, then the longest words.
+    function monthPhotos(month) {
+      const words = e => { const t = storyLine(e.text); return t === 'Captured photo' ? '' : t; };
+      return db.entries.filter(e => hasOwnPhoto(e) && !e.fromCalendar && monthKeyOf(e.timestamp) === month && !roughDay(e.timestamp) && !HEAVY_RE.test(e.text || ''))
+        .map(e => ({ e, text: capFirst(words(e)), w: (dayMood(toLocalDateKey(e.timestamp)) >= 3 ? 100 : 0) + Math.min(60, words(e).length) }))
+        .sort((a, b) => b.w - a.w || String(a.e.id).localeCompare(String(b.e.id)));
+    }
+    const photoData = (p, month, moments) => ({ entryId: p.e.id, month, at: p.e.timestamp, text: p.text.slice(0, 160), names: namesIn(p.text, moments) });
+    function factPhoto(moments, now) {
+      const first = lastMonth(now);
+      if (!first) return [];
+      const month = monthKeyOf(first), photos = monthPhotos(month);
+      if (photos.length < 3) return [];
+      const before = storyState().cards.find(c => isMonthly(c.type));
+      return [{ type: 'photo', subject: month, score: before && before.type === 'month' ? 86 : 76, data: photoData(photos[0], month, moments) }];
+    }
+
     // The best card for right now, or null. Recent kinds and subjects wait
     // their turn; kinds marked "Fewer like this" only come when little else does.
     function pickStory(now = new Date()) {
@@ -268,10 +397,11 @@
         return c.score * k;
       };
       const ms = now.getTime();
-      const all = [factMentions, factBusiest, factStreak, factIdea, factComeback, factMood].flatMap(f => f(moments, f === factStreak || f === factBusiest ? now : ms));
+      const all = [factMentions, factBusiest, factStreak, factIdea, factComeback, factMood, factThisDay, factGoodDays, factSaved, factDone, factMonth, factPhoto].flatMap(f => f(moments, f === factStreak || f === factBusiest ? now : ms));
       const ranked = all
-        // The same subject may come back after six weeks (its numbers have moved on); a quoted idea may not.
-        .filter(c => !s.cards.some(o => o.type === c.type && o.subject === c.subject && (c.type === 'idea' || ms - new Date(o.at) < 42 * DAY_MS)))
+        // The same subject may come back after six weeks (its numbers have moved on); one about a single entry may not.
+        .filter(c => !s.cards.some(o => o.type === c.type && o.subject === c.subject && (STORY_ONCE.includes(c.type) || ms - new Date(o.at) < 42 * DAY_MS)))
+        .filter(c => !isMonthly(c.type) || !s.cards.some(o => isMonthly(o.type) && o.data.month === c.data.month))
         .map(c => ({ c, w: weigh(c) })).filter(x => x.w >= 8).sort((a, b) => b.w - a.w);
       return ranked.length ? ranked[0].c : null;
     }

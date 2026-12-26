@@ -33,6 +33,7 @@
       renderAldenButton();
       renderStory();
       document.getElementById('story-modal').classList.add('is-open');
+      if (top && top.type === 'photo' && !storyPhotoSrc(top.data.entryId)) idbHydratePhotos().then(() => { if (isStoryOpen()) renderStory(); });
       // Line breaks were measured before the card font arrived the first time.
       try {
         if (document.fonts && !document.fonts.check('800 34px Gabarito')) {
@@ -77,6 +78,35 @@
       storyState().moods[card.id] = mood;
       saveDB();
       renderStory();
+    }
+
+    // --- What some cards can do besides being shared ---
+    const cardEntry = type => { const c = currentStory(); return c && c.type === type ? db.entries.find(e => e.id === c.data.entryId) : null; };
+    function openSavedLink() {
+      const e = cardEntry('saved'), link = e && (e.text.match(/https?:\/\/[^\s<>"]+/i) || [])[0];
+      if (link) window.open(link, '_blank', 'noopener,noreferrer');
+    }
+    function letSavedGo() {
+      const e = cardEntry('saved');
+      if (!e) return;
+      deleteEntry(e.id); // with Undo; its card goes and comes back with it
+      renderStory();
+    }
+    function pickAnotherPhoto() {
+      const card = currentStory();
+      if (!card || card.type !== 'photo') return;
+      const photos = monthPhotos(card.data.month), i = photos.findIndex(p => p.e.id === card.data.entryId);
+      if (photos.length < 2) return;
+      triggerHaptic('light');
+      card.data = photoData(photos[(i + 1) % photos.length], card.data.month, storyMoments(new Date()));
+      saveDB();
+      renderStory();
+    }
+    function storyExtraHTML(card) {
+      const btn = (fn, label) => `<button type="button" onclick="${fn}()" class="ql-btn ql-btn-quiet">${label}</button>`;
+      const row = card.type === 'saved' ? btn('openSavedLink', 'Open') + btn('letSavedGo', 'Let it go')
+        : card.type === 'photo' && monthPhotos(card.data.month).length > 1 ? btn('pickAnotherPhoto', 'Pick another') : '';
+      return row ? `<div class="ql-story-actions">${row}</div>` : '';
     }
 
     function toggleStoryFewer() {
@@ -141,7 +171,7 @@
       }
       const past = storyCards().filter(c => c.id !== card.id).slice(0, 3);
       const day = c => storyDay(c.at, { weekday: 'short', month: 'short', day: 'numeric' });
-      modal.innerHTML = `<div class="ql-story-page"><div class="ql-story-top"><h2>Alden</h2>${close}</div>${moodPanelHTML()}<h3>Card of ${day(card)}</h3>${picture(false)}
+      modal.innerHTML = `<div class="ql-story-page"><div class="ql-story-top"><h2>Alden</h2>${close}</div>${moodPanelHTML()}<h3>Card of ${day(card)}</h3>${picture(false)}${storyExtraHTML(card)}
         <div class="ql-story-actions"><button type="button" onclick="openStoryShare()" class="ql-btn ql-btn-primary">Share</button><button type="button" onclick="toggleStoryFewer()" aria-pressed="${!!storyState().fewer[card.type]}" class="ql-btn ql-btn-quiet">${storyState().fewer[card.type] ? 'Got it, fewer' : 'Fewer like this'}</button></div>
         ${past.length ? `<h3>Other cards</h3><div class="ql-story-past">${past.map(c => `<button type="button" onclick="showStory(${jsArg(c.id)})" style="background:${STORY_CARDS[c.type].bg}"><b>${escapeHTML(STORY_CARDS[c.type].short(c.data))}</b>${storyThumbSVG(c)}<span>${day(c)}</span></button>`).join('')}</div>` : ''}</div>`;
     }
