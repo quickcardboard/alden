@@ -435,7 +435,7 @@
       width: 74px; height: 74px; margin-top: -42px; border-radius: 999px;
       display: inline-flex; align-items: center; justify-content: center;
       background: var(--ql-accent); color: var(--ql-accent-fg);
-      border: 4px solid var(--background);
+      border: 4px solid var(--ql-bar);
       box-shadow: 0 10px 24px -10px color-mix(in srgb, var(--ql-accent) 70%, #000), 0 2px 6px rgba(0,0,0,.12);
       transition: transform .22s var(--spring), box-shadow .2s ease, opacity .2s ease;
     }
@@ -533,6 +533,7 @@
     .ql-saved-types > button { flex: 1; min-height: 38px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted-foreground); transition: background-color .18s ease, color .18s ease, transform .14s var(--spring); }
     .ql-saved-types > button:active { transform: scale(.97); }
     .ql-saved-types > button.is-active { background: var(--card); color: var(--foreground); box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+    [data-color-mode="dark"] .ql-saved-types > button.is-active { background: var(--border); }
     .ql-saved-types > button:disabled { opacity: .4; }
     .ql-saved-types i { width: 11px; height: 11px; border-radius: 999px; background: var(--ql-col-log); box-sizing: border-box; }
     .ql-saved-types i.is-ahead { background: transparent; border: 2px solid var(--ql-col-log); }

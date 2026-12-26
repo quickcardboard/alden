@@ -31,6 +31,8 @@
       --ql-future-dot: var(--warning);
       --ql-wall-a: color-mix(in srgb, var(--ql-accent) 22%, transparent);
       --ql-wall-b: color-mix(in srgb, var(--ql-accent) 9%, transparent);
+      --ql-bar: var(--background);
+      --ql-accent-text: var(--ql-accent); /* small text in the accent colour; lighter on dark */
       --ql-radius: 20px;
       --ql-pill-radius: 12px;
       --spring: cubic-bezier(0.22, 1.28, 0.36, 1);
@@ -38,14 +40,16 @@
     }
 
     :root[data-color-mode="dark"], #ql-root[data-color-mode="dark"] {
-      --background: #141618;
-      --card: #1c1f23;
-      --secondary: #25292f;
-      --foreground: #edf0f3;
-      --muted-foreground: #9ba3ad;
-      --border: #333a42;
-      --card-border: #2a3038;
-      --placeholder: #6e7782;
+      --background: #1d2024;
+      --card: #272b31;
+      --secondary: #31363e;
+      --foreground: #eef1f4;
+      --muted-foreground: #a9b1bb;
+      --border: #454c56;
+      --card-border: #3a414a;
+      --placeholder: #838c97;
+      --ql-bar: #31373f; /* the bottom bar stands out from the page */
+      --ql-accent-text: color-mix(in srgb, var(--ql-accent) 62%, #ffffff);
       --warning: #e0a458;
       --error: #e06c64;
       --ql-overdue: #dc7a70;

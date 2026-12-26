@@ -423,7 +423,7 @@
         const todayId = opts.idPrefix === 'todo-day-anchor-' ? 'todo-today-anchor' : 'today-anchor';
         return `
         <div id="${todayId}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 py-1.5 select-none ${isJumped ? 'day-jump-flash' : ''}">
-          <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent);">TODAY</span>
+          <span class="font-mono text-xs font-semibold tracking-wide shrink-0" style="color: var(--ql-accent-text);">TODAY</span>
           ${events}
           <div class="flex-1 h-[2px] rounded-full" style="background: var(--ql-accent-border);"></div>
           ${addBtn}
@@ -433,7 +433,7 @@
       const quietCls = isEmpty && !isJumped ? 'pt-2 pb-0.5 opacity-65' : 'pt-3 pb-1';
       return `
               <div id="${idPrefix}${dayKey}" data-day-anchor="${dayKey}" class="flex items-center gap-2.5 px-1.5 ${quietCls} select-none ${isJumped ? 'day-jump-flash' : ''}">
-                <span class="font-mono text-[11px] font-semibold shrink-0" style="color: var(--ql-accent);">${escapeHTML(label)}</span>
+                <span class="font-mono text-[11px] font-semibold shrink-0" style="color: var(--ql-accent-text);">${escapeHTML(label)}</span>
                 ${events}
                 <div class="flex-1 h-[2px] rounded-full" style="background: var(--card-border);"></div>
                 ${addBtn}

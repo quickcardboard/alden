@@ -215,7 +215,7 @@
           <!-- Column 1: Timestamp (Clickable in accent color ONLY when synced to Google Calendar) -->
           <div class="text-right">
             ${leftStampText ? (hasGCal
-              ? `<button onclick="event.stopPropagation(); openInGoogleCalendar('${jsArg(e.id)}')" title="Open in Google Calendar" class="h-5 leading-5 font-mono text-xs hover:underline font-medium cursor-pointer block w-full text-right whitespace-nowrap" style="color: var(--ql-accent);">${leftStampText}</button>`
+              ? `<button onclick="event.stopPropagation(); openInGoogleCalendar('${jsArg(e.id)}')" title="Open in Google Calendar" class="h-5 leading-5 font-mono text-xs hover:underline font-medium cursor-pointer block w-full text-right whitespace-nowrap" style="color: var(--ql-accent-text);">${leftStampText}</button>`
               : `<span class="h-5 leading-5 font-mono text-xs ${overdue ? 'font-medium' : 'text-[var(--muted-foreground)]'} block w-full text-right whitespace-nowrap" style="${overdue ? 'color: var(--ql-overdue);' : ''}">${leftStampText}</span>`)
               : `<span class="h-5 leading-5 font-mono text-[10px] text-[var(--muted-foreground)] opacity-55 block w-full text-right">—</span>`}
           </div>

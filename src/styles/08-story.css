@@ -4,7 +4,7 @@
     #app-story-btn svg { position: absolute; left: 0; bottom: 0; width: 52px; height: 66px; overflow: visible; }
     #app-story-btn:active { transform: scale(.94); }
     #app-story-btn.is-hidden { opacity: 0; pointer-events: none; transform: scale(.6); }
-    .ql-story-dot { position: absolute; right: -1px; top: -1px; width: 15px; height: 15px; border-radius: 99px; background: #ff7a59; border: 2.5px solid var(--background); }
+    .ql-story-dot { position: absolute; right: -1px; top: -1px; width: 15px; height: 15px; border-radius: 99px; background: #ff7a59; border: 2.5px solid var(--ql-bar); }
     #app-new-btn { touch-action: manipulation; -webkit-touch-callout: none; user-select: none; }
     .ql-fab.is-listening { animation: ql-mic-pulse 1.2s ease-out infinite; }
     #app-new-btn.is-pressed { transform: scale(1.18); transition: transform .4s ease-in; } /* about to become the bubble */

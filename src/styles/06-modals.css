@@ -107,7 +107,8 @@
     body.is-native-app #app-bottom-bar {
       flex-shrink: 0;
       padding-bottom: max(12px, var(--alden-safe-bottom), env(safe-area-inset-bottom));
-      background: var(--background);
+      margin: 0 -8px; padding-left: 8px; padding-right: 8px; /* from edge to edge */
+      background: var(--ql-bar);
     }
     body.is-android-preview #exit-android-preview-btn { display: inline-flex !important; }
     body.is-android-preview:has(#notes-fullscreen-modal.is-open) #exit-android-preview-btn,
@@ -153,7 +154,7 @@
       #app-bottom-bar {
         flex-shrink: 0;
         padding-bottom: max(12px, env(safe-area-inset-bottom));
-        background: var(--background);
+        background: var(--ql-bar);
       }
     }
 
