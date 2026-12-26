@@ -119,12 +119,14 @@
             dayKey: (e.type === 'todo' && e.isDated === false && !isFut && !isOverdue) ? 'undated' : toLocalDateKey(e.timestamp),
             archived: !!e.archived,
             isFuture: isFut,
+            allDay: isFut && e.hasTime === false,
             isOverdue: isOverdue,
             hasPhoto: !!e.photo,
             color: color || accentHex
           };
         };
-        // Separators carry the day they start, like in the app's own lists.
+        // Separators carry the day they start, like in the app's own lists. The widget
+        // works them out again each time it draws (AldenWidgetProvider.byDay): keep the two alike.
         const merged = [];
         const separator = label => merged.push({ isDivider: true, type: 'divider', label });
         const dayLabel = iso => {
@@ -134,13 +136,15 @@
             ? new Date(iso).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) : name;
         };
         let lastDay = null;
-        futureTodos.forEach(e => {
+        const allDayToday = futureTodos.filter(e => e.hasTime === false && toLocalDateKey(e.timestamp) === todayKey);
+        futureTodos.filter(e => !allDayToday.includes(e)).forEach(e => {
           const key = toLocalDateKey(e.timestamp);
           if (key !== lastDay) { separator(key === todayKey ? 'Later today' : dayLabel(e.timestamp)); lastDay = key; }
           merged.push(mapWidgetItem(e));
         });
         separator('Today');
         merged[merged.length - 1].isToday = true; // the widget opens here, past the upcoming rows
+        allDayToday.forEach(e => merged.push({ ...mapWidgetItem(e), time: 'All day' }));
         undated.concat(rolledMissed).forEach(e => merged.push(mapWidgetItem(e)));
         lastDay = todayKey;
         recent.forEach(e => {

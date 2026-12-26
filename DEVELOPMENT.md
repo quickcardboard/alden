@@ -300,6 +300,11 @@ off a to-do) are queued in SharedPreferences as `{id, done, ts}` and applied by
 `consumeNativeWidgetToggles()` the next time a page is visible. Applying a tap
 is idempotent: `done` is the target state, and `ts` pins which occurrence of a
 repeating to-do was tapped, so a replayed tap can't complete it twice.
+The headings in that list go stale (the app may not be opened for days), so the
+widget regroups the rows by the current date each time it draws
+(`AldenWidgetProvider.byDay`), and draws again after midnight, a clock or time
+zone change, and an app update.
+
 A row ticked off in the widget stays for `DONE_LINGER_MS`, ticked and struck
 through (`doneAt`), then `scheduleDonePurge` drops it; a second tap on the
 circle in that time takes the check-off out of the queue. The row then becomes a

@@ -65,6 +65,7 @@ public class AldenWidgetService extends RemoteViewsService {
                 JSONArray arr = new JSONArray(raw);
                 JSONArray finished = AldenWidgetProvider.finishDone(arr, prefs, now);
                 if (finished != null) arr = finished;
+                arr = AldenWidgetProvider.byDay(arr, now);
                 for (int i = 0; i < arr.length(); i++) {
                     JSONObject obj = arr.optJSONObject(i);
                     if (obj == null) continue;

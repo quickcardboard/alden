@@ -37,6 +37,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
     public static final String KEY_LAST_TAP_TOGGLED = "last_tap_toggled";
     public static final String ACTION_CYCLE_MODE = "com.alden.app.ACTION_CYCLE_MODE";
     public static final String ACTION_NOOP = "com.alden.app.ACTION_NOOP";
+    public static final String ACTION_NEW_DAY = "com.alden.app.ACTION_NEW_DAY";
 
     private static final String[] MODES = new String[] { "auto", "log", "notes", "todo" };
 
@@ -46,6 +47,10 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         if (intent == null || intent.getAction() == null) return;
         String action = intent.getAction();
         if (ACTION_NOOP.equals(action)) {
+            return;
+        }
+        if (ACTION_NEW_DAY.equals(action) || Intent.ACTION_TIMEZONE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action)) {
+            refreshAllWidgets(context);
             return;
         }
         if (ACTION_CYCLE_MODE.equals(action)) {
@@ -69,6 +74,23 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         for (int appWidgetId : appWidgetIds) {
             updateWidget(context, appWidgetManager, appWidgetId);
         }
+        // Without this the rows stay as they were drawn, also after an app update.
+        appWidgetManager.notifyAppWidgetViewDataChanged(appWidgetIds, R.id.widget_list);
+        scheduleNewDay(context);
+    }
+
+    /** Draws again just after midnight. Doesn't wake the phone: then it waits until it is awake. */
+    private static void scheduleNewDay(Context context) {
+        android.app.AlarmManager am = (android.app.AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        java.util.Calendar next = java.util.Calendar.getInstance();
+        next.add(java.util.Calendar.DATE, 1);
+        next.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        next.set(java.util.Calendar.MINUTE, 0);
+        next.set(java.util.Calendar.SECOND, 5);
+        Intent intent = new Intent(context, AldenWidgetProvider.class).setAction(ACTION_NEW_DAY);
+        am.setWindow(android.app.AlarmManager.RTC, next.getTimeInMillis(), 600000L, PendingIntent.getBroadcast(context, 107, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
     }
 
     @Override
@@ -201,6 +223,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         for (int id : ids) {
             updateWidget(context, mgr, id);
         }
+        scheduleNewDay(context);
     }
 
     private static String modeLabel(String mode) {
@@ -336,7 +359,7 @@ public class AldenWidgetProvider extends AppWidgetProvider {
 
         int futureCount = prefs.getInt(KEY_FUTURE_COUNT, 0);
         if (("auto".equals(mode) || "todo".equals(mode)) && futureCount > 0) {
-            int today = todayPosition(prefs.getString(KEY_ENTRIES, "[]"));
+            int today = todayPosition(prefs.getString(KEY_ENTRIES, "[]"), System.currentTimeMillis());
             if (today > 0) views.setScrollPosition(R.id.widget_list, today + 1);
         }
 
@@ -355,10 +378,98 @@ public class AldenWidgetProvider extends AppWidgetProvider {
         return obj != null && (obj.optBoolean("isDivider", false) || "divider".equals(obj.optString("type", "")));
     }
 
-    /** Row of the "Today" separator: past the upcoming rows and their dates. */
-    private static int todayPosition(String rawEntries) {
+    /**
+     * The rows under the headings that are right now. The app wrote its own when it
+     * was last open, which may be days ago, so those are never shown as they are.
+     */
+    static org.json.JSONArray byDay(org.json.JSONArray arr, long now) throws org.json.JSONException {
+        java.text.SimpleDateFormat key = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.setTimeInMillis(now);
+        String today = key.format(cal.getTime());
+        cal.add(java.util.Calendar.DATE, 1);
+        String tomorrow = key.format(cal.getTime());
+        cal.add(java.util.Calendar.DATE, -2);
+        String yesterday = key.format(cal.getTime());
+
+        java.util.ArrayList<org.json.JSONObject> upcoming = new java.util.ArrayList<>(), open = new java.util.ArrayList<>(), past = new java.util.ArrayList<>();
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONObject o = arr.optJSONObject(i);
+            if (o == null || isDivider(o)) continue;
+            String day = o.optString("dayKey", "");
+            if (!o.optBoolean("isFuture", false)) {
+                (o.optBoolean("isOverdue", false) || "undated".equals(day) ? open : past).add(o);
+                continue;
+            }
+            o = new org.json.JSONObject(o.toString()); // the stored row stays as the app wrote it
+            boolean allDay = o.optBoolean("allDay", false) || o.optString("time", "").isEmpty();
+            long at = timeOf(o.optString("ts", ""));
+            if (at > 0) {
+                // Versions before 17.15 kept a holiday at midnight UTC: the day before, in America.
+                boolean utc = allDay && at % 86400000L == 0 && o.optString("id").startsWith("gcal_");
+                key.setTimeZone(utc ? java.util.TimeZone.getTimeZone("UTC") : java.util.TimeZone.getDefault());
+                day = key.format(new java.util.Date(at));
+                key.setTimeZone(java.util.TimeZone.getDefault());
+                o.put("dayKey", day);
+            }
+            boolean isToday = day.equals(today);
+            if (allDay && isToday) {
+                open.add(0, o.put("time", "All day"));
+            } else if (day.compareTo(today) < 0 || (isToday && at > 0 && at <= now)) {
+                if (!isToday) o.put("time", dayLabel(day, "MMMd"));
+                open.add(o.put("isFuture", false).put("isOverdue", true));
+            } else {
+                upcoming.add(o);
+            }
+        }
+
+        org.json.JSONArray out = new org.json.JSONArray();
+        String last = "";
+        for (org.json.JSONObject o : upcoming) {
+            String day = o.optString("dayKey", "");
+            if (!day.equals(last)) out.put(heading(day.equals(today) ? "Later today" : day.equals(tomorrow) ? "Tomorrow" : dayLabel(day, "EEEMMMd")));
+            last = day;
+            out.put(o);
+        }
+        out.put(heading("Today").put("isToday", true));
+        for (org.json.JSONObject o : open) out.put(o);
+        last = today;
+        for (org.json.JSONObject o : past) {
+            String day = o.optString("dayKey", "");
+            if (day.isEmpty() || day.compareTo(today) > 0) day = today;
+            if (!day.equals(last)) out.put(heading(day.equals(today) ? "Today" : day.equals(yesterday) ? "Yesterday" : dayLabel(day, "MMMd")));
+            last = day;
+            out.put(o);
+        }
+        return out;
+    }
+
+    private static org.json.JSONObject heading(String label) throws org.json.JSONException {
+        return new org.json.JSONObject().put("isDivider", true).put("type", "divider").put("label", label);
+    }
+
+    private static String dayLabel(String day, String skeleton) {
         try {
-            org.json.JSONArray arr = new org.json.JSONArray(rawEntries);
+            java.util.Locale here = java.util.Locale.getDefault();
+            return new java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(here, skeleton), here)
+                    .format(new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).parse(day));
+        } catch (java.text.ParseException e) {
+            return day;
+        }
+    }
+
+    /** The app's timestamps are UTC, like 2026-12-26T17:00:00.000Z. 0 if it isn't one. */
+    private static long timeOf(String iso) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        java.util.Date d = f.parse(iso, new java.text.ParsePosition(0));
+        return d == null ? 0 : d.getTime();
+    }
+
+    /** Row of the "Today" separator: past the upcoming rows and their dates. */
+    private static int todayPosition(String rawEntries, long now) {
+        try {
+            org.json.JSONArray arr = byDay(new org.json.JSONArray(rawEntries), now);
             for (int i = 0; i < arr.length(); i++) {
                 org.json.JSONObject obj = arr.optJSONObject(i);
                 if (obj != null && isDivider(obj) && obj.optBoolean("isToday", false)) return i;

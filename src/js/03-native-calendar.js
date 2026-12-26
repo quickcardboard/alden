@@ -280,6 +280,11 @@
       return ev.allDay ? new Date(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), 9) : at;
     }
 
+    // An all-day event is upcoming until its day is over, not until 9:00.
+    function isUpcoming(start, allDay) {
+      return allDay ? toLocalDateKey(start) >= toLocalDateKey(new Date()) : start.getTime() > Date.now();
+    }
+
     // Versions before 17.15 kept that midnight UTC as the time, so west of Greenwich
     // a holiday sat on the day before until a sync put it right. Alden's own all-day
     // time is 9:00 here, so only those old copies change.
@@ -289,7 +294,7 @@
       const day = calendarStart({ startMs: at.getTime(), allDay: true });
       if (day.getTime() === at.getTime()) return e;
       e.timestamp = day.toISOString();
-      if (!e.archived) e.isFuture = toLocalDateKey(day) >= toLocalDateKey(new Date());
+      if (!e.archived) e.isFuture = isUpcoming(day, true);
       return e;
     }
 
@@ -306,7 +311,7 @@
       if (!sameTime || entry.hasTime !== timed) {
         entry.timestamp = iso;
         entry.hasTime = timed;
-        entry.isFuture = start.getTime() > Date.now();
+        entry.isFuture = isUpcoming(start, !timed);
         if ((entry.reminderTimes || []).length) entry.reminderTimes = timed ? [minutesToHHMM(start.getHours() * 60 + start.getMinutes())] : [];
       }
       return before !== JSON.stringify([entry.text, entry.timestamp, entry.hasTime, entry.durationMinutes]);
@@ -386,7 +391,7 @@
           }
           const entry = {
             id: 'gcal_' + evId + '_' + ev.startMs, type: 'todo', text: title,
-            timestamp: start.toISOString(), hasTime: !ev.allDay, isDated: true, isFuture: start.getTime() > now,
+            timestamp: start.toISOString(), hasTime: !ev.allDay, isDated: true, isFuture: isUpcoming(start, !!ev.allDay),
             notify: !!ev.hasAlarm || !!db.settings.defaultNotify,
             repeat: 'none', repeatDays: [], repeatMonthDays: [], repeatInterval: 1, repeatByDay: null,
             repeatCount: null, repeatUntil: null, repeatExcludeDays: [],

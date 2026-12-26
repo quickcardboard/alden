@@ -6,7 +6,8 @@ const assert = require('node:assert');
 const { loadApp } = require('./harness');
 const { nativeCapacitor } = require('./fakes');
 
-const now = Date.UTC(2026, 11, 25, 19, 30), BOXING = Date.UTC(2026, 11, 26), DAY = 86400e3;
+let now = Date.UTC(2026, 11, 25, 19, 30);
+const BOXING = Date.UTC(2026, 11, 26), DAY = 86400e3;
 class FixedDate extends Date {
   constructor(...a) { if (a.length) super(...a); else super(now); }
   static now() { return now; }
@@ -54,4 +55,21 @@ test('everything else keeps its time', () => {
   const four = new Date(BOXING).toISOString(); // 4 pm on the 25th
   const app = open([old({ hasTime: true, text: 'timed' }), old({ fromCalendar: false, text: 'own' }), old({ timestamp: '2026-12-26T17:00:00.000Z', text: 'new' })]);
   assert.deepStrictEqual(JSON.parse(app.run('JSON.stringify(db.entries.map(e => e.timestamp))')), [four, four, '2026-12-26T17:00:00.000Z']);
+});
+
+test('on the day itself it is under Today, all day long, also when it only arrives then', async t => {
+  t.after(() => { now = Date.UTC(2026, 11, 25, 19, 30); });
+  for (const hour of [0.5, 10, 23]) {
+    now = new Date(2026, 11, 26, 0, hour * 60).getTime();
+    for (const entries of [[old()], []]) {
+      let sent = null;
+      const app = open(entries, { AldenWidget: { syncWidgetData: async d => { sent = d; } }, AldenCalendar: {
+        checkCalendarPermission: async () => ({ granted: true }), requestSync: async () => {}, listCalendars: async () => ({ calendars: [] }),
+        pullFutureEvents: async () => ({ complete: true, calendars: ['1'], own: [], events: [{ eventId: '9', calendarId: '1', title: 'Boxing Day', startMs: BOXING, endMs: BOXING + DAY, allDay: true }] }),
+      } }, { gcal: { connected: true, pullFutureEvents: true, selectedCalendarIds: [] } });
+      await app.run('refreshCalendar()');
+      app.run('syncNativeWidget()');
+      assert.deepStrictEqual(JSON.parse(sent.entries).map(r => r.label || [r.text, r.time, r.isOverdue]), ['Today', ['Boxing Day', 'All day', false]], `${hour}:00`);
+    }
+  }
 });
